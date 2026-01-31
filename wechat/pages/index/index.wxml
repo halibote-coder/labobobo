@@ -1,0 +1,320 @@
+<!-- 登录前页面 -->
+<view wx:if="{{!isLogin}}">
+  <view class="login-container">
+    <image src="../../images/logo.png" class="logo"></image>
+    <text class="title">欢迎使用小程序</text>
+    <text class="subtitle">请先登录以继续使用</text>
+    
+    <!-- 登录按钮 -->
+    <button 
+      class="login-btn"
+      open-type="getUserInfo"
+      bindgetuserinfo="handleUserInfo"
+    >
+      微信一键登录
+    </button>
+    
+    <!-- 用户协议 -->
+    <view class="agreement">
+      <checkbox checked="{{agreementChecked}}" bindtap="toggleAgreement" />
+      <text>我已阅读并同意</text>
+      <text class="link" bindtap="showAgreement">《用户协议》</text>
+      和
+      <text class="link" bindtap="showPrivacy">《隐私政策》</text>
+    </view>
+  </view>
+</view>
+
+<!-- 登录后页面 -->
+<view wx:else class="user-center">
+  <view class="user-info">
+    <image src="{{userInfo.avatarUrl}}" class="avatar"></image>
+    <view class="user-detail">
+      <text class="nickname">{{userInfo.nickName}}</text>
+      <text class="welcome">欢迎回来！</text>
+    </view>
+  </view>
+  
+  <view class="info-card">
+    <view class="info-item">
+      <text class="label">用户ID：</text>
+      <text class="value">{{openid}}</text>
+    </view>
+    <view class="info-item">
+      <text class="label">性别：</text>
+      <text class="value">{{genderText[userInfo.gender]}}</text>
+    </view>
+    <view class="info-item">
+      <text class="label">地区：</text>
+      <text class="value">{{userInfo.country}} {{userInfo.province}} {{userInfo.city}}</text>
+    </view>
+  </view>
+  
+  <button class="logout-btn" bindtap="handleLogout">退出登录</button>
+</view>
+
+<!-- 加载中提示 -->
+<view wx:if="{{isLoading}}" class="loading-mask">
+  <view class="loading-content">
+    <view class="loading-spinner"></view>
+    <text>登录中...</text>
+  </view>
+</view>
+
+<!-- 协议弹窗 -->
+<modal 
+  wx:if="{{showAgreementModal}}"
+  title="用户协议"
+  confirm-text="同意并继续"
+  bindconfirm="confirmAgreement"
+  bindcancel="cancelAgreement"
+>
+  <scroll-view class="modal-content">
+    <text>这里是详细的用户协议内容...</text>
+  </scroll-view>
+</modal>
+
+
+<!-- 四象限任务列表页 -->
+<view class="container">
+  <!-- 头部统计 -->
+  <view class="header-stats">
+    <view class="stat-item">
+      <text class="stat-number">{{stats.total}}</text>
+      <text class="stat-label">总任务</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-number">{{stats.completed}}</text>
+      <text class="stat-label">已完成</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-number">{{stats.urgent}}</text>
+      <text class="stat-label">紧急任务</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-number">{{stats.pending}}</text>
+      <text class="stat-label">待完成</text>
+    </view>
+  </view>
+
+  <!-- 任务筛选 -->
+  <view class="filter-section">
+    <view class="filter-buttons">
+      <view 
+        class="filter-btn {{filterCompleted === 'all' ? 'active' : ''}}"
+        data-filter="all"
+        bindtap="onFilterChange"
+      >
+        全部
+      </view>
+      <view 
+        class="filter-btn {{filterCompleted === 'pending' ? 'active' : ''}}"
+        data-filter="pending"
+        bindtap="onFilterChange"
+      >
+        未完成
+      </view>
+      <view 
+        class="filter-btn {{filterCompleted === 'completed' ? 'active' : ''}}"
+        data-filter="completed"
+        bindtap="onFilterChange"
+      >
+        已完成
+      </view>
+    </view>
+  </view>
+
+  <!-- 四象限网格 -->
+  <view class="quadrant-grid">
+    <block wx:for="{{quadrants}}" wx:key="id">
+      <view class="quadrant" style="border-top-color: {{item.color}};">
+        <!-- 象限头部 -->
+        <view class="quadrant-header">
+          <view class="quadrant-title-section">
+            <text class="quadrant-icon">{{item.icon}}</text>
+            <view>
+              <text class="quadrant-title">{{item.title}}</text>
+              <text class="quadrant-subtitle">{{item.subtitle}}</text>
+            </view>
+          </view>
+          <text class="task-count">{{item.tasks.length}}个任务</text>
+        </view>
+        
+        <!-- 任务列表 -->
+        <view class="task-list">
+          <block wx:for="{{item.tasks}}" wx:key="id" >
+            <view 
+              class="task-item {{item.completed ? 'completed' : ''}}"
+              bindtap="viewTaskDetail"
+              data-task-id="{{item.id}}"
+              data-quadrant-id="{{item.quadrant}}"
+              data-index="{{taskIndex}}"
+            >
+              <!-- 任务状态复选框 -->
+              <view 
+                class="task-checkbox"
+                catchtap="toggleTask" 
+                data-task-id="{{item.id}}"
+                data-quadrant-id="{{indexItem.id}}"
+              >
+                <checkbox checked="{{item.completed}}" />
+              </view>
+              
+              <!-- 任务内容 -->
+              <view class="task-content">
+                <text class="task-title">{{item.title}}</text>
+                
+                <view class="task-meta">
+                  <text class="task-priority priority-{{item.priority}}">
+                    {{item.priority === 0 ? '高' : item.priority === 1 ? '中' : '低'}}
+                  </text>
+                  <text class="task-deadline" wx:if="{{item.deadline}}">
+                    {{formatDeadline(item.deadline)}}
+                  </text>
+                </view>
+                
+                <text class="task-description" wx:if="{{item.description}}">
+                  {{item.description}}
+                </text>
+              </view>
+              
+              <!-- 操作按钮 -->
+              <view class="task-actions">
+                <view 
+                  class="action-btn edit-btn"
+                  catchtap="openEditModal"
+                  data-task-id="{{item.id}}"
+                  data-quadrant-id="{{indexItem.id}}"
+                >
+                  编辑
+                </view>
+                <view 
+                  class="action-btn delete-btn"
+                  catchtap="deleteTask"
+                  data-task-id="{{item.id}}"
+                  data-quadrant-id="{{indexItem.id}}"
+                >
+                  删除
+                </view>
+              </view>
+            </view>
+          </block>
+          
+          <!-- 空状态提示 -->
+          <view class="empty-tips" wx:if="{{getFilteredTasks(item.tasks).length === 0}}">
+            <text wx:if="{{filterCompleted === 'all'}}">暂无任务</text>
+            <text wx:if="{{filterCompleted === 'pending'}}">暂无未完成任务</text>
+            <text wx:if="{{filterCompleted === 'completed'}}">暂无完成任务</text>
+          </view>
+          
+          <!-- 添加任务按钮 -->
+          <view 
+            class="add-task-btn"
+            bindtap="openAddModal"
+            data-quadrant="{{item.id}}"
+          >
+            <text class="add-icon">+</text>
+            <text>添加任务</text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 操作按钮区域 -->
+  <view class="action-section">
+    <button class="action-button clear-btn" bindtap="clearAllTasks">清空所有</button>
+    <button class="action-button export-btn" bindtap="exportData">导出数据</button>
+    <button class="action-button test-btn" bindtap="testFunction">测试</button>
+  </view>
+
+  <!-- 添加/编辑任务模态框 -->
+  <view class="modal {{showModal ? 'show' : ''}}">
+    <view class="modal-content">
+      <!-- 模态框头部 -->
+      <view class="modal-header">
+        <text class="modal-title">{{modalTitle}}</text>
+        <text class="close-btn" bindtap="closeModal">×</text>
+      </view>
+      
+      <!-- 模态框内容 -->
+      <view class="modal-body">
+        <!-- 任务标题 -->
+        <view class="form-group">
+          <text class="form-label">任务标题</text>
+          <input 
+            class="form-input"
+            placeholder="请输入任务标题"
+            value="{{currentTask.title}}"
+            bindinput="onTitleInput"
+            maxlength="50"
+          />
+        </view>
+        
+        <!-- 任务描述 -->
+        <view class="form-group">
+          <text class="form-label">任务描述</text>
+          <textarea 
+            class="form-textarea"
+            placeholder="请输入任务描述（可选）"
+            value="{{currentTask.description}}"
+            bindinput="onDescriptionInput"
+            maxlength="200"
+          />
+        </view>
+        
+        <!-- 所属象限 -->
+        <view class="form-group">
+          <text class="form-label">所属象限</text>
+          <picker 
+            range="{{quadrantOptions}}"
+            value="{{currentTask.quadrant}}"
+            bindchange="onQuadrantChange"
+          >
+            <view class="form-picker">
+              <text>{{quadrantOptions[currentTask.quadrant]}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+        
+        <!-- 优先级 -->
+        <view class="form-group">
+          <text class="form-label">优先级</text>
+          <picker 
+            range="{{priorityOptions}}"
+            value="{{currentTask.priority}}"
+            bindchange="onPriorityChange"
+          >
+            <view class="form-picker">
+              <text>{{priorityOptions[currentTask.priority]}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+        
+        <!-- 截止日期 -->
+        <view class="form-group">
+          <text class="form-label">截止日期</text>
+          <picker 
+            mode="date"
+            value="{{currentTask.deadline}}"
+            start=""
+            bindchange="onDateChange"
+          >
+            <view class="form-picker">
+              <text>{{currentTask.deadline || '选择日期'}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+      
+      <!-- 模态框底部 -->
+      <view class="modal-footer">
+        <button class="modal-btn cancel-btn" bindtap="closeModal">取消</button>
+        <button class="modal-btn save-btn" bindtap="saveTask">保存</button>
+      </view>
+    </view>
+  </view>
+</view>

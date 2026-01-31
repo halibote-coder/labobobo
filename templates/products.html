@@ -1,0 +1,47 @@
+{% block content %}
+<div class="hero">
+    <h1>欢迎来到多页面Flask应用</h1>
+    <p>这是一个演示如何使用Flask创建多页面网站的例子</p>
+</div>
+
+<div class="features">
+    <div class="feature">
+        <h2>页面路由</h2>
+        <p>展示了多个页面路由的实现</p>
+    </div>
+    <div class="feature">
+        <h2>用户系统</h2>
+        <p>简单的用户资料页面示例</p>
+    </div>
+    <div class="feature">
+        <h2>产品展示</h2>
+        <p>产品列表和详情页面</p>
+    </div>
+    <div class="feature">
+        <h2>API接口</h2>
+        <p>RESTful API示例</p>
+    </div>
+</div>
+
+<div class="quick-links">
+    <h2>快速链接</h2>
+    <div class="link-grid">
+        <a href="{{ url_for('user.user_profile', username='john') }}" class="link-card">
+            <h3>John的资料</h3>
+            <p>查看John的个人信息</p>
+        </a>
+        <a href="{{ url_for('product.products') }}" class="link-card">
+            <h3>所有产品</h3>
+            <p>浏览我们的产品目录</p>
+        </a>
+        <a href="{{ url_for('product.products', category='electronics') }}" class="link-card">
+            <h3>电子产品</h3>
+            <p>查看电子类产品</p>
+        </a>
+        <a href="{{ url_for('product.product_detail', product_id=1) }}" class="link-card">
+            <h3>产品A详情</h3>
+            <p>查看产品A的详细信息</p>
+        </a>
+    </div>
+</div>
+{% endblock %}

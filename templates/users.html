@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <h1 class="auth-title">用户登录</h1>
+            <p class="auth-subtitle">请输入您的账户信息以登录</p>
+        </div>
+
+        <!-- Flash消息区域 -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">
+            {{ message }}
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="" class="auth-form" id="loginForm">
+            <!-- CSRF令牌保护（可选） -->
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
+
+            <!-- 用户名/邮箱输入 -->
+            <div class="form-group">
+                <label for="username" class="form-label">
+                    <i class="fas fa-user"></i> 用户名或邮箱
+                </label>
+                <div class="input-with-icon">
+                    <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            class="form-control"
+                            placeholder="请输入用户名或邮箱"
+                            required
+                            autocomplete="username"
+                            autofocus
+                    >
+                    <i class="input-icon fas fa-user-circle"></i>
+                </div>
+                <div class="form-hint" id="usernameHint"></div>
+            </div>
+
+            <!-- 密码输入 -->
+            <div class="form-group">
+                <div class="form-label-row">
+                    <label for="password" class="form-label">
+                        <i class="fas fa-lock"></i> 密码
+                    </label>
+                    <a href="" class="forgot-password">
+                        忘记密码?
+                    </a>
+                </div>
+                <div class="input-with-icon">
+                    <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control"
+                            placeholder="请输入密码"
+                            required
+                            autocomplete="current-password"
+                    >
+                    <i class="input-icon fas fa-key"></i>
+                    <button type="button" class="password-toggle" id="togglePassword">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <div class="password-strength" id="passwordStrength"></div>
+            </div>
+
+            <!-- 记住我选项 -->
+            <div class="form-group">
+                <div class="form-check">
+                    <input type="checkbox" id="remember" name="remember" class="form-check-input">
+                    <label for="remember" class="form-check-label">
+                        记住我
+                    </label>
+                </div>
+            </div>
+
+            <!-- 提交按钮 -->
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary btn-block btn-auth" id="loginBtn">
+                    <span class="btn-text">登录</span>
+                    <span class="btn-loader" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i>
+                    </span>
+                </button>
+            </div>
+
+            <!-- 其他登录方式 -->
+            <div class="auth-divider">
+                <span>或使用以下方式登录</span>
+            </div>
+
+            <div class="social-login">
+                <a href="#" class="social-btn google">
+                    <i class="fab fa-google"></i>
+                    <span>Google</span>
+                </a>
+                <a href="#" class="social-btn github">
+                    <i class="fab fa-github"></i>
+                    <span>GitHub</span>
+                </a>
+                <a href="#" class="social-btn wechat">
+                    <i class="fab fa-weixin"></i>
+                    <span>微信</span>
+                </a>
+            </div>
+        </form>
+
+        <!-- 注册链接 -->
+        <div class="auth-footer">
+            <p>
+                还没有账户？
+                <a href="" class="auth-link">立即注册</a>
+            </p>
+            <p class="auth-terms">
+                登录即表示您同意我们的
+                和
+                <a href="">隐私政策</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- 登录页面特色部分 -->
+    <div class="auth-features">
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <h3>安全可靠</h3>
+            <p>采用加密技术保护您的账户安全</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-mobile-alt"></i>
+            </div>
+            <h3>多设备同步</h3>
+            <p>在电脑、手机和平板上无缝使用</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-headset"></i>
+            </div>
+            <h3>24/7支持</h3>
+            <p>随时为您提供帮助和支持</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const loginForm = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const togglePassword = document.getElementById('togglePassword');
+        const passwordStrength = document.getElementById('passwordStrength');
+        const loginBtn = document.getElementById('loginBtn');
+        const btnText = loginBtn.querySelector('.btn-text');
+        const btnLoader = loginBtn.querySelector('.btn-loader');
+
+        // 密码显示/隐藏切换
+        togglePassword.addEventListener('click', function () {
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+
+            const icon = this.querySelector('i');
+            icon.classList.toggle('fa-eye');
+            icon.classList.toggle('fa-eye-slash');
+        });
+
+        // 用户名验证
+        usernameInput.addEventListener('input', function () {
+            const value = this.value.trim();
+            const hint = document.getElementById('usernameHint');
+
+            if (!value) {
+                hint.textContent = '';
+                this.classList.remove('valid', 'invalid');
+                return;
+            }
+
+            // 检查是邮箱还是用户名
+            const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+            const isUsername = /^[a-zA-Z0-9_]{3,20}$/.test(value);
+
+            if (isEmail || isUsername) {
+                hint.textContent = isEmail ? '✓ 邮箱格式正确' : '✓ 用户名格式正确';
+                hint.style.color = 'var(--secondary-color)';
+                this.classList.add('valid');
+                this.classList.remove('invalid');
+            } else {
+                hint.textContent = '⚠ 请输入有效的邮箱或用户名（3-20位字母、数字或下划线）';
+                hint.style.color = 'var(--danger-color)';
+                this.classList.add('invalid');
+                this.classList.remove('valid');
+            }
+        });
+
+        // 密码强度检测
+        passwordInput.addEventListener('input', function () {
+            const value = this.value;
+            let strength = 0;
+
+            if (value.length >= 8) strength++;
+            if (/[A-Z]/.test(value)) strength++;
+            if (/[0-9]/.test(value)) strength++;
+            if (/[^A-Za-z0-9]/.test(value)) strength++;
+
+            const strengthBar = passwordStrength;
+            let width = 0;
+            let color = '';
+
+            switch (strength) {
+                case 0:
+                    width = 0;
+                    color = '#e74c3c';
+                    break;
+                case 1:
+                    width = '25%';
+                    color = '#e74c3c';
+                    break;
+                case 2:
+                    width = '50%';
+                    color = '#f39c12';
+                    break;
+                case 3:
+                    width = '75%';
+                    color = '#f1c40f';
+                    break;
+                case 4:
+                    width = '100%';
+                    color = '#2ecc71';
+                    break;
+            }
+
+            strengthBar.style.setProperty('--strength-width', width);
+            strengthBar.style.setProperty('--strength-color', color);
+
+            // 更新CSS变量
+            strengthBar.style.setProperty('width', width, 'important');
+            strengthBar.style.backgroundColor = color;
+        });
+
+        // 表单提交
+        loginForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            // 简单的客户端验证
+            if (!usernameInput.value.trim()) {
+                showError(usernameInput, '请输入用户名或邮箱');
+                return;
+            }
+
+            if (!passwordInput.value) {
+                showError(passwordInput, '请输入密码');
+                return;
+            }
+
+            // 显示加载状态
+            btnText.style.display = 'none';
+            btnLoader.style.display = 'flex';
+            loginBtn.classList.add('loading');
+
+            // 模拟API调用
+            setTimeout(() => {
+                // 这里应该是实际的表单提交
+                this.submit();
+
+                // 如果登录失败，重置按钮状态
+                setTimeout(() => {
+                    btnText.style.display = 'flex';
+                    btnLoader.style.display = 'none';
+                    loginBtn.classList.remove('loading');
+                }, 2000);
+            }, 1000);
+        });
+
+        // 显示错误函数
+        function showError(input, message) {
+            // 创建或获取错误消息元素
+            let errorElement = input.parentNode.querySelector('.error-message');
+            if (!errorElement) {
+                errorElement = document.createElement('div');
+                errorElement.className = 'error-message';
+                input.parentNode.appendChild(errorElement);
+            }
+
+            errorElement.textContent = message;
+            errorElement.classList.add('show');
+
+            input.classList.add('invalid');
+            input.focus();
+
+            // 3秒后自动隐藏错误消息
+            setTimeout(() => {
+                errorElement.classList.remove('show');
+            }, 3000);
+        }
+
+        // 自动填充检测（现代浏览器特性）
+        if ('autocomplete' in document.createElement('input')) {
+            usernameInput.setAttribute('autocomplete', 'username');
+            passwordInput.setAttribute('autocomplete', 'current-password');
+        }
+
+        // 键盘快捷键
+        document.addEventListener('keydown', function (e) {
+            // Ctrl+Enter 提交表单
+            if (e.ctrlKey && e.key === 'Enter') {
+                loginForm.requestSubmit();
+            }
+
+            // Escape 键清除表单
+            if (e.key === 'Escape') {
+                loginForm.reset();
+                usernameInput.focus();
+            }
+        });
+
+        // 页面加载动画
+        const authCard = document.querySelector('.auth-card');
+        authCard.style.opacity = '0';
+        authCard.style.transform = 'translateY(20px)';
+
+        setTimeout(() => {
+            authCard.style.transition = 'all 0.5s ease';
+            authCard.style.opacity = '1';
+            authCard.style.transform = 'translateY(0)';
+        }, 100);
+    });
+</script>
+{% endblock %}

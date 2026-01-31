@@ -1,0 +1,6 @@
+{
+  "usingComponents": {},
+  "navigationBarTitleText": "四象限任务管理",
+  "enablePullDownRefresh": false,
+  "backgroundColor": "#f8f9fa"
+}

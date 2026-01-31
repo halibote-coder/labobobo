@@ -1,0 +1,94 @@
+from flask import Flask, render_template
+
+from backend.admin import app as admin_bp
+from config import DevelopmentConfig
+from frontend.api import app as api_bp
+from frontend.auth import app as auth_bp
+from frontend.index import app as index_bp
+from frontend.tasks import app as tasklist_bp
+from frontend.wechatapi import app as wechatapi_bp
+from frontend.onenote import app as onenote_bp
+from frontend.weuser import app as weuser_bp
+
+from flask_cors import CORS
+import os
+from dotenv import load_dotenv
+
+# 加载环境变量
+load_dotenv()
+
+
+def create_app(config_class=DevelopmentConfig):
+    """应用工厂函数"""
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    CORS(app, supports_credentials=True)
+
+    # 配置
+    app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'your-secret-key-here')
+    app.config['WECHAT_APPID'] = os.getenv('WECHAT_APPID', 'wx28148b9a6a58625a')
+    app.config['WECHAT_SECRET'] = os.getenv('WECHAT_SECRET', 'c8d03c328cbb0d6fc39a1de31a0aef87')
+    app.config['JWT_SECRET'] = os.getenv('JWT_SECRET', 'your-jwt-secret-key')
+    app.config['TOKEN_EXPIRY'] = 24 * 3600  # 24小时
+    app.config['REFRESH_TOKEN_EXPIRY'] = 7 * 24 * 3600  # 7天
+
+
+    # 注册蓝图
+    app.register_blueprint(index_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(wechatapi_bp) #微信小程序API入口
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(tasklist_bp)
+    app.register_blueprint(onenote_bp)
+    app.register_blueprint(weuser_bp)
+
+    app.register_blueprint(admin_bp)
+
+    # 注册上下文处理器（使函数在所有模板中可用）
+    @app.context_processor
+    def utility_processor():
+        from utils.helpers import format_price, truncate_text
+        return dict(
+            format_price=format_price,
+            truncate_text=truncate_text
+        )
+
+    # 错误处理页面
+    @app.errorhandler(404)
+    def page_not_found(error):
+        return render_template('404.html',
+                               title='页面不存在',
+                               message='抱歉，您访问的页面不存在'), 404
+
+    @app.errorhandler(500)
+    def internal_error(error):
+        return render_template('error.html',
+                               title='服务器错误',
+                               message='抱歉，服务器内部发生错误'), 500
+
+    # 路由地图（用于测试）
+    @app.route('/sitemap')
+    def sitemap():
+        """显示所有可访问的路由"""
+        routes = []
+        for rule in app.url_map.iter_rules():
+            if rule.endpoint != 'static' and not rule.rule.startswith('/api/'):
+                routes.append({
+                    'endpoint': rule.endpoint,
+                    'methods': list(rule.methods - {'OPTIONS', 'HEAD'}),
+                    'path': rule.rule
+                })
+
+        routes = sorted(routes, key=lambda x: x['path'])
+        return render_template('sitemap.html',
+                               title='网站地图',
+                               routes=routes)
+
+    return app
+
+
+if __name__ == '__main__':
+    app = create_app()
+    app.run(debug=True, host='127.0.0.1', port=5000)
+
