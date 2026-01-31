@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务清单 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/onenote.css">
+</head>
+<body>
+{% raw %}
+<div id="oneNoteApp">
+    <div :class="{'dark-theme': isDarkMode}" class="three-column-layout">
+        <!-- 左侧栏 - 分类管理 -->
+        <div class="note-left-sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-book"></i> 笔记分类</h2>
+
+            </div>
+
+            <div class="categories-section">
+                <div class="section-header">
+                    <h3><i class="fas fa-folder"></i> 全部分类</h3>
+                    <button class="add-btn" @click="showCategoryModal">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+
+                <div class="category-list">
+                    <div
+                            v-for="category in categories"
+                            :key="category.id"
+                            :class="['category-item', { active: selectedCategoryId === category.id }]"
+                            @click="selectCategory(category)"
+                    >
+                        <div class="category-icon">{{ category.icon }}</div>
+                        <div class="category-info">
+                            <div class="category-name">{{ category.title }}</div>
+                            <div class="category-stats">{{ getCategoryNoteCount(category.id) }} 篇笔记</div>
+                        </div>
+                        <div class="category-actions">
+                            <button class="toolbar-btn" @click.stop="editCategory(category)">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button
+                                    v-if="category.id !== 'default'"
+                                    class="toolbar-btn"
+                                    @click.stop="deleteCategory(category.id)"
+                            >
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分隔条 -->
+        <div class="resizer"></div>
+
+        <!-- 中间栏 - 笔记列表 -->
+        <div class="note-middle-column">
+            <div class="notes-header">
+                <h3>
+                    <i class="fas fa-list"></i>
+                    {{ selectedCategory ? selectedCategory.name : '选择分类' }}
+                </h3>
+
+                <div class="search-container">
+                    <input
+                            v-model="searchQuery"
+                            @input="searchNotes"
+                            type="text"
+                            placeholder="搜索笔记..."
+                            class="search-input"
+                    >
+                    <i class="fas fa-search search-icon"></i>
+                </div>
+
+                <div class="notes-toolbar">
+                    <div class="notes-count">
+                        {{ filteredNotes.length }} 篇笔记
+                    </div>
+                    <button class="new-note-btn" @click="createNewNote" :disabled="!selectedCategory">
+                        <i class="fas fa-plus"></i> 新建笔记
+                    </button>
+                </div>
+            </div>
+
+
+
+                <div class="notes-list-container">
+                    <div v-if="notelist.length === 0" class="empty-state">
+                        <i class="fas fa-file-alt"></i>
+                        <h3>暂无笔记</h3>
+                        <p>点击"新建笔记"按钮开始创建</p>
+                    </div>
+
+                    <div v-else class="notes-list">
+                        <div
+                            v-for="note in notelist"
+                            :key="note.id"
+                            :class="['note-item', { active: currentNote.id === note.id, editing: editingNoteId === note.id }]"
+                            @click="selectNote(note)"
+                        >
+
+                            <!-- 笔记标题 - 可编辑 -->
+                            <div class="note-title-section">
+                                <i class="fas fa-book"></i>
+                                <div
+                                    v-if="editingNoteId !== note.id"
+                                    class="note-title-display"
+                                    @click.stop="startEditTitle(note)"
+                                >
+                                    {{ note.title || '无标题笔记' }}
+                                    <button class="edit-icon-btn" @click.stop="startEditTitle(note)" title="编辑标题">
+                                        <i class="fas fa-pencil-alt"></i>
+                                    </button>
+                                </div>
+                                <input
+                                    v-else
+                                    ref="titleInput"
+                                    v-model="note.title"
+                                    @blur="finishEditTitle(note)"
+                                    @keyup.enter="finishEditTitle(note)"
+                                    @keyup.esc="cancelEditTitle(note)"
+                                    class="note-title-input"
+                                    type="text"
+                                    @click.stop
+                                />
+                                <span :class="['note-status', note.status]">{{ getStatusText(note.status) }}</span>
+                                <!-- 笔记操作按钮 -->
+                                <div class="note-actions" @click.stop>
+                                    <button
+                                        class="note-action-btn"
+                                        @click="deleteNote(note)"
+                                        title="删除笔记"
+                                    >
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <!--<div class="note-meta">
+                                <div class="note-tags">
+                                    <span class="tag" >紧急</span>
+
+                                </div>
+                                <div class="note-date">{{ formatDate(note.updated_at) }}</div>
+                            </div>-->
+                        </div>
+                    </div>
+                </div>
+        </div>
+
+        <!-- 分隔条 -->
+        <div class="resizer"></div>
+
+        <!-- 右侧栏 - 编辑器 -->
+        <div class="note-right-column">
+
+
+            <div class="editor-content">
+                <div class="content-toolbar">
+                    <div class="formatting-toolbar">
+                        <button class="toolbar-btn" @click="formatText('bold')" title="粗体">
+                            <i class="fas fa-bold"></i>
+                        </button>
+                        <button class="toolbar-btn" @click="formatText('italic')" title="斜体">
+                            <i class="fas fa-italic"></i>
+                        </button>
+                        <button class="toolbar-btn" @click="formatText('underline')" title="下划线">
+                            <i class="fas fa-underline"></i>
+                        </button>
+                        <button class="toolbar-btn" @click="formatText('heading', 1)" title="标题1">H1</button>
+                        <button class="toolbar-btn" @click="formatText('heading', 2)" title="标题2">H2</button>
+                        <button class="toolbar-btn" @click="formatText('list', 'ul')" title="无序列表">
+                            <i class="fas fa-list-ul"></i>
+                        </button>
+                        <button class="toolbar-btn" @click="formatText('list', 'ol')" title="有序列表">
+                            <i class="fas fa-list-ol"></i>
+                        </button>
+                        <!--<button class="toolbar-btn" @click="insertLink" title="插入链接">
+                            <i class="fas fa-link"></i>
+                        </button>
+                        <button class="toolbar-btn" @click="insertImage" title="插入图片">
+                            <i class="fas fa-image"></i>
+                        </button>-->
+                    </div>
+                </div>
+
+                <div class="editor-container">
+          <textarea
+                  v-model="currentNote.description"
+                  @input="saveNote"
+                  class="note-editor"
+                  placeholder="开始输入笔记内容..."
+                  ref="editor"
+          >
+              {{ currentNote.description }}
+          </textarea>
+                </div>
+
+                <div class="tags-section" v-if="currentNote.id">
+                    <h4><i class="fas fa-tags"></i> 标签管理</h4>
+                    <div class="tags-input-container">
+            <span
+                    v-for="tag in currentNote.tags"
+                    :key="tag"
+                    class="tag-item"
+            >
+              {{ tag }}
+              <button class="tag-remove" @click="removeTag(tag)">×</button>
+            </span>
+                        <input
+                                v-model="newTag"
+                                @keyup.enter="addTag"
+                                @keyup.escape="newTag = ''"
+                                placeholder="输入标签后按回车添加..."
+                                class="tag-input"
+                        />
+                    </div>
+                    <div class="all-tags" v-if="allTags.length > 0">
+            <span class="tag" v-for="tag in allTags" :key="tag" @click="addExistingTag(tag)">
+              {{ tag }}
+            </span>
+                    </div>
+                </div>
+
+                <!--<div v-if="!currentNote.id" class="empty-state">
+                  <i class="fas fa-edit"></i>
+                  <h3>选择或创建一篇笔记</h3>
+                  <p>从左侧选择分类，然后创建或选择笔记开始编辑</p>
+                </div>-->
+            </div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <button class="theme-toggle" @click="toggleTheme">
+            <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+        </button>
+
+        <!-- 快捷操作菜单 -->
+        <div class="quick-actions">
+            <button class="quick-action-btn" @click="scrollToTop" title="回到顶部">
+                <i class="fas fa-arrow-up"></i>
+            </button>
+            <button class="quick-action-btn" @click="showCategoryModal" title="新建分类">
+                <i class="fas fa-folder-plus"></i>
+            </button>
+        </div>
+
+        <!-- 分类编辑模态框 -->
+        <!-- <div v-if="showCategoryModal" class="modal-overlay" @click.self="closeCategoryModal">
+           <div class="modal">
+             <div class="modal-header">
+               <h3>{{ isEditingCategory ? '编辑分类' : '新建分类' }}</h3>
+               <button class="close-btn" @click="closeCategoryModal">×</button>
+             </div>
+             <div class="modal-body">
+               <div class="form-group">
+                 <label>分类名称</label>
+                 <input v-model="categoryForm.name" type="text" placeholder="输入分类名称" @keyup.enter="saveCategory">
+               </div>
+               <div class="form-group">
+                 <label>选择图标</label>
+                 <div class="icon-selector">
+                   <div
+                     v-for="icon in availableIcons"
+                     :key="icon"
+                     :class="['icon-option', { selected: categoryForm.icon === icon }]"
+                     @click="categoryForm.icon = icon"
+                   >
+                     {{ icon }}
+                   </div>
+                 </div>
+               </div>
+             </div>
+             <div class="modal-footer">
+               <button class="btn-secondary" @click="closeCategoryModal">取消</button>
+               <button class="btn-primary" @click="saveCategory">
+                 {{ isEditingCategory ? '保存修改' : '创建分类' }}
+               </button>
+             </div>
+           </div>
+         </div>-->
+    </div>
+</div>
+ {% endraw %}
+
+<!-- Vue.js 和 Axios -->
+<script src="/static/js/core/vue.js"></script>
+<script src="/static/js/core/axios.min.js"></script>
+<!-- 引入认证检查脚本 -->
+<script src="/static/js/authcheck.js"></script>
+<script>
+// Vue应用
+new Vue({
+    el: '#oneNoteApp',
+    data() {
+        return {
+            // 状态管理
+            isDarkMode: false,
+            showCategoryModal: false,
+            searchQuery: '',
+            newTag: '',
+            isLoading: true,
+            editingNoteId: null,
+            originalTitle: '',
+
+            // 用户信息
+            userName: '管理员',
+            userEmail: 'admin@example.com',
+
+            // 数据
+            categories: [],
+            notes: [],
+            notelist: [],
+            selectedCategoryId: '',
+            currentNote: {
+                id: '',
+                title: '',
+                content: '',
+                category_id: '',
+                status: 'draft',
+                tags: [],
+                created_at: new Date(),
+                updated_at: new Date(),
+                last_modified_by: null
+            },
+
+            // 表单数据
+            categoryForm: {
+                id: '',
+                name: '',
+                icon: '📁'
+            },
+            isEditingCategory: false,
+            availableIcons: ['📁', '📚', '📝', '📌', '🔖', '🏷️', '📎', '📋', '📅', '📊', '📈', '📉', '🏠', '🔧', '🎨', '📱']
+        }
+    },
+
+    computed: {
+        userInitials() {
+            if (this.userName.length >= 2) {
+                return this.userName.substring(0, 2).toUpperCase()
+            }
+            return this.userName.toUpperCase()
+        },
+
+        selectedCategory() {
+            return this.categories.find(c => c.id === this.selectedCategoryId)
+        },
+
+        filteredNotes() {
+            if (!this.selectedCategoryId) return []
+
+            let filtered = this.notes.filter(note => note.category_id === this.selectedCategoryId)
+
+            if (this.searchQuery.trim()) {
+                const query = this.searchQuery.toLowerCase()
+                filtered = filtered.filter(note =>
+                    note.title.toLowerCase().includes(query) ||
+                    note.content.toLowerCase().includes(query) ||
+                    note.tags.some(tag => tag.toLowerCase().includes(query))
+                )
+            }
+
+            return filtered.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
+        },
+
+        allTags() {
+            const tags = new Set()
+            this.notes.forEach(note => {
+                note.tags.forEach(tag => tags.add(tag))
+            })
+            return Array.from(tags).sort()
+        }
+    },
+
+    watch: {
+        currentNote: {
+            handler(newNote) {
+                if (newNote.id && this.editingNoteId === newNote.id) {
+                    // 如果当前正在编辑这个笔记，保持编辑状态
+                } else if (this.editingNoteId) {
+                    // 如果切换到其他笔记，结束当前编辑
+                    this.finishEditTitle(null)
+                }
+            },
+            deep: true
+        }
+    },
+
+    mounted() {
+        this.initData()
+
+        // 检查保存的主题设置
+        const savedTheme = localStorage.getItem('theme')
+        if (savedTheme === 'dark') {
+            this.isDarkMode = true
+        }
+    },
+
+    methods: {
+        // 初始化数据 - 从后端API加载
+        async initData() {
+            this.isLoading = true
+            try {
+                // 1. 加载分类数据
+                console.log('正在加载分类数据...')
+                const categoriesResponse = await axios.get('/onenote/categories')
+                this.categories = categoriesResponse.data
+                console.log('分类数据加载成功:', this.categories)
+
+                // 2. 默认选择第一个分类
+                if (this.categories.length > 0) {
+                    this.selectedCategoryId = this.categories[0].id
+                    console.log('默认选择分类:', this.selectedCategoryId)
+                    const categoryId = this.selectedCategoryId
+
+                    // 3. 加载第一个分类的笔记
+                        console.log('正在加载笔记数据...')
+                        const notesResponse = await axios.get('/onenote/category/' + categoryId)
+                        this.notelist = notesResponse.data
+                        console.log('笔记数据加载成功:', this.notelist)
+                        // 4. 如果该分类有笔记，默认选择第一个笔记
+                        if (this.filteredNotes.length > 0) {
+                            this.currentNote = { ...this.filteredNotes[0] }
+                            console.log('默认选择笔记:', this.currentNote.title)
+                        }
+                } else {
+                    console.warn('没有找到分类数据')
+                }
+
+
+            } catch (error) {
+                console.error('数据加载失败:', error)
+                // 显示错误信息
+                alert('数据加载失败，请检查网络连接或API接口')
+            } finally {
+                this.isLoading = false
+            }
+        },
+
+        // 工具函数
+        getCategoryNoteCount(categoryId) {
+            return this.notes.filter(note => note.category_id === categoryId).length
+        },
+
+        //getNotePreview(content) {
+          //  const text = content.replace(/<[^>]*>/g, '').replace(/[#*`\-]/g, '').replace(/\n/g, ' ')
+          //  return text.length > 100 ? text.substring(0, 100) + '...' : text
+      //  },
+
+        formatDate(date) {
+            if (!date) return ''
+            const d = new Date(date)
+            const now = new Date()
+            const diffMs = now - d
+            const diffMins = Math.floor(diffMs / 60000)
+            const diffHours = Math.floor(diffMs / 3600000)
+            const diffDays = Math.floor(diffMs / 86400000)
+
+            if (diffMins < 60) {
+                return `${diffMins}分钟前`
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`
+            } else if (diffDays < 7) {
+                return `${diffDays}天前`
+            } else {
+                return d.toLocaleDateString('zh-CN', {
+                    month: 'short',
+                    day: 'numeric'
+                })
+            }
+        },
+
+        getStatusText(status) {
+            const statusMap = {
+                draft: '草稿',
+                published: '已发布',
+                archived: '已归档'
+            }
+            return statusMap[status] || status
+        },
+
+        // 标题编辑功能
+        startEditTitle(note) {
+            if (this.editingNoteId === note.id) return
+
+            // 结束之前的编辑
+            if (this.editingNoteId) {
+                this.finishEditTitle(null)
+            }
+
+            this.originalTitle = note.title
+            this.editingNoteId = note.id
+
+            // 选中这个笔记
+            this.selectNote(note)
+
+            // 下一个tick聚焦到输入框
+            this.$nextTick(() => {
+                const input = document.querySelector('.note-title-input')
+                if (input) {
+                    input.focus()
+                    input.select()
+                }
+            })
+        },
+
+        async finishEditTitle(note) {
+            if (!this.editingNoteId) return
+
+            const editedNote = note || this.notes.find(n => n.id === this.editingNoteId)
+            if (editedNote) {
+                // 如果标题为空，恢复原始标题
+                if (!editedNote.title.trim()) {
+                    editedNote.title = this.originalTitle || '无标题笔记'
+                }
+
+                // 更新修改时间
+                editedNote.updated_at = new Date()
+                editedNote.last_modified_by = this.userName
+
+                // 如果是当前选中的笔记，同步更新currentNote
+                if (this.currentNote.id === editedNote.id) {
+                    this.currentNote.title = editedNote.title
+                    this.currentNote.updated_at = editedNote.updated_at
+                }
+
+                // 保存到后端
+                await this.saveNote()
+            }
+
+            this.editingNoteId = null
+            this.originalTitle = ''
+        },
+
+        cancelEditTitle(note) {
+            if (!this.editingNoteId) return
+
+            const editedNote = note || this.notes.find(n => n.id === this.editingNoteId)
+            if (editedNote) {
+                // 恢复原始标题
+                editedNote.title = this.originalTitle
+
+                // 如果是当前选中的笔记，同步更新currentNote
+                if (this.currentNote.id === editedNote.id) {
+                    this.currentNote.title = this.originalTitle
+                }
+            }
+
+            this.editingNoteId = null
+            this.originalTitle = ''
+        },
+
+        // 分类操作
+        selectCategory(category) {
+            // 结束当前编辑
+            if (this.editingNoteId) {
+                this.finishEditTitle(null)
+            }
+
+            this.selectedCategoryId = category.id
+            // 清除当前选中的笔记
+            this.currentNote = {
+                id: '',
+                title: '',
+                content: '',
+                category_id: category.id,
+                status: 'draft',
+                tags: [],
+                created_at: new Date(),
+                updated_at: new Date(),
+                last_modified_by: null
+            }
+        },
+
+        showCategoryModal() {
+            this.categoryForm = {
+                id: '',
+                name: '',
+                icon: '📁'
+            }
+            this.isEditingCategory = false
+            this.showCategoryModal = true
+        },
+
+        editCategory(category) {
+            this.categoryForm = { ...category }
+            this.isEditingCategory = true
+            this.showCategoryModal = true
+        },
+
+        async saveCategory() {
+            if (!this.categoryForm.name.trim()) {
+                alert('请填写分类名称')
+                return
+            }
+
+            try {
+                if (this.isEditingCategory) {
+                    // 更新现有分类
+                    const response = await axios.put(`/api/categories/${this.categoryForm.id}`, this.categoryForm)
+                    const index = this.categories.findIndex(c => c.id === this.categoryForm.id)
+                    if (index !== -1) {
+                        this.categories[index] = response.data
+                    }
+                } else {
+                    // 创建新分类
+                    const response = await axios.post('/api/categories', this.categoryForm)
+                    this.categories.push(response.data)
+                    this.selectedCategoryId = response.data.id
+                }
+
+                this.closeCategoryModal()
+            } catch (error) {
+                console.error('保存分类失败:', error)
+                alert('保存分类失败')
+            }
+        },
+
+        async deleteCategory(categoryId) {
+            if (!confirm('确定要删除这个分类吗？分类下的所有笔记也会被删除！')) {
+                return
+            }
+
+            try {
+                await axios.delete(`/api/categories/${categoryId}`)
+
+                // 删除分类下的笔记
+                this.notes = this.notes.filter(note => note.category_id !== categoryId)
+
+                // 删除分类
+                this.categories = this.categories.filter(c => c.id !== categoryId)
+
+                // 如果删除的是当前选中的分类，选择第一个分类
+                if (this.selectedCategoryId === categoryId && this.categories.length > 0) {
+                    this.selectedCategoryId = this.categories[0].id
+                }
+            } catch (error) {
+                console.error('删除分类失败:', error)
+                alert('删除分类失败')
+            }
+        },
+
+        closeCategoryModal() {
+            this.showCategoryModal = false
+            this.categoryForm = {
+                id: '',
+                name: '',
+                icon: '📁'
+            }
+        },
+
+        // 笔记操作
+        selectNote(note) {
+            // 结束当前编辑
+            if (this.editingNoteId && this.editingNoteId !== note.id) {
+                this.finishEditTitle(null)
+            }
+
+            this.currentNote = { ...note }
+        },
+
+        async createNewNote() {
+            if (!this.selectedCategoryId) {
+                alert('请先选择一个分类')
+                return
+            }
+
+            try {
+                const newNote = {
+                    id: `note_${Date.now()}`,
+                    title: '新笔记',
+                    content: '',
+                    category_id: this.selectedCategoryId,
+                    status: 'draft',
+                    tags: [],
+                    created_at: new Date(),
+                    updated_at: new Date(),
+                    last_modified_by: this.userName
+                }
+
+                const response = await axios.post('/onenote/insertnote', newNote)
+                this.notes.push(response.data)
+                this.selectNote(response.data)
+
+                // 自动进入编辑标题状态
+                this.$nextTick(() => {
+                    this.startEditTitle(response.data)
+                })
+            } catch (error) {
+                console.error('创建笔记失败:', error)
+                alert('创建笔记失败')
+            }
+        },
+
+        async saveNote() {
+            if (!this.currentNote.id) return
+
+            try {
+                if (this.currentNote.id) {
+                    this.currentNote.updated_at = new Date()
+                    this.currentNote.last_modified_by = this.userName
+
+                    // 更新到后端
+                    const response = await axios.put(`/onenote/insertnote/${this.currentNote.id}`, this.currentNote)
+                    this.currentNote = response.data
+
+                    // 如果是编辑标题状态，也更新标题
+                    if (this.editingNoteId === this.currentNote.id) {
+                        const editingNote = this.notes.find(n => n.id === this.editingNoteId)
+                        if (editingNote) {
+                            editingNote.title = this.currentNote.title
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('保存笔记失败:', error)
+                // 不提示错误，避免频繁打扰用户
+            }
+        },
+
+        async deleteNote(note) {
+            const noteToDelete = note || this.currentNote
+            if (!noteToDelete.id) return
+
+            if (!confirm(`确定要删除"${noteToDelete.title}"这篇笔记吗？`)) {
+                return
+            }
+
+            try {
+                await axios.delete(`/api/notes/${noteToDelete.id}`)
+
+                // 如果正在编辑这个笔记，结束编辑
+                if (this.editingNoteId === noteToDelete.id) {
+                    this.editingNoteId = null
+                    this.originalTitle = ''
+                }
+
+                // 从前端数据中删除
+                this.notes = this.notes.filter(n => n.id !== noteToDelete.id)
+
+                // 如果删除的是当前选中的笔记
+                if (this.currentNote.id === noteToDelete.id) {
+                    if (this.filteredNotes.length > 0) {
+                        this.selectNote(this.filteredNotes[0])
+                    } else {
+                        this.currentNote = {
+                            id: '',
+                            title: '',
+                            content: '',
+                            category_id: this.selectedCategoryId,
+                            status: 'draft',
+                            tags: [],
+                            created_at: new Date(),
+                            updated_at: new Date(),
+                            last_modified_by: null
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('删除笔记失败:', error)
+                alert('删除笔记失败')
+            }
+        },
+
+        // 标签操作
+        async addTag() {
+            if (!this.newTag.trim() || !this.currentNote.id) return
+
+            if (!this.currentNote.tags.includes(this.newTag.trim())) {
+                this.currentNote.tags.push(this.newTag.trim())
+                await this.saveNote()
+            }
+            this.newTag = ''
+        },
+
+        addExistingTag(tag) {
+            if (!this.currentNote.id || this.currentNote.tags.includes(tag)) return
+
+            this.currentNote.tags.push(tag)
+            this.saveNote()
+        },
+
+        async removeTag(tag) {
+            if (!this.currentNote.id) return
+
+            this.currentNote.tags = this.currentNote.tags.filter(t => t !== tag)
+            await this.saveNote()
+        },
+
+        // 编辑器操作
+        formatText(type, value) {
+            const editor = document.querySelector('.note-editor')
+            if (!editor || !this.currentNote.id) return
+
+            const start = editor.selectionStart
+            const end = editor.selectionEnd
+            const selectedText = this.currentNote.content.substring(start, end)
+            let newText = ''
+
+            switch (type) {
+                case 'bold':
+                    newText = `**${selectedText}**`
+                    break
+                case 'italic':
+                    newText = `*${selectedText}*`
+                    break
+                case 'underline':
+                    newText = `<u>${selectedText}</u>`
+                    break
+                case 'heading':
+                    newText = `${'#'.repeat(value)} ${selectedText}`
+                    break
+                case 'list':
+                    const lines = selectedText.split('\n')
+                    newText = lines.map(line => value === 'ul' ? `- ${line}` : `1. ${line}`).join('\n')
+                    break
+            }
+
+            if (newText) {
+                this.currentNote.content =
+                    this.currentNote.content.substring(0, start) +
+                    newText +
+                    this.currentNote.content.substring(end)
+
+                this.$nextTick(() => {
+                    editor.focus()
+                    editor.setSelectionRange(start, start + newText.length)
+                })
+
+                this.saveNote()
+            }
+        },
+
+        insertImage() {
+            const url = prompt('请输入图片URL:')
+            if (url && this.currentNote.id) {
+                const imageMarkdown = `![图片](${url})`
+                this.currentNote.content += '\n' + imageMarkdown
+                this.saveNote()
+            }
+        },
+
+        insertLink() {
+            const url = prompt('请输入链接URL:')
+            const text = prompt('请输入链接文本:', '链接')
+            if (url && text && this.currentNote.id) {
+                const linkMarkdown = `[${text}](${url})`
+                this.currentNote.content += '\n' + linkMarkdown
+                this.saveNote()
+            }
+        },
+
+        // 搜索
+        searchNotes() {
+            // 搜索功能通过计算属性实现
+        },
+
+        // 主题切换
+        toggleTheme() {
+            this.isDarkMode = !this.isDarkMode
+            localStorage.setItem('theme', this.isDarkMode ? 'dark' : 'light')
+        },
+
+        // 其他功能
+        scrollToTop() {
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+    }
+})
+</script>
+
+</body>
+</html>
