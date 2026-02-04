@@ -40,11 +40,24 @@ new Vue({
         taskForm: {
             id: null,
             title: '',
-            description: '',
+            content: '',
             quadrant: '1',
             due_date: '',
             completed: false
         },
+
+        // 意见反馈相关
+        showFeedbackModal: false,
+        feedbackForm: {
+            content: '',
+            type: 'suggestion'
+        },
+        feedbackTypes: [
+            { value: 'suggestion', label: '功能建议' },
+            { value: 'bug', label: 'Bug反馈' },
+            { value: 'other', label: '其他问题' }
+        ],
+        feedbackList: [],
 
         // 模态框控制
         showAddTaskModal: false,
@@ -68,6 +81,11 @@ new Vue({
         this.isAuthenticated = true;
         this.loadTasks();
         this.loadStats();
+        
+        // 监听显示反馈表单的事件
+        window.addEventListener('showFeedbackForm', () => {
+            this.showFeedbackModal = true;
+        });
     },
     methods: {
         logout() {
@@ -159,7 +177,7 @@ new Vue({
             this.taskForm = {
                 id: task.id,
                 title: task.title,
-                description: task.description || '',
+                content: task.content || '',
                 quadrant: task.quadrant,
                 due_date: this.formatDate(task.due_date) || '',
                 completed: task.completed
@@ -350,7 +368,7 @@ new Vue({
             this.taskForm = {
                 id: null,
                 title: '',
-                description: '',
+                content: '',
                 quadrant: '1',
                 due_date: '',
                 completed: false
@@ -456,6 +474,53 @@ new Vue({
         // 关闭右下角弹框
         onCloseAlert() {
             this.alertVisible = false;
+        },
+        
+        // 意见反馈相关方法
+        async submitFeedback() {
+            try {
+                if (!this.feedbackForm.content.trim()) {
+                    window.showNotification('请输入反馈内容', 'warning');
+                    return;
+                }
+                
+                const response = await axios.post('/api/feedback', this.feedbackForm);
+                
+                if (response.data.code === 0) {
+                    window.showNotification('反馈提交成功，感谢您的建议！', 'success');
+                    this.closeFeedbackModal();
+                    this.loadFeedbackList();
+                } else {
+                    window.showNotification('反馈提交失败：' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('提交反馈失败:', error);
+                window.showNotification('反馈提交失败，请稍后再试', 'error');
+            }
+        },
+        
+        async loadFeedbackList() {
+            try {
+                const response = await axios.get('/api/feedback');
+                
+                if (response.data.code === 0) {
+                    this.feedbackList = response.data.data.feedback_list || [];
+                }
+            } catch (error) {
+                console.error('加载反馈列表失败:', error);
+            }
+        },
+        
+        closeFeedbackModal() {
+            this.showFeedbackModal = false;
+            this.resetFeedbackForm();
+        },
+        
+        resetFeedbackForm() {
+            this.feedbackForm = {
+                content: '',
+                type: 'suggestion'
+            };
         },
 
         // 新增：简单的通知系统

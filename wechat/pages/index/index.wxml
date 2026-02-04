@@ -173,8 +173,8 @@
                   </text>
                 </view>
                 
-                <text class="task-description" wx:if="{{item.description}}">
-                  {{item.description}}
+                <text class="task-content" wx:if="{{item.content}}">
+                  {{item.content}}
                 </text>
               </view>
               
@@ -257,7 +257,7 @@
           <textarea 
             class="form-textarea"
             placeholder="请输入任务描述（可选）"
-            value="{{currentTask.description}}"
+            value="{{currentTask.content}}"
             bindinput="onDescriptionInput"
             maxlength="200"
           />

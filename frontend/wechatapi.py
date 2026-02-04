@@ -59,7 +59,7 @@ def create_task(current_user):
     # 准备要插入的数据字典
     task_data = {
         'title': data['title'],
-        'description': data.get('description', ''),
+        'content': data.get('content', ''),
         'quadrant': data['quadrant'],
         'due_date': due_date,
         'completed': data.get('completed', False),
@@ -94,7 +94,7 @@ def update_task(current_user, task_id):
     # 准备要插入的数据字典
     task_data = {
         'title': data['title'],
-        'description': data.get('description', ''),
+        'content': data.get('content', ''),
         'quadrant': data['quadrant'],
         'due_date': due_date,
         'completed': data.get('completed'),

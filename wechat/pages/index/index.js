@@ -74,7 +74,7 @@ Page({
     currentTask: {
       id: '',
       title: '',
-      description: '',
+      content: '',
       quadrant: 0,
       priority: 1,
       deadline: '',
@@ -158,7 +158,7 @@ Page({
             groupedTasks[quadrantKey].push({
               id: task.id.toString(), // 确保id是字符串
               title: task.title,
-              description: task.description,
+              content: task.content,
               quadrant: parseInt(task.quadrant), // 转为数字
               priority: task.priority || 2, // 如果没有priority字段，默认为2(中)
               deadline: task.due_date || task.deadline || '', // 注意字段名可能是due_date
@@ -352,7 +352,7 @@ Page({
       currentTask: {
         id: '', // 由后端生成
         title: '',
-        description: '',
+        content: '',
         quadrant: quadrantId - 1, // 转为0-based索引
         priority: 1,
         deadline: '',
@@ -555,7 +555,7 @@ Page({
 
   onDescriptionInput(e) {
     this.setData({
-      'currentTask.description': e.detail.value
+      'currentTask.content': e.detail.value
     });
   },
 

@@ -1,7 +1,7 @@
 from flask import Flask, render_template
 
 from backend.admin import app as admin_bp
-from config import DevelopmentConfig
+from config import DEBUG, SECRET_KEY, DEV_DEBUG
 from frontend.api import app as api_bp
 from frontend.auth import app as auth_bp
 from frontend.index import app as index_bp
@@ -9,6 +9,14 @@ from frontend.tasks import app as tasklist_bp
 from frontend.wechatapi import app as wechatapi_bp
 from frontend.onenote import app as onenote_bp
 from frontend.weuser import app as weuser_bp
+from frontend.mood import app as mood_bp
+from frontend.friends import app as friends_bp
+from frontend.user import app as user_bp
+from frontend.feedback import app as feedback_bp
+from frontend.achievements import app as achievements_bp
+from frontend.shop import app as shop_bp
+from frontend.shop_routes import shop_routes_bp
+from frontend.messages import app as messages_bp
 
 from flask_cors import CORS
 import os
@@ -18,15 +26,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-def create_app(config_class=DevelopmentConfig):
+def create_app():
     """应用工厂函数"""
     app = Flask(__name__)
-    app.config.from_object(config_class)
+    
+    # 使用全局配置变量
+    app.config['DEBUG'] = DEBUG
+    app.config['SECRET_KEY'] = SECRET_KEY
 
     CORS(app, supports_credentials=True)
 
     # 配置
-    app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'your-secret-key-here')
+    app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', SECRET_KEY)
     app.config['WECHAT_APPID'] = os.getenv('WECHAT_APPID', 'wx28148b9a6a58625a')
     app.config['WECHAT_SECRET'] = os.getenv('WECHAT_SECRET', 'c8d03c328cbb0d6fc39a1de31a0aef87')
     app.config['JWT_SECRET'] = os.getenv('JWT_SECRET', 'your-jwt-secret-key')
@@ -41,9 +52,20 @@ def create_app(config_class=DevelopmentConfig):
     app.register_blueprint(auth_bp)
     app.register_blueprint(tasklist_bp)
     app.register_blueprint(onenote_bp)
+    app.register_blueprint(mood_bp)
+    app.register_blueprint(friends_bp)
+    app.register_blueprint(user_bp)
+    app.register_blueprint(feedback_bp)
+    app.register_blueprint(achievements_bp)
+    app.register_blueprint(messages_bp)
+
     app.register_blueprint(weuser_bp)
 
     app.register_blueprint(admin_bp)
+
+    # 注册商城蓝图
+    app.register_blueprint(shop_bp)
+    app.register_blueprint(shop_routes_bp)
 
     # 注册上下文处理器（使函数在所有模板中可用）
     @app.context_processor

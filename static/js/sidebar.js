@@ -8,19 +8,28 @@ const sidebarTemplate = `
     </div>
 
     <nav class="sidebar-nav">
-        <a href="/tasks/index" class="nav-item" :class="{ active: currentRoute === '/tasks/index' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/tasks/index') }"
+           @click="handleNavigate('/tasks/index')">
             <i class="fas fa-tasks"></i>
             <span>任务清单</span>
             <div class="sidebar-tooltip">任务清单</div>
         </a>
 
-        <a href="/" class="nav-item" :class="{ active: currentRoute === '/' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/') }"
+           @click="handleNavigate('/')">
             <i class="fas fa-calendar-alt"></i>
             <span>象限视图</span>
             <div class="sidebar-tooltip">象限视图</div>
         </a>
 
-        <a href="/tasks/reports" class="nav-item" :class="{ active: currentRoute === '/tasks/reports' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/tasks/reports') }"
+           @click="handleNavigate('/tasks/reports')">
             <i class="fas fa-chart-bar"></i>
             <span>统计报告</span>
             <div class="sidebar-tooltip">统计报告</div>
@@ -28,38 +37,85 @@ const sidebarTemplate = `
 
         <div class="nav-item-divider"></div>
 
-        <a href="/onenote/index" class="nav-item" :class="{ active: currentRoute === '/onenote/index' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/onenote/index') }"
+           @click="handleNavigate('/onenote/index')">
             <i class="fas fa-star"></i>
             <span>ONENOTE</span>
             <div class="sidebar-tooltip">ONENOTE</div>
         </a>
 
-        <a href="/tasks/list/today" class="nav-item" :class="{ active: currentRoute === '/tasks/list/today' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/mood/index') }"
+           @click="handleNavigate('/mood/index')">
             <i class="fas fa-sun"></i>
-            <span>今日任务</span>
-            <div class="sidebar-tooltip">今日任务</div>
+            <span>朋友圈</span>
+            <div class="sidebar-tooltip">朋友圈</div>
         </a>
 
-        <a href="/tasks/completed" class="nav-item" :class="{ active: currentRoute === '/tasks/completed' }">
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/tasks/completed') }"
+           @click="handleNavigate('/tasks/completed')">
             <i class="fas fa-check-circle"></i>
             <span>已完成</span>
             <div class="sidebar-tooltip">已完成</div>
         </a>
+
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/tasks/stats') }"
+           @click="handleNavigate('/tasks/stats')">
+            <i class="fas fa-chart-pie"></i>
+            <span>任务统计</span>
+            <div class="sidebar-tooltip">任务统计</div>
+        </a>
+
+        <a href="javascript:void(0)" 
+           class="nav-item" 
+           :class="{ active: isActive('/messages/index') }"
+           @click="handleNavigate('/messages/index')">
+            <i class="fas fa-envelope"></i>
+            <span>站内信</span>
+            <div class="sidebar-tooltip">站内信</div>
+        </a>
     </nav>
 
     <div class="sidebar-footer">
-        <div class="user-profile">
-            <div class="user-avatar"></div>
-            <div class="user-info-sidebar">
-                <h4>{{ currentUser ? currentUser.name : '用户' }}</h4>
-                <p>普通用户</p>
+            <div class="user-profile" @mouseenter="showUserMenu = true" ref="userProfile">
+                <div class="user-avatar" :style="currentUser && currentUser.avatar ? { backgroundImage: 'url(' + currentUser.avatar + ')', backgroundSize: 'cover', backgroundPosition: 'center' } : {}">
+                    {{ (!currentUser || !currentUser.avatar) && (currentUser && currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U') }}
+                </div>
+                <div class="user-info-sidebar">
+                    <h4>{{ currentUser ? currentUser.name : '用户' }}</h4>
+                    <p>普通用户</p>
+                </div>
+                
+                <!-- 用户菜单 -->
+                <div v-if="showUserMenu" class="user-menu" ref="userMenu" @mouseenter="showUserMenu = true" @mouseleave="showUserMenu = false">
+                    <a href="javascript:void(0)" class="user-menu-item" @click="goToProfile">
+                        <i class="fas fa-user"></i> 个人资料
+                    </a>
+                    <a href="javascript:void(0)" class="user-menu-item" @click="goToChangePassword">
+                        <i class="fas fa-lock"></i> 修改密码
+                    </a>
+                    <a href="javascript:void(0)" class="user-menu-item" @click="goToFeedback">
+                        <i class="fas fa-comment-dots"></i> 问题反馈
+                    </a>
+                    <a href="javascript:void(0)" class="user-menu-item" @click="goToVersionLog">
+                        <i class="fas fa-history"></i> 版本日志
+                    </a>
+                    <div class="user-menu-divider"></div>
+                    <a href="javascript:void(0)" class="user-menu-item logout-item" @click="logout">
+                        <i class="fas fa-sign-out-alt"></i> 退出登录
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
 </aside>
 `;
-
-
 
 /**
  * 左边栏组件
@@ -83,43 +139,74 @@ Vue.component('app-sidebar', {
             default: () => ({
                 name: authInfo.user.username
             })
-        },
-        currentRoute: {
-            type: String,
-            default: '/'
         }
     },
     data() {
-
         return {
+            currentRoute: '/',
+            showUserMenu: false,
             navItems: [
                 {id: 1, name: '象限视图', icon: 'fas fa-tasks', route: '/tasks/index'},
                 {id: 2, name: '任务清单', icon: 'fas fa-calendar-alt', route: '/', badge: 'total_tasks'},
                 {id: 3, name: '统计报告', icon: 'fas fa-chart-bar', route: '/tasks/reports'},
-                {id: 4, name: '重要任务', icon: 'fas fa-star', route: '/tasks/important', badge: 'important'},
-                {id: 5, name: '今日任务', icon: 'fas fa-sun', route: '/tasks/today'},
+                {id: 4, name: 'ONENOTE', icon: 'fas fa-star', route: '/onenote/index', badge: 'important'},
+                {id: 5, name: '朋友圈', icon: 'fas fa-sun', route: '/mood/index'},
                 {
                     id: 6,
                     name: '已完成',
                     icon: 'fas fa-check-circle',
                     route: '/tasks/completed',
                     badge: 'completed_tasks'
+                },
+                {
+                    id: 7,
+                    name: '任务统计',
+                    icon: 'fas fa-chart-pie',
+                    route: '/tasks/stats'
+                },
+                {
+                    id: 8,
+                    name: '站内信',
+                    icon: 'fas fa-envelope',
+                    route: '/messages/index'
                 }
             ]
         };
     },
+    created() {
+        // 初始化当前路由
+        this.currentRoute = window.location.pathname;
+    },
     computed: {
         // 获取重要任务数量
         importantTasksCount() {
-            // 这里可以调用父组件的方法或自己计算
             return 0;
-        },
-
+        }
     },
     methods: {
+        handleNavigate(route) {
+            this.currentRoute = route;
+
+            // 如果是 Vue Router 应用，使用 router.push
+            if (this.$router) {
+                this.$router.push(route);
+            } else {
+                // 如果是传统多页面应用，直接跳转
+                window.location.href = route;
+            }
+
+            // 触发导航事件
+            this.$emit('navigate', route);
+        },
+
+        isActive(route) {
+            if (route === '/') {
+                return this.currentRoute === '/';
+            }
+            return this.currentRoute.startsWith(route);
+        },
+
         getImportantTasksCount() {
-            // 如果有重要任务数据，计算并返回
-            // 这是一个示例方法，实际实现需要根据数据源调整
             return 0;
         },
 
@@ -133,21 +220,89 @@ Vue.component('app-sidebar', {
             return this.stats[item.badge] || 0;
         },
 
-        isActive(item) {
-            return this.currentRoute === item.route;
+        // 跳转到个人资料
+        goToProfile() {
+            this.showUserMenu = false;
+            window.location.href = '/user/index';
+        },
+
+        // 跳转到修改密码
+        goToChangePassword() {
+            this.showUserMenu = false;
+            window.location.href = '/user/index?tab=password';
+        },
+
+        // 跳转到问题反馈
+        goToFeedback() {
+            this.showUserMenu = false;
+            // 跳转到反馈页面
+            window.location.href = '/feedback/index';
+        },
+
+        // 跳转到版本日志
+        goToVersionLog() {
+            this.showUserMenu = false;
+            window.showNotification('版本日志功能即将上线', 'info');
+        },
+
+        // 退出登录
+        logout() {
+            this.showUserMenu = false;
+            if (window.confirmDialog('确定要退出登录吗？', () => {
+                // 清除认证信息
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('user_info');
+                // 跳转到登录页
+                window.location.href = '/auth/signup';
+            }));
+        },
+
+        // 更新用户菜单位置
+        updateUserMenuPosition() {
+            const userProfile = this.$refs.userProfile;
+            const userMenu = this.$refs.userMenu;
+            
+            if (userProfile && userMenu) {
+                const profileRect = userProfile.getBoundingClientRect();
+                const menuHeight = userMenu.offsetHeight;
+                
+                // 计算菜单位置，确保菜单完全显示
+                let topPosition = profileRect.top - menuHeight - 10;
+                
+                // 如果菜单位置过高，调整到下方
+                if (topPosition < 0) {
+                    topPosition = profileRect.bottom + 10;
+                }
+                
+                userMenu.style.position = 'fixed';
+                userMenu.style.top = `${topPosition}px`;
+                userMenu.style.left = `${profileRect.right + 10}px`;
+                userMenu.style.bottom = 'auto';
+            }
         }
     },
     mounted() {
+        // 监听浏览器URL变化
+        window.addEventListener('popstate', () => {
+            this.currentRoute = window.location.pathname;
+        });
+
         // 移动设备自动收起边栏
         if (window.innerWidth <= 768) {
             this.$emit('toggle');
         }
     },
     watch: {
+        // 监听菜单显示状态变化
+        showUserMenu(newVal) {
+            if (newVal) {
+                this.$nextTick(() => {
+                    this.updateUserMenuPosition();
+                });
+            }
+        },
         collapsed(newVal) {
-            // 保存状态到localStorage
             localStorage.setItem('sidebarCollapsed', newVal);
         }
-
     }
 });

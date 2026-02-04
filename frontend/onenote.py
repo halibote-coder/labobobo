@@ -17,7 +17,7 @@ def index():
 @app.route('/categories', methods=['GET'])
 @token_required
 def get_categories(current_user):
-    categories = db.select('notecategory', where='user_id = %s', where_params=(current_user['id'],),
+    categories = db.select('note_category', where='user_id = %s', where_params=(current_user['id'],),
                            order_by='id ASC')
     return jsonify([category for category in categories])
 
@@ -34,7 +34,7 @@ def get_note(current_user):
 @app.route('/category/<int:category_id>', methods=['GET'])
 @token_required
 def get_category_notes(current_user, category_id):
-    categories = db.select('note', where='user_id = %s AND categoryid = %s', where_params=(current_user['id'], category_id),
+    categories = db.select('note', where='user_id = %s AND category_id = %s', where_params=(current_user['id'], category_id),
                            order_by='id DESC')
     return jsonify([category for category in categories])
 
@@ -49,7 +49,7 @@ def create_category(current_user):
         'icon': data.get('icon', '📁'),
         'user_id': user_id
     }
-    category_id =  db.insert('notecategory', new_category)
+    category_id =  db.insert('note_category', new_category)
     new_category['id'] = category_id  # 添加 ID 到返回的数据中
     return jsonify(new_category)
 
@@ -64,18 +64,22 @@ def edit_category(current_user, category_id):
         'icon': data.get('icon', '📁'),
         'user_id': user_id
     }
-    db.update('notecategory', new_category, where='id = %s AND user_id = %s', where_params=(category_id, user_id))
-    category = db.query_one('SELECT * FROM notecategory WHERE id = %s AND user_id = %s', (category_id, user_id))
+    db.update('note_category', new_category, where='id = %s AND user_id = %s', where_params=(category_id, user_id))
+    category = db.query_one('SELECT * FROM note_category WHERE id = %s AND user_id = %s', (category_id, user_id))
     return jsonify(category)
 # 删除分类
 @app.route('/deletecategory/<int:category_id>', methods=['DELETE'])
 @token_required
 def delete_category(current_user, category_id):
     user_id = current_user['id']
-    category = db.query_one('SELECT * FROM notecategory WHERE id = %s AND user_id = %s', (category_id, user_id))
+    category = db.query_one('SELECT * FROM note_category WHERE id = %s AND user_id = %s', (category_id, user_id))
     if not category:
-        return jsonify({'message': 'Category not found!'}), 404
-    db.delete_one('notecategory', where='id = %s AND user_id = %s', where_params=(category_id, user_id))
+        return jsonify({'error': 'Category not found'}), 404
+
+    # 删除分类
+    db.delete_one('note_category', where='id = %s AND user_id = %s', where_params=(category_id, user_id))
+    #  删除分类下笔记
+    db.delete('note', where='category_id = %s AND user_id = %s', where_params=(category_id, user_id))
     return jsonify({'message': 'Category deleted successfully!'})
 
 
@@ -87,9 +91,9 @@ def create_note(current_user):
     data = request.get_json()
     new_note = {
         'title': data.get('title'),
-        'description': data.get('description'),
+        'content': data.get('content'),
         'user_id': user_id,
-        'categoryid': data.get('category_id'),
+        'category_id': data.get('category_id'),
         'created_at': datetime.datetime.now(),
         'updated_at': datetime.datetime.now()
     }
@@ -111,13 +115,16 @@ def update_note(current_user, note_id):
     # 准备要插入的数据字典
     note_data = {
         'title': data.get('title'),
-        'description': data.get('description'),
+        'content': data.get('content'),
         'user_id': user_id  # user_id 现在是整数 ID
     }
 
     db.update('note', note_data, where='id = %s AND user_id = %s', where_params=(note_id, user_id))
 
-    return jsonify(note_data)
+    # 查询更新后的完整笔记数据
+    updated_note = db.query_one('SELECT * FROM note WHERE id = %s AND user_id = %s', (note_id, user_id))
+
+    return jsonify(updated_note)
 
 
 

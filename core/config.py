@@ -567,7 +567,7 @@ class BaseMySql:
               WHERE table_schema = DATABASE() AND table_name = %s \
               """
         result = self.query_one(sql, (table_name,))
-        return result['count'] > 0 if reslt else False
+        return result['count'] > 0 if result else False
 
     def create_table(self, table_name: str, columns: Dict, primary_key: str = None,
                      engine: str = 'InnoDB', charset: str = 'utf8mb4', if_not_exists: bool = True):

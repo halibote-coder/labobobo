@@ -201,7 +201,7 @@
   white-space: nowrap;
 }
 
-.task-description {
+.task-content {
   font-size: 20rpx;
   color: #666;
   line-height: 1.3;

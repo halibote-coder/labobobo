@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>登录注册 - 四象限任务管理系统</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/all.min.css">
     <style>
         * {
             margin: 0;
@@ -133,6 +133,31 @@
             transform: translateY(0);
         }
 
+        .btn-wechat {
+            background: linear-gradient(135deg, #07C160 0%, #05AE57 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-wechat:hover {
+            background: linear-gradient(135deg, #05AE57 0%, #049A4E 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(7, 193, 96, 0.3);
+        }
+
+        .btn-wechat i {
+            font-size: 18px;
+        }
+
         .error-message {
             background: #fee;
             color: #f44336;
@@ -200,7 +225,21 @@
                     <label>密码</label>
                     <input type="password" v-model="loginForm.password" placeholder="请输入密码" @keyup.enter="login">
                 </div>
+                <div style="text-align: right; margin-bottom: 20px;">
+                    <a href="/auth/forgot_password" style="color: #4a6bff; text-decoration: none; font-size: 14px;">忘记密码？</a>
+                </div>
                 <button @click="login" class="btn-primary">登录</button>
+                
+                <div style="margin-top: 30px; text-align: center;">
+                    <div style="border-top: 1px solid #eee; margin: 20px 0; position: relative;">
+                        <div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: white; padding: 0 20px; color: #666; font-size: 14px;">
+                            其他登录方式
+                        </div>
+                    </div>
+                    <button @click="wechatLogin" class="btn-wechat">
+                        <i class="fab fa-weixin"></i> 微信扫码登录
+                    </button>
+                </div>
             </div>
 
             <div v-if="authMode === 'register'" class="auth-form">
@@ -286,6 +325,34 @@
                     this.authError = error.response?.data?.message || '登录失败';
                     window.showNotification('登录失败: ' + this.authError, 'error');
                 }
+            },
+
+            wechatLogin() {
+                // 打开微信登录二维码弹窗
+                const width = 500;
+                const height = 600;
+                const left = (window.screen.width - width) / 2;
+                const top = (window.screen.height - height) / 2;
+                
+                const popup = window.open('/auth/wechat/qrcode', 'wechatLogin', `width=${width},height=${height},left=${left},top=${top},resizable=no,scrollbars=no`);
+                
+                // 定期检查弹窗是否关闭
+                const checkPopup = setInterval(() => {
+                    if (popup.closed) {
+                        clearInterval(checkPopup);
+                        // 检查URL参数中是否有token
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const token = urlParams.get('token');
+                        if (token) {
+                            // 保存token并跳转
+                            localStorage.setItem('token', token);
+                            window.showNotification('微信登录成功！正在跳转...', 'success');
+                            setTimeout(() => {
+                                window.location.href = '/';
+                            }, 2000);
+                        }
+                    }
+                }, 1000);
             },
 
             async register() {

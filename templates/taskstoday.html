@@ -188,8 +188,8 @@
 
                         <div class="task-table-cell">
                             <div class="task-table-title">{{ task.title }}</div>
-                            <div v-if="task.description" class="task-table-description">
-                                {{ task.description }}
+                            <div v-if="task.content" class="task-table-content">
+                                {{ task.content }}
                             </div>
                         </div>
 
@@ -257,8 +257,8 @@
 
                         <div class="task-card-title">{{ task.title }}</div>
 
-                        <div v-if="task.description" class="task-card-description">
-                            {{ task.description }}
+                        <div v-if="task.content" class="task-card-content">
+                            {{ task.content }}
                         </div>
 
                         <div class="task-card-footer">
@@ -401,7 +401,7 @@
                 </div>
                 <div class="form-group">
                     <label>任务描述</label>
-                    <textarea v-model="taskForm.description" rows="3" placeholder="输入任务描述（可选）"></textarea>
+                    <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述（可选）"></textarea>
                 </div>
                 <div class="form-row">
                     <div class="form-group">

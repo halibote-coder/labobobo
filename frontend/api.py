@@ -51,7 +51,7 @@ def create_task(current_user):
     # 准备要插入的数据字典
     task_data = {
         'title': data['title'],
-        'description': data.get('description', ''),
+        'content': data.get('content', ''),
         'quadrant': data['quadrant'],
         'due_date': due_date,
         'completed': data.get('completed', False),
@@ -86,7 +86,7 @@ def update_task(current_user, task_id):
     # 准备要插入的数据字典
     task_data = {
         'title': data['title'],
-        'description': data.get('description', ''),
+        'content': data.get('content', ''),
         'quadrant': data['quadrant'],
         'due_date': due_date,
         'completed': data.get('completed'),
@@ -210,5 +210,93 @@ def get_overduestats(current_user):
         'all_day': all_day_count,
         'one_day': one_day_count,
         'three_day': three_day_count,
+    })
+
+
+# 意见反馈API
+@app.route('/feedback', methods=['POST'])
+@token_required
+def create_feedback(current_user):
+    user_id = current_user['id']
+    if not user_id:
+        return jsonify({'message': 'User not authenticated!'}), 401
+
+    data = request.get_json()
+    if not data or not data.get('content') or not data.get('type'):
+        return jsonify({'message': 'Missing required fields!'}), 400
+
+    # 确保反馈表存在
+    try:
+        # 检查表是否存在
+        table_exists = db.table_exists('feedback')
+        if not table_exists:
+            # 创建反馈表
+            feedback_table = {
+                'id': 'INT AUTO_INCREMENT',
+                'user_id': 'INT',
+                'content': 'TEXT NOT NULL',
+                'type': 'VARCHAR(50) NOT NULL',
+                'status': "VARCHAR(50) DEFAULT 'pending'",
+                'created_at': 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP',
+                'updated_at': 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+            }
+            db.create_table('feedback', feedback_table, primary_key='id')
+            # 尝试添加外键约束（如果users表存在）
+            try:
+                db.execute('ALTER TABLE feedback ADD CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES users(id)')
+            except:
+                pass
+    except Exception as e:
+        print(f'Error checking/creating feedback table: {e}')
+
+    # 准备要插入的数据字典
+    feedback_data = {
+        'user_id': user_id,
+        'content': data['content'],
+        'type': data['type'],
+        'status': 'pending'
+    }
+
+    # 插入数据并获取新记录的 ID
+    feedback_id = db.insert('feedback', feedback_data)
+    feedback_data['id'] = feedback_id
+
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': feedback_data
+    })
+
+
+@app.route('/feedback', methods=['GET'])
+@token_required
+def get_feedback_list(current_user):
+    user_id = current_user['id']
+    if not user_id:
+        return jsonify({'message': 'User not authenticated!'}), 401
+
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 10, type=int)
+    offset = (page - 1) * per_page
+
+    # 获取用户的反馈列表
+    feedback_list = db.select('feedback', 
+                            where='user_id = %s', 
+                            where_params=(user_id,),
+                            order_by='created_at DESC',
+                            limit=per_page,
+                            offset=offset)
+
+    # 获取总数
+    total = db.count('feedback', where='user_id = %s', where_params=(user_id,))
+    has_more = offset + len(feedback_list) < total
+
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'feedback_list': feedback_list,
+            'has_more': has_more
+        }
     })
 

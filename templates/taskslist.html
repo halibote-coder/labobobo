@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>任务清单 - 四象限任务管理系统</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="/static/css/tasks.css">
 </head>
 <body>
 {% raw %}
-<div id="taskListApp">
+<div id="taskListApp" v-cloak>
     <!-- 左边栏组件 -->
     <app-sidebar>
     </app-sidebar>
@@ -193,8 +193,8 @@
 
                         <div class="task-table-cell">
                             <div class="task-table-title">{{ task.title }}</div>
-                            <div v-if="task.description" class="task-table-description">
-                                {{ task.description }}
+                            <div v-if="task.content" class="task-table-content">
+                                {{ task.content }}
                             </div>
                         </div>
 
@@ -262,8 +262,8 @@
 
                         <div class="task-card-title">{{ task.title }}</div>
 
-                        <div v-if="task.description" class="task-card-description">
-                            {{ task.description }}
+                        <div v-if="task.content" class="task-card-content">
+                            {{ task.content }}
                         </div>
 
                         <div class="task-card-footer">
@@ -412,15 +412,13 @@
             </button>
 
             <!-- 底部组件 -->
-            <app-footer
-                    :version="appVersion"
-                    :current-year="currentYear">
+            <app-footer>
             </app-footer>
         </div>
     </div>
 
     <!-- 任务编辑/添加模态框 -->
-    <div v-if="showTaskModal" class="modal-overlay">
+    <div v-if="showTaskModal" class="modal-overlay" v-cloak>
         <div class="modal">
             <div class="modal-header">
                 <h3>{{ editingTask ? '编辑任务' : '添加新任务' }}</h3>
@@ -433,7 +431,7 @@
                 </div>
                 <div class="form-group">
                     <label>任务描述</label>
-                    <textarea v-model="taskForm.description" rows="3" placeholder="输入任务描述（可选）"></textarea>
+                    <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述（可选）"></textarea>
                 </div>
                 <div class="form-row">
                     <div class="form-group">

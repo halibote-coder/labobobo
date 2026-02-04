@@ -34,7 +34,7 @@ App({
         {
           id: '1',
           title: '修复紧急生产Bug',
-          description: '用户报告的生产环境严重错误，需要立即修复',
+          content: '用户报告的生产环境严重错误，需要立即修复',
           quadrant: 0,
           priority: 0,
           deadline: '2024-01-15',
@@ -45,7 +45,7 @@ App({
         {
           id: '2',
           title: '重要客户会议',
-          description: '与关键客户的项目进度汇报会议',
+          content: '与关键客户的项目进度汇报会议',
           quadrant: 0,
           priority: 0,
           deadline: '2024-01-12',
@@ -58,7 +58,7 @@ App({
         {
           id: '3',
           title: '学习新技术框架',
-          description: '学习最新的前端框架Vue 3和TypeScript',
+          content: '学习最新的前端框架Vue 3和TypeScript',
           quadrant: 1,
           priority: 2,
           deadline: '2024-01-31',
@@ -71,7 +71,7 @@ App({
         {
           id: '4',
           title: '回复日常邮件',
-          description: '处理日常的工作邮件和沟通',
+          content: '处理日常的工作邮件和沟通',
           quadrant: 2,
           priority: 1,
           deadline: '2024-01-10',
@@ -84,7 +84,7 @@ App({
         {
           id: '5',
           title: '整理工作桌面',
-          description: '清理和整理工作环境，提高工作效率',
+          content: '清理和整理工作环境，提高工作效率',
           quadrant: 3,
           priority: 2,
           deadline: '',

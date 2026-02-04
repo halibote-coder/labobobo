@@ -45,7 +45,7 @@ new Vue({
         taskForm: {
             id: null,
             title: '',
-            description: '',
+            content: '',
             quadrant: '1',
             due_date: '',
             completed: false
@@ -68,7 +68,11 @@ new Vue({
         jumpPage: 1,
 
         // 批量选择
-        selectedTasks: []
+        selectedTasks: [],
+        
+        // 逾期提醒
+        overdueTasks: [],
+        overdueCheckInterval: null
     },
     computed: {
         // 过滤和排序后的任务
@@ -80,7 +84,7 @@ new Vue({
                 const query = this.searchQuery.toLowerCase();
                 tasks = tasks.filter(task =>
                     task.title.toLowerCase().includes(query) ||
-                    (task.description && task.description.toLowerCase().includes(query))
+                    (task.content && task.content.toLowerCase().includes(query))
                 );
             }
 
@@ -212,8 +216,17 @@ new Vue({
         this.loadTasks();
         this.loadStats();
 
+        // 防止页面刷新时显示模态框
+        this.showTaskModal = false;
+
+        // 启动逾期任务检查
+        this.startOverdueCheck();
+
     },
     mounted() {
+        // 确保模态框不会显示
+        this.showTaskModal = false;
+
         // 模态框显示时自动聚焦到标题输入框
         this.$watch(() => this.showTaskModal, (val) => {
             if (val) {
@@ -308,7 +321,7 @@ new Vue({
             this.taskForm = {
                 id: task.id,
                 title: task.title,
-                description: task.description || '',
+                content: task.content || '',
                 quadrant: task.quadrant,
                 due_date: this.formatDate(task.due_date) || '',
                 completed: task.completed
@@ -361,7 +374,7 @@ new Vue({
             this.taskForm = {
                 id: null,
                 title: '',
-                description: '',
+                content: '',
                 quadrant: '1',
                 due_date: '',
                 completed: false
@@ -460,7 +473,7 @@ new Vue({
         exportToCSV() {
             const data = this.filteredTasks.map(task => ({
                 任务名称: task.title,
-                任务描述: task.description || '',
+                任务描述: task.content || '',
                 所属象限: this.getQuadrantName(task.quadrant),
                 截止日期: task.due_date ? this.formatDate(task.due_date) : '无',
                 完成状态: task.completed ? '已完成' : '未完成',
@@ -536,6 +549,43 @@ new Vue({
             this.alertVisible = false;
         },
 
+        // 逾期任务检查
+        startOverdueCheck() {
+            // 立即检查一次
+            this.checkOverdueTasks();
+            
+            // 设置5分钟定时器
+            this.overdueCheckInterval = setInterval(() => {
+                this.checkOverdueTasks();
+            }, 5 * 60 * 1000);
+        },
+
+        async checkOverdueTasks() {
+            try {
+                // 重新加载任务列表，确保数据最新
+                await this.loadTasks();
+                await this.loadStats();
+                
+                // 过滤出逾期任务
+                this.overdueTasks = this.tasks.filter(task => 
+                    !task.completed && this.isOverdue(task.due_date)
+                );
+                
+                // 如果有逾期任务，显示提醒
+                if (this.overdueTasks.length > 0) {
+                    window.showNotification(`发现${this.overdueTasks.length}个逾期任务，请及时处理！`, 'warning');
+                }
+            } catch (error) {
+                console.error('检查逾期任务失败:', error);
+            }
+        },
+
+        // 组件销毁前清除定时器
+        beforeUnmount() {
+            if (this.overdueCheckInterval) {
+                clearInterval(this.overdueCheckInterval);
+            }
+        }
 
     }
 });

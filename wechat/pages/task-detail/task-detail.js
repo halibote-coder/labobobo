@@ -11,7 +11,7 @@ Page({
     editForm: {
       id: '',
       title: '',
-      description: '',
+      content: '',
       quadrant: 0,
       priority: 1,
       deadline: '',
@@ -294,7 +294,7 @@ Page({
 状态：${task.completed ? '已完成' : '未完成'}
 创建时间：${task.created_at || '未知'}
 更新时间：${task.updated_at || '未知'}
-${task.description ? `描述：${task.description}` : ''}`;
+${task.content ? `描述：${task.content}` : ''}`;
     
     wx.setClipboardData({
       data: taskInfo,
@@ -404,7 +404,7 @@ ${task.description ? `描述：${task.description}` : ''}`;
 
   onDescriptionInput(e) {
     this.setData({
-      'editForm.description': e.detail.value
+      'editForm.content': e.detail.value
     });
   },
 

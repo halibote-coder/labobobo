@@ -4,11 +4,11 @@ bp = Blueprint('product', __name__)
 
 # 模拟产品数据
 products_db = [
-    {'id': 1, 'name': '产品A', 'price': 100, 'category': 'electronics', 'description': '电子产品A的描述'},
-    {'id': 2, 'name': '产品B', 'price': 200, 'category': 'electronics', 'description': '电子产品B的描述'},
-    {'id': 3, 'name': '产品C', 'price': 50, 'category': 'clothing', 'description': '服装产品C的描述'},
-    {'id': 4, 'name': '产品D', 'price': 150, 'category': 'clothing', 'description': '服装产品D的描述'},
-    {'id': 5, 'name': '产品E', 'price': 80, 'category': 'books', 'description': '书籍产品E的描述'},
+    {'id': 1, 'name': '产品A', 'price': 100, 'category': 'electronics', 'content': '电子产品A的描述'},
+    {'id': 2, 'name': '产品B', 'price': 200, 'category': 'electronics', 'content': '电子产品B的描述'},
+    {'id': 3, 'name': '产品C', 'price': 50, 'category': 'clothing', 'content': '服装产品C的描述'},
+    {'id': 4, 'name': '产品D', 'price': 150, 'category': 'clothing', 'content': '服装产品D的描述'},
+    {'id': 5, 'name': '产品E', 'price': 80, 'category': 'books', 'content': '书籍产品E的描述'},
 ]
 
 

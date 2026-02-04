@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>四象限任务管理系统</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
 
-<div id="app">
+<div id="app" v-cloak>
     <!-- 左边栏组件 -->
     <app-sidebar>
     </app-sidebar>
@@ -103,7 +103,7 @@
                                 </div>
                                 {{ task.title }}
                             </h4>
-                            <p v-if="task.description">{{ task.description }}</p>
+                            <p v-if="task.content">{{ task.content }}</p>
                             <div class="task-meta">
                                     <span v-if="task.due_date" class="due-date">
                                         <i class="far fa-calendar"></i> {{ formatDate(task.due_date) }}
@@ -157,7 +157,7 @@
                                 </div>
                                 {{ task.title }}
                             </h4>
-                            <p v-if="task.description">{{ task.description }}</p>
+                            <p v-if="task.content">{{ task.content }}</p>
                             <div class="task-meta">
                                     <span v-if="task.due_date" class="due-date">
                                         <i class="far fa-calendar"></i> {{ formatDate(task.due_date) }}
@@ -211,7 +211,7 @@
                                 </div>
                                 {{ task.title }}
                             </h4>
-                            <p v-if="task.description">{{ task.description }}</p>
+                            <p v-if="task.content">{{ task.content }}</p>
                             <div class="task-meta">
                                     <span v-if="task.due_date" class="due-date">
                                         <i class="far fa-calendar"></i> {{ formatDate(task.due_date) }}
@@ -266,7 +266,7 @@
                                 {{ task.title }}
                             </h4>
 
-                            <p v-if="task.description">{{ task.description }}</p>
+                            <p v-if="task.content">{{ task.content }}</p>
                             <div class="task-meta">
                                     <span v-if="task.due_date" class="due-date">
                                         <i class="far fa-calendar"></i> {{ formatDate(task.due_date) }}
@@ -308,7 +308,7 @@
                     </div>
                     <div class="form-group">
                         <label>任务描述</label>
-                        <textarea v-model="taskForm.description" rows="3" placeholder="输入任务描述"></textarea>
+                        <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述"></textarea>
                     </div>
                     <div class="form-group">
                         <label>所属象限 *</label>
@@ -340,6 +340,37 @@
                     <button @click="saveTask" class="btn-primary">
                         {{ showEditTaskModal ? '更新任务' : '添加任务' }}
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 意见反馈模态框 -->
+        <div v-if="showFeedbackModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3>意见反馈</h3>
+                    <button @click="closeFeedbackModal" class="close-btn">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>反馈类型 *</label>
+                        <div class="feedback-type-selector">
+                            <div v-for="type in feedbackTypes" :key="type.value"
+                                 class="feedback-type-option"
+                                 :class="{ selected: feedbackForm.type === type.value }"
+                                 @click="feedbackForm.type = type.value">
+                                <span>{{ type.label }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>反馈内容 *</label>
+                        <textarea v-model="feedbackForm.content" rows="5" placeholder="请详细描述您的意见或建议..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button @click="closeFeedbackModal" class="btn-secondary">取消</button>
+                    <button @click="submitFeedback" class="btn-primary">提交反馈</button>
                 </div>
             </div>
         </div>
