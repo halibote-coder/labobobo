@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 购物平台</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .profile-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 15px;
+        }
+        
+        .back-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div id="shopProfileApp">
+        <div class="profile-container">
+            <div class="profile-header">
+                <h1 class="profile-title">个人中心</h1>
+            </div>
+            
+            <div class="profile-menu">
+                <div class="menu-item" @click="goToOrders">
+                    <i class="fas fa-file-alt"></i>
+                    <span>我的订单</span>
+                    <i class="fas fa-chevron-right"></i>
+                </div>
+                <div class="menu-item" @click="goToAddress">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>收货地址</span>
+                    <i class="fas fa-chevron-right"></i>
+                </div>
+                <div class="menu-item" @click="goToCart">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>购物车</span>
+                    <i class="fas fa-chevron-right"></i>
+                </div>
+                <div class="menu-item" @click="logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>退出登录</span>
+                    <i class="fas fa-chevron-right"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+    <script>
+        const app = new Vue({
+            el: '#shopProfileApp',
+            methods: {
+                goBack() {
+                    window.history.back();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

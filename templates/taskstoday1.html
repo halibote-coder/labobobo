@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务清单 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+
+</head>
+<body>
+{% raw %}
+
+<div id="tasktodayApp">
+    <h1>{{ user }}今天任务</h1>
+    <div v-if="todayTasks.length > 0">
+        <div v-for="task in todayTasks" :key="task.id">
+            {{ task.title }}
+        </div>
+    </div>
+    <div v-else>
+        今天没有任务。
+    </div>
+</div>
+{% endraw %}
+
+<!-- Vue.js 和 Axios -->
+<script src="/static/js/core/vue.js"></script>
+<script src="/static/js/core/axios.min.js"></script>
+
+
+<script>
+    new Vue({
+        el: '#tasktodayApp',
+        data: {
+            todayTasks: {{ today_tasks|tojson }},
+            user: '{{ user }}'
+        },
+        mounted: function() {
+            console.log('Today tasks:', this.todayTasks);
+        }
+    })
+</script>
+
+
+</body>
+</html>
