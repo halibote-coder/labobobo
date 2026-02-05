@@ -1,6 +1,11 @@
 from flask import Flask, render_template
 
 from backend.admin import app as admin_bp
+from backend.admin_api import app as admin_api_bp
+from backend.admin_auth import app as admin_auth_bp
+from backend.admin_tasks import app as admin_tasks_bp
+from backend.admin_moods import app as admin_moods_bp
+from backend.admin_users import app as admin_users_bp
 from config import DEBUG, SECRET_KEY, DEV_DEBUG
 from frontend.api import app as api_bp
 from frontend.auth import app as auth_bp
@@ -62,6 +67,11 @@ def create_app():
     app.register_blueprint(weuser_bp)
 
     app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_api_bp)
+    app.register_blueprint(admin_auth_bp)
+    app.register_blueprint(admin_tasks_bp)
+    app.register_blueprint(admin_moods_bp)
+    app.register_blueprint(admin_users_bp)
 
     # 注册商城蓝图
     app.register_blueprint(shop_bp)
@@ -111,6 +121,14 @@ def create_app():
 
 
 if __name__ == '__main__':
+    print('Starting Flask application...')
     app = create_app()
-    app.run(debug=True, host='127.0.0.1', port=5000)
+    print('Flask app created, starting server...')
+    print('Server will run on http://127.0.0.1:5000')
+    try:
+        app.run(debug=False, host='127.0.0.1', port=5000, use_reloader=False)
+    except Exception as e:
+        print(f'Error running server: {e}')
+        import traceback
+        traceback.print_exc()
 

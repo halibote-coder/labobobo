@@ -15,6 +15,32 @@ db = BaseMySql()
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp'}
 
 
+# 违禁词列表
+FORBIDDEN_WORDS = [
+    '傻逼', '操你妈', '妈的', '死全家', '杀全家', '去死', '操你', '他妈',
+    '傻B', 'SB', '傻b', '草泥马', '法轮', '法轮功', '邪教',
+    '毒品', '冰毒', '海洛因', '大麻', '摇头丸', 'K粉', '麻古',
+    '赌博', '赌球', '博彩', '六合彩', '时时彩', '百家乐', '轮盘',
+    '色情', '黄色', '裸聊', '性交', '做爱', '卖淫', '嫖娼',
+    '诈骗', '骗钱', '钓鱼', '黑客', '木马', '病毒', '盗号',
+    '恐怖', '爆炸', '炸弹', '砍杀', '血腥', '暴力', '杀人',
+    '自杀', '自残', '跳楼', '割腕', '上吊', '服毒',
+    '卖枪', '买枪', '枪支', '弹药', '炸药', '雷管'
+]
+
+
+def check_forbidden_words(content):
+    """检查内容是否包含违禁词"""
+    if not content:
+        return False, None
+    
+    content_lower = content.lower()
+    for word in FORBIDDEN_WORDS:
+        if word.lower() in content_lower:
+            return True, word
+    return False, None
+
+
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
@@ -290,6 +316,15 @@ def create_mood(current_user):
                 'data': None
             }), 400
 
+        # 检查违禁词
+        has_forbidden, forbidden_word = check_forbidden_words(content)
+        if has_forbidden:
+            return jsonify({
+                'code': 400,
+                'message': f'内容包含违禁词"{forbidden_word}"，请修改后重新提交',
+                'data': None
+            }), 400
+
         # 处理上传的图片
         image_urls = []
 
@@ -390,9 +425,19 @@ def update_mood(current_user, mood_id):
 
         data = request.get_json()
 
+        # 检查违禁词
+        new_content = data.get('content', mood['content'])
+        has_forbidden, forbidden_word = check_forbidden_words(new_content)
+        if has_forbidden:
+            return jsonify({
+                'code': 400,
+                'message': f'内容包含违禁词"{forbidden_word}"，请修改后重新提交',
+                'data': None
+            }), 400
+
         # 准备更新数据
         update_data = {
-            'content': data.get('content', mood['content']),
+            'content': new_content,
             'updated_at': datetime.datetime.now()
         }
 
@@ -538,6 +583,15 @@ def add_comment(current_user, mood_id):
             return jsonify({
                 'code': 400,
                 'message': '评论内容不能为空',
+                'data': None
+            }), 400
+
+        # 检查违禁词
+        has_forbidden, forbidden_word = check_forbidden_words(content)
+        if has_forbidden:
+            return jsonify({
+                'code': 400,
+                'message': f'内容包含违禁词"{forbidden_word}"，请修改后重新提交',
                 'data': None
             }), 400
 

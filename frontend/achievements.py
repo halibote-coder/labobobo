@@ -6,11 +6,31 @@ import datetime
 app = Blueprint('achievements', __name__, url_prefix='/achievements')
 db = BaseMySql()
 
+def ensure_user_achievements_table():
+    """确保user_achievements表存在"""
+    try:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS user_achievements (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                action_type VARCHAR(50) NOT NULL,
+                points INT NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_user_id (user_id),
+                INDEX idx_action_type (action_type),
+                INDEX idx_created_at (created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+    except Exception as e:
+        print(f"创建user_achievements表失败: {e}")
+
 def ensure_users_achievement_points():
     """确保users表有achievement_points字段"""
     try:
-        db.execute("ALTER TABLE users ADD COLUMN achievement_points INT DEFAULT 0 COMMENT '成就分'")
-    except:
+        columns = db.query("SHOW COLUMNS FROM users LIKE 'achievement_points'")
+        if not columns:
+            db.execute("ALTER TABLE users ADD COLUMN achievement_points INT DEFAULT 0 COMMENT '成就分'")
+    except Exception as e:
         pass
 
 def get_user_achievement_points(user_id):
@@ -41,6 +61,8 @@ def update_user_achievement_points(user_id, points):
 
 def record_login_achievement(user_id):
     """记录用户登录成就，每天加1分"""
+    ensure_user_achievements_table()
+    
     today = datetime.date.today().strftime('%Y-%m-%d')
     
     # 检查今天是否已经登录过
@@ -62,6 +84,17 @@ def record_login_achievement(user_id):
 
 def record_task_completion_achievement(user_id):
     """记录用户完成任务成就，每条任务加5分"""
+    ensure_user_achievements_table()
+    
+    # 先检查今天是否已经完成过任务（避免重复加分）
+    today = datetime.date.today().strftime('%Y-%m-%d')
+    today_completed = db.query_one(
+        'SELECT COUNT(*) as count FROM user_achievements WHERE user_id = %s AND action_type = %s AND DATE(created_at) = %s',
+        (user_id, 'task_complete', today)
+    )
+    
+ 
+    
     # 添加日志记录
     add_achievement_log(user_id, 'task_complete', 5)
     
@@ -72,6 +105,8 @@ def record_task_completion_achievement(user_id):
 
 def record_mood_post_achievement(user_id):
     """记录用户发布动态成就，每条动态加3分"""
+    ensure_user_achievements_table()
+    
     # 添加日志记录
     add_achievement_log(user_id, 'mood_post', 3)
     

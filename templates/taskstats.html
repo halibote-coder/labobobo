@@ -395,7 +395,11 @@ new Vue({
             try {
                 this.loading.stats = true;
                 const response = await axios.get('/tasks/list/stats');
-                this.stats = response.data;
+                if (response.data.code === 0) {
+                    this.stats = response.data.data;
+                } else {
+                    window.showNotification('加载统计数据失败: ' + response.data.message, 'error');
+                }
             } catch (error) {
                 console.error('加载统计数据失败:', error);
                 if (window.showNotification) {
@@ -439,8 +443,15 @@ new Vue({
                     }
                 }
                 
-                this.dailyStats = response.data;
-                console.log('设置每日统计数据:', this.dailyStats);
+                if (response.data.code === 0) {
+                    this.dailyStats = response.data.data;
+                    console.log('设置每日统计数据:', this.dailyStats);
+                } else {
+                    console.error('加载每日统计数据失败:', response.data.message);
+                    if (window.showNotification) {
+                        window.showNotification('加载每日统计数据失败: ' + response.data.message, 'error');
+                    }
+                }
                 
                 this.updateDailyChart();
                 console.log('每日统计图表更新完成');
@@ -485,8 +496,15 @@ new Vue({
                 console.log('响应状态:', response.status);
                 console.log('响应数据:', response.data);
                 
-                this.dailyStats = response.data;
-                console.log('设置测试每日统计数据:', this.dailyStats);
+                if (response.data.code === 0) {
+                    this.dailyStats = response.data.data;
+                    console.log('设置测试每日统计数据:', this.dailyStats);
+                } else {
+                    console.error('加载测试每日统计数据失败:', response.data.message);
+                    if (window.showNotification) {
+                        window.showNotification('加载测试数据失败: ' + response.data.message, 'error');
+                    }
+                }
                 
                 this.updateDailyChart();
                 console.log('测试每日统计图表更新完成');
@@ -512,8 +530,12 @@ new Vue({
             try {
                 this.loading.monthly = true;
                 const response = await axios.get(`/tasks/list/stats/monthly?months=${this.monthlyMonths}`);
-                this.monthlyStats = response.data;
-                this.updateMonthlyChart();
+                if (response.data.code === 0) {
+                    this.monthlyStats = response.data.data;
+                    this.updateMonthlyChart();
+                } else {
+                    window.showNotification('加载每月统计数据失败: ' + response.data.message, 'error');
+                }
             } catch (error) {
                 console.error('加载每月统计数据失败:', error);
                 if (window.showNotification) {
@@ -529,8 +551,12 @@ new Vue({
             try {
                 this.loading.yearly = true;
                 const response = await axios.get(`/tasks/list/stats/yearly?years=${this.yearlyYears}`);
-                this.yearlyStats = response.data;
-                this.updateYearlyChart();
+                if (response.data.code === 0) {
+                    this.yearlyStats = response.data.data;
+                    this.updateYearlyChart();
+                } else {
+                    window.showNotification('加载每年统计数据失败: ' + response.data.message, 'error');
+                }
             } catch (error) {
                 console.error('加载每年统计数据失败:', error);
                 if (window.showNotification) {

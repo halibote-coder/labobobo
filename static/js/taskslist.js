@@ -272,7 +272,11 @@ new Vue({
         async loadTasks() {
             try {
                 const response = await axios.get('/tasks/list');
-                this.tasks = response.data;
+                if (response.data.code === 0) {
+                    this.tasks = response.data.data.tasks;
+                } else {
+                    window.showNotification('加载任务失败: ' + response.data.message, 'error');
+                }
             } catch (error) {
                 console.error('加载任务失败:', error);
                 window.showNotification('加载任务失败', 'error');
@@ -292,7 +296,7 @@ new Vue({
 
                 const index = this.tasks.findIndex(t => t.id === task.id);
                 if (index !== -1) {
-                    this.$set(this.tasks, index, updatedTask);
+                    this.tasks.splice(index, 1, updatedTask);
                 }
 
                 const status = updatedTask.completed ? '已完成' : '未完成';
@@ -305,13 +309,16 @@ new Vue({
                 await this.loadStats();
             } finally {
                 this.$set(this.loadingTasks, task.id, false);
-                await this.loadStats();
             }
         },
         async loadStats() {
             try {
                 const response = await axios.get('/tasks/list/stats');
-                this.stats = response.data;
+                if (response.data.code === 0) {
+                    this.stats = response.data.data;
+                } else {
+                    console.error('加载统计数据失败:', response.data.message);
+                }
             } catch (error) {
                 console.error('加载统计数据失败:', error);
             }
