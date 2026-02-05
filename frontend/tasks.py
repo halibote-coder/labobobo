@@ -13,6 +13,11 @@ def index():
     """首页"""
     return render_template('taskslist.html')
 
+@app.route('/mobile')
+def mobile():
+    """手机端首页"""
+    return render_template('mobile_tasks.html')
+
 
 @app.route('/stats')
 def stats():
@@ -44,13 +49,52 @@ def completed():
     return render_template('taskscompleted.html')
 
 
+@app.route('/calendar')
+def calendar():
+    """日历页面"""
+    return render_template('calendar.html')
+
+
+@app.route('/calendar/tasks', methods=['GET'])
+@token_required
+def get_calendar_tasks(current_user):
+    """获取日历任务"""
+    year = request.args.get('year', datetime.datetime.now().year, type=int)
+    month = request.args.get('month', datetime.datetime.now().month, type=int)
+
+    start_date = datetime.date(year, month, 1)
+    if month == 12:
+        end_date = datetime.date(year + 1, 1, 1)
+    else:
+        end_date = datetime.date(year, month + 1, 1)
+
+    tasks = db.select('tasks',
+                    where='user_id = %s AND due_date >= %s AND due_date < %s',
+                    where_params=(current_user['id'], start_date, end_date),
+                    order_by='due_date ASC, completed ASC, id DESC')
+
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks]
+        }
+    })
+
+
 @app.route('/list', methods=['GET'])
 @token_required
 def get_tasks(current_user):
     tasks = db.select('tasks', where='user_id = %s', where_params=(current_user['id'],),
                       order_by='completed ASC, id DESC')
 
-    return jsonify([task for task in tasks])
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks]
+        }
+    })
 
 
 @app.route('/list/today', methods=['GET'])
@@ -61,7 +105,13 @@ def get_today_tasks(current_user):
                      where='user_id = %s AND DATE(due_date) = CURDATE()',
                      where_params=(current_user['id'],),
                      order_by='completed ASC, id DESC')
-    return jsonify([task for task in tasks])
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks]
+        }
+    })
 
 
 @app.route('/list/week', methods=['GET'])
@@ -72,7 +122,13 @@ def get_week_tasks(current_user):
                      where='user_id = %s AND due_date >= CURDATE() AND due_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)',
                      where_params=(current_user['id'],),
                      order_by='completed ASC, due_date ASC, id DESC')
-    return jsonify([task for task in tasks])
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks]
+        }
+    })
 
 
 @app.route('/list/overdue', methods=['GET'])
@@ -83,7 +139,13 @@ def get_overdue_tasks(current_user):
                      where='user_id = %s AND due_date < CURDATE() AND completed = 0',
                      where_params=(current_user['id'],),
                      order_by='due_date ASC, id DESC')
-    return jsonify([task for task in tasks])
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks]
+        }
+    })
 
 
 @app.route('/list/completed', methods=['GET'])
@@ -105,32 +167,42 @@ def get_completed_tasks(current_user):
                      limit=per_page, offset=(page - 1) * per_page)
 
     total_count = db.count('tasks', where='user_id = %s AND completed = 1', where_params=(current_user['id'],))
+    has_more = page * per_page < total_count
 
     return jsonify({
-        'tasks': [task for task in tasks],
-        'total': total_count,
-        'page': page,
-        'per_page': per_page
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'tasks': [task for task in tasks],
+            'total': total_count,
+            'page': page,
+            'per_page': per_page,
+            'has_more': has_more
+        }
     })
+
 
 
 @app.route('/list/<int:task_id>', methods=['GET'])
 def get_task(task_id):
     task = db.query_one('SELECT * FROM tasks WHERE id = %s', (task_id,))
     if not task:
-        return jsonify({'message': 'Task not found!'}), 404
+        return jsonify({'code': 1, 'message': 'Task not found!'}), 404
 
-    return jsonify(task)
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': task
+    })
 
 
 @app.route('/onetask/<int:task_id>', methods=['PUT'])
 @token_required
-# 更新单个任务的完成状态
 def update_onetask(current_user, task_id):
     user_id = current_user['id']
     task = db.query_one('SELECT * FROM tasks WHERE id = %s AND user_id = %s', (task_id, user_id))
     if not task:
-        return jsonify({'message': 'Task not found!'}), 404
+        return jsonify({'code': 1, 'message': 'Task not found!'}), 404
     data = request.get_json()
 
     # 准备要插入的数据字典
@@ -146,11 +218,15 @@ def update_onetask(current_user, task_id):
     if task_data.get('completed'):
         try:
             from frontend.achievements import record_task_completion_achievement
-            record_task_completion_achievement(user_id)
+            success, message, points = record_task_completion_achievement(user_id)
         except Exception as e:
             print(f"记录任务完成成就失败: {str(e)}")
 
-    return jsonify(task)
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': task_data
+    })
 
 
 @app.route('/list/<int:task_id>', methods=['PUT'])
@@ -159,7 +235,7 @@ def update_task(current_user, task_id):
     user_id = current_user['id']
     task = db.query_one('SELECT * FROM tasks WHERE id = %s AND user_id = %s', (task_id, user_id))
     if not task:
-        return jsonify({'message': 'Task not found!'}), 404
+        return jsonify({'code': 1, 'message': 'Task not found!'}), 404
 
     data = request.get_json()
 
@@ -167,7 +243,6 @@ def update_task(current_user, task_id):
     if due_date:
         if isinstance(due_date, str):
             due_date = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
-        # 如果已经是 date 对象，直接使用
     else:
         due_date = None
 
@@ -179,29 +254,32 @@ def update_task(current_user, task_id):
         'due_date': due_date,
         'completed': data.get('completed'),
         'updated_at': datetime.datetime.now(),
-        'user_id': user_id  # user_id 现在是整数 ID
+        'user_id': user_id
     }
 
     db.update('tasks', task_data, where='id = %s AND user_id = %s', where_params=(task_id, user_id))
 
-    return jsonify(task_data)
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': task_data
+    })
 
 
 @app.route('/list', methods=['POST'])
 @token_required
 def create_task(current_user):
     if not current_user:
-        return jsonify({'message': 'User not authenticated!'}), 401
+        return jsonify({'code': 1, 'message': 'User not authenticated!'}), 401
 
     data = request.get_json()
     if not data or not data.get('title') or not data.get('quadrant'):
-        return jsonify({'message': 'Missing required fields!'}), 400
+        return jsonify({'code': 1, 'message': 'Missing required fields!'}), 400
 
     due_date = data.get('due_date')
     if due_date:
         if isinstance(due_date, str):
             due_date = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
-        # 如果已经是 date 对象，直接使用
     else:
         due_date = None
 
@@ -214,14 +292,18 @@ def create_task(current_user):
         'completed': data.get('completed', False),
         'created_at': datetime.datetime.now(),
         'updated_at': datetime.datetime.now(),
-        'user_id': current_user['id']  # user_id 现在是整数 ID
+        'user_id': current_user['id']
     }
 
     # 插入数据并获取新记录的 ID
     task_id = db.insert('tasks', task_data)
-    task_data['id'] = task_id  # 添加 ID 到返回的数据中
+    task_data['id'] = task_id
 
-    return jsonify(task_data), 201
+    return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': task_data
+    }), 201
 
 
 @app.route('/list/delete/<int:task_id>', methods=['DELETE'])
@@ -230,10 +312,14 @@ def delete_task(current_user, task_id):
     user_id = current_user['id']
     task = db.query_one('SELECT * FROM tasks WHERE id = %s AND user_id = %s', (task_id, user_id))
     if not task:
-        return jsonify({'message': 'Task not found!'}), 404
+        return jsonify({'code': 1, 'message': 'Task not found!'}), 404
 
     db.delete_one('tasks', where='id = %s AND user_id = %s', where_params=(task_id, user_id))
-    return jsonify({'message': 'Task deleted successfully!'})
+    return jsonify({
+        'code': 0,
+        'message': 'Task deleted successfully!',
+        'data': {}
+    })
 
 
 @app.route('/list/stats', methods=['GET'])
@@ -242,7 +328,7 @@ def get_stats(current_user):
     user_id = current_user['id']
 
     if not user_id:
-        return jsonify({'message': 'User not authenticated!'}), 401
+        return jsonify({'code': 1, 'message': 'User not authenticated!'}), 401
 
     total_tasks = db.count('tasks', where='user_id = %s', where_params=(user_id,))
 
@@ -253,22 +339,15 @@ def get_stats(current_user):
     overdue_tasks = db.count('tasks', where='user_id = %s AND due_date < CURDATE() AND completed = 0',
                              where_params=(user_id,))
 
-    '''
-    quadrant_stats = {}
-    for quadrant in ['1', '2', '3', '4']:
-        count = Task.query.filter_by(user_id=user_id.id, quadrant=quadrant).count()
-        completed = Task.query.filter_by(user_id=user_id.id, quadrant=quadrant, completed=True).count()
-        quadrant_stats[quadrant] = {
-            'total': count,
-            'completed': completed,
-            'percentage': (completed / count * 100) if count > 0 else 0
-        }
-    '''
     return jsonify({
-        'total_tasks': total_tasks,
-        'completed_tasks': completed_tasks,
-        'completion_rate': (completed_tasks / total_tasks * 100) if total_tasks > 0 else 0,
-        'overdue_tasks': overdue_tasks
+        'code': 0,
+        'message': 'success',
+        'data': {
+            'total_tasks': total_tasks,
+            'completed_tasks': completed_tasks,
+            'completion_rate': (completed_tasks / total_tasks * 100) if total_tasks > 0 else 0,
+            'overdue_tasks': overdue_tasks
+        }
     })
 
 
@@ -296,7 +375,11 @@ def get_daily_stats(current_user):
             })
         result.reverse()  # 按日期升序排序
         logger.info(f"测试数据: {result}")
-        return jsonify(result)
+        return jsonify({
+        'code': 0,
+        'message': 'success',
+        'data': result
+    })
 
     # 统计最近N天每天完成的任务数
     # 先检查数据库中是否有任务数据

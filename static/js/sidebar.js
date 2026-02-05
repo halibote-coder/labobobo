@@ -33,6 +33,15 @@ const sidebarTemplate = `
 
             <a href="javascript:void(0)" 
                class="nav-item" 
+               :class="{ active: isActive('/tasks/calendar') }"
+               @click="handleNavigate('/tasks/calendar')">
+                <i class="fas fa-calendar-alt"></i>
+                <span>日历视图</span>
+                <div class="sidebar-tooltip">日历视图</div>
+            </a>
+
+            <a href="javascript:void(0)" 
+               class="nav-item" 
                :class="{ active: isActive('/tasks/today') }"
                @click="handleNavigate('/tasks/today')">
                 <i class="fas fa-calendar-day"></i>
@@ -74,6 +83,15 @@ const sidebarTemplate = `
                 <i class="fas fa-chart-bar"></i>
                 <span>统计报告</span>
                 <div class="sidebar-tooltip">统计报告</div>
+            </a>
+
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/mobile') }"
+               @click="handleNavigate('/tasks/mobile')">
+                <i class="fas fa-mobile-alt"></i>
+                <span>手机端</span>
+                <div class="sidebar-tooltip">手机端</div>
             </a>
         </div>
 

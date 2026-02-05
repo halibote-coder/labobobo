@@ -951,41 +951,49 @@ textarea {
 .nav-item {
     display: flex;
     align-items: center;
-    padding: 12px 20px;
-    color: rgba(255, 255, 255, 0.8);
+    padding: 14px 24px;
+    color: rgba(255, 255, 255, 0.85);
     text-decoration: none;
-    transition: all 0.3s;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     white-space: nowrap;
     position: relative;
     overflow: hidden;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+    border-radius: 0 8px 8px 0;
+    margin: 2px 0;
 }
 
 .nav-item:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.12);
     color: white;
+    transform: translateX(4px);
 }
 
 .nav-item.active {
-    background: rgba(74, 107, 255, 0.2);
+    background: linear-gradient(90deg, rgba(74, 107, 255, 0.25) 0%, rgba(74, 107, 255, 0.1) 100%);
     color: white;
-    border-left: 4px solid #4a6bff;
+    border-left: 3px solid #4a6bff;
+    font-weight: 500;
 }
 
 .nav-item i {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    font-size: 18px;
+    font-size: 16px;
+    margin-right: 14px;
 }
 
 .nav-item span {
-    margin-left: 15px;
     opacity: 1;
     transition: opacity 0.3s;
     white-space: nowrap;
+    flex: 1;
 }
 
 .sidebar.collapsed .nav-item span {
@@ -1095,6 +1103,43 @@ textarea {
     height: 1px;
     background: rgba(255, 255, 255, 0.1);
     margin: 10px 20px;
+}
+
+/* 导航分类 */
+.nav-category {
+    margin-bottom: 8px;
+}
+
+.nav-category-title {
+    display: flex;
+    align-items: center;
+    padding: 12px 24px 8px 24px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-top: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 8px;
+}
+
+.nav-category-title i {
+    margin-right: 10px;
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.nav-category .nav-item {
+    padding-left: 35px;
+}
+
+.sidebar.collapsed .nav-category-title {
+    display: none;
+}
+
+.sidebar.collapsed .nav-category .nav-item {
+    padding-left: 24px;
 }
 
 /* 用户菜单样式 */
