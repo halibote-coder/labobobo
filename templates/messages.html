@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>站内信 - 四象限任务管理系统</title>
-    <link rel="stylesheet" href="/static/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
@@ -52,6 +52,42 @@
             >
                 <i class="fas fa-paper-plane"></i> 发件箱
             </button>
+        </div>
+
+        <!-- 收件箱操作栏 -->
+        <div v-if="activeTab === 'inbox'" class="inbox-actions">
+            <div class="filter-buttons">
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === null}"
+                    @click="setReadFilter(null)"
+                >
+                    全部
+                </button>
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === 0}"
+                    @click="setReadFilter(0)"
+                >
+                    未读
+                    <span v-if="unreadCount > 0" class="filter-badge">{{ unreadCount }}</span>
+                </button>
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === 1}"
+                    @click="setReadFilter(1)"
+                >
+                    已读
+                </button>
+            </div>
+            <div class="action-buttons">
+                <button @click="markAllAsRead" class="action-btn-primary" :disabled="unreadCount === 0">
+                    <i class="fas fa-check-double"></i> 全部标为已读
+                </button>
+                <button @click="deleteAllRead" class="action-btn-danger" :disabled="readCount === 0">
+                    <i class="fas fa-trash-alt"></i> 清空已读
+                </button>
+            </div>
         </div>
 
         <!-- 消息列表 -->
@@ -211,11 +247,11 @@
 
 </div>
 
-<script src="/static/js/core/vue.js"></script>
-<script src="/static/js/core/axios.min.js"></script>
-<script src="/static/js/authcheck.js"></script>
-<script src="/static/js/sidebar.js"></script>
-<script src="/static/js/notification.js"></script>
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <script>
     new Vue({
         el: '#app',
@@ -229,6 +265,8 @@
             perPage: 20,
             hasMore: false,
             unreadCount: 0,
+            readCount: 0,
+            readFilter: null,
             showComposeModal: false,
             showDetailModal: false,
             selectedMessage: null,
@@ -268,6 +306,14 @@
                 this.activeTab = tab;
                 this.page = 1;
                 this.messages = [];
+                this.readFilter = null;
+                this.loadMessages();
+            },
+
+            setReadFilter(filter) {
+                this.readFilter = filter;
+                this.page = 1;
+                this.messages = [];
                 this.loadMessages();
             },
 
@@ -275,8 +321,13 @@
                 this.loading = true;
                 const token = localStorage.getItem('token');
                 const endpoint = this.activeTab === 'inbox' ? '/messages/inbox' : '/messages/sent';
+                let url = `${endpoint}?page=${this.page}&per_page=${this.perPage}`;
                 
-                axios.get(`${endpoint}?page=${this.page}&per_page=${this.perPage}`, {
+                if (this.activeTab === 'inbox' && this.readFilter !== null) {
+                    url += `&is_read=${this.readFilter}`;
+                }
+                
+                axios.get(url, {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
@@ -290,6 +341,10 @@
                             this.messages = [...this.messages, ...data.messages];
                         }
                         this.hasMore = data.has_more;
+                        
+                        if (this.activeTab === 'inbox' && this.readFilter === 1) {
+                            this.readCount = data.total;
+                        }
                     } else {
                         window.showNotification('加载消息失败: ' + response.data.message, 'error');
                     }
@@ -523,6 +578,73 @@
                 }
             },
 
+            markAllAsRead() {
+                if (this.unreadCount === 0) return;
+                
+                window.confirmDialog(`确定要将所有未读消息标记为已读吗？共 ${this.unreadCount} 条`)
+                .then(confirmed => {
+                    if (!confirmed) return;
+                    
+                    const token = localStorage.getItem('token');
+                    
+                    axios.put('/messages/read-all', {}, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            this.unreadCount = 0;
+                            this.messages.forEach(message => {
+                                message.is_read = 1;
+                            });
+                            window.showNotification(response.data.message, 'success');
+                        } else {
+                            window.showNotification('操作失败: ' + response.data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('标记已读错误:', error);
+                        window.showNotification('网络错误，请稍后重试', 'error');
+                    });
+                });
+            },
+
+            deleteAllRead() {
+                if (this.readCount === 0) {
+                    window.showNotification('没有已读消息可删除', 'warning');
+                    return;
+                }
+                
+                window.confirmDialog(`确定要清空所有已读消息吗？共 ${this.readCount} 条`)
+                .then(confirmed => {
+                    if (!confirmed) return;
+                    
+                    const token = localStorage.getItem('token');
+                    
+                    axios.delete('/messages/delete-read', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            this.readCount = 0;
+                            this.page = 1;
+                            this.messages = [];
+                            this.loadMessages();
+                            window.showNotification(response.data.message, 'success');
+                        } else {
+                            window.showNotification('操作失败: ' + response.data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('删除已读消息错误:', error);
+                        window.showNotification('网络错误，请稍后重试', 'error');
+                    });
+                });
+            },
+
             logout() {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
@@ -573,6 +695,110 @@
         padding: 2px 8px;
         font-size: 12px;
         font-weight: bold;
+    }
+
+    .inbox-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 20px 20px 20px;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .filter-buttons {
+        display: flex;
+        gap: 8px;
+    }
+
+    .filter-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: 1px solid #e0e0e0;
+        background: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #666;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .filter-btn:hover {
+        background: #f5f5f5;
+        border-color: #d0d0d0;
+    }
+
+    .filter-btn.active {
+        background: linear-gradient(135deg, #4a6bff 0%, #3a5af9 100%);
+        color: white;
+        border-color: #4a6bff;
+    }
+
+    .filter-badge {
+        background: #ff4757;
+        color: white;
+        border-radius: 10px;
+        padding: 2px 6px;
+        font-size: 11px;
+        font-weight: bold;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+    }
+
+    .action-btn-primary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: none;
+        background: linear-gradient(135deg, #4a6bff 0%, #3a5af9 100%);
+        color: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .action-btn-primary:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(74, 107, 255, 0.3);
+    }
+
+    .action-btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .action-btn-danger {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: none;
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+        color: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .action-btn-danger:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+    }
+
+    .action-btn-danger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
     }
 
     .messages-container {

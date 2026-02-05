@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>四象限任务管理系统</title>
-    <link rel="stylesheet" href="/static/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
@@ -411,25 +411,25 @@
 
 
 <!-- Vue.js 和 Axios -->
-<script src="/static/js/core/vue.js"></script>
-<script src="/static/js/core/axios.min.js"></script>
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 
 <!-- 添加Vue.Draggable库 -->
-<script src="/static/js/core/sortable.min.js"></script>
-<script src="/static/js/core/vuedraggable.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/core/sortable.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/vuedraggable.umd.min.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="/static/js/authcheck.js"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
-<script src="/static/js/notification.js"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <!-- 引用公共侧边栏 脚本 -->
-<script src="/static/js/sidebar.js"></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
 
 <!-- 引用公共底部 脚本 -->
-<script src="/static/js/footer.js"></script>
+<script src="{{ url_for('static', filename='js/footer.js') }}"></script>
 <!-- 引入右下角弹框脚本 -->
-<script src="/static/js/pop.js"></script>
+<script src="{{ url_for('static', filename='js/pop.js') }}"></script>
 
-<script src="/static/js/app.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 
 </body>
 </html>

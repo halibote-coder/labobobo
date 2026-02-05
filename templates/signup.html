@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>登录注册 - 四象限任务管理系统</title>
-    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
     <style>
         * {
             margin: 0;
@@ -270,10 +270,10 @@
 {% endraw %}
 
 <!-- Vue.js 和 Axios -->
-<script src="/static/js/core/vue.js"></script>
-<script src="/static/js/core/axios.min.js"></script>
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
-<script src="/static/js/notification.js"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 
 <script>
     // 独立认证应用

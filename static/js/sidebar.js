@@ -8,79 +8,119 @@ const sidebarTemplate = `
     </div>
 
     <nav class="sidebar-nav">
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/tasks/index') }"
-           @click="handleNavigate('/tasks/index')">
-            <i class="fas fa-tasks"></i>
-            <span>任务清单</span>
-            <div class="sidebar-tooltip">任务清单</div>
-        </a>
+        <div class="nav-category">
+            <div class="nav-category-title">
+                <i class="fas fa-tasks"></i>
+                <span>任务类</span>
+            </div>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/index') }"
+               @click="handleNavigate('/tasks/index')">
+                <i class="fas fa-list"></i>
+                <span>任务清单</span>
+                <div class="sidebar-tooltip">任务清单</div>
+            </a>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/') }"
-           @click="handleNavigate('/')">
-            <i class="fas fa-calendar-alt"></i>
-            <span>象限视图</span>
-            <div class="sidebar-tooltip">象限视图</div>
-        </a>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/') }"
+               @click="handleNavigate('/')">
+                <i class="fas fa-th-large"></i>
+                <span>象限视图</span>
+                <div class="sidebar-tooltip">象限视图</div>
+            </a>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/tasks/reports') }"
-           @click="handleNavigate('/tasks/reports')">
-            <i class="fas fa-chart-bar"></i>
-            <span>统计报告</span>
-            <div class="sidebar-tooltip">统计报告</div>
-        </a>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/today') }"
+               @click="handleNavigate('/tasks/today')">
+                <i class="fas fa-calendar-day"></i>
+                <span>今日任务</span>
+                <div class="sidebar-tooltip">今日任务</div>
+            </a>
 
-        <div class="nav-item-divider"></div>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/week') }"
+               @click="handleNavigate('/tasks/week')">
+                <i class="fas fa-calendar-week"></i>
+                <span>7天内任务</span>
+                <div class="sidebar-tooltip">7天内任务</div>
+            </a>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/onenote/index') }"
-           @click="handleNavigate('/onenote/index')">
-            <i class="fas fa-star"></i>
-            <span>ONENOTE</span>
-            <div class="sidebar-tooltip">ONENOTE</div>
-        </a>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/overdue') }"
+               @click="handleNavigate('/tasks/overdue')">
+                <i class="fas fa-exclamation-circle"></i>
+                <span>已逾期任务</span>
+                <div class="sidebar-tooltip">已逾期任务</div>
+            </a>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/mood/index') }"
-           @click="handleNavigate('/mood/index')">
-            <i class="fas fa-sun"></i>
-            <span>朋友圈</span>
-            <div class="sidebar-tooltip">朋友圈</div>
-        </a>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/completed') }"
+               @click="handleNavigate('/tasks/completed')">
+                <i class="fas fa-check-circle"></i>
+                <span>已完成</span>
+                <div class="sidebar-tooltip">已完成</div>
+            </a>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/tasks/completed') }"
-           @click="handleNavigate('/tasks/completed')">
-            <i class="fas fa-check-circle"></i>
-            <span>已完成</span>
-            <div class="sidebar-tooltip">已完成</div>
-        </a>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/tasks/stats') }"
+               @click="handleNavigate('/tasks/stats')">
+                <i class="fas fa-chart-bar"></i>
+                <span>统计报告</span>
+                <div class="sidebar-tooltip">统计报告</div>
+            </a>
+        </div>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/tasks/stats') }"
-           @click="handleNavigate('/tasks/stats')">
-            <i class="fas fa-chart-pie"></i>
-            <span>任务统计</span>
-            <div class="sidebar-tooltip">任务统计</div>
-        </a>
+        <div class="nav-category">
+            <div class="nav-category-title">
+                <i class="fas fa-book"></i>
+                <span>ONENOTE类</span>
+            </div>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/onenote/index') }"
+               @click="handleNavigate('/onenote/index')">
+                <i class="fas fa-star"></i>
+                <span>ONENOTE</span>
+                <div class="sidebar-tooltip">ONENOTE</div>
+            </a>
+        </div>
 
-        <a href="javascript:void(0)" 
-           class="nav-item" 
-           :class="{ active: isActive('/messages/index') }"
-           @click="handleNavigate('/messages/index')">
-            <i class="fas fa-envelope"></i>
-            <span>站内信</span>
-            <div class="sidebar-tooltip">站内信</div>
-        </a>
+        <div class="nav-category">
+            <div class="nav-category-title">
+                <i class="fas fa-users"></i>
+                <span>朋友圈类</span>
+            </div>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/mood/index') }"
+               @click="handleNavigate('/mood/index')">
+                <i class="fas fa-sun"></i>
+                <span>朋友圈</span>
+                <div class="sidebar-tooltip">朋友圈</div>
+            </a>
+        </div>
+
+        <div class="nav-category">
+            <div class="nav-category-title">
+                <i class="fas fa-shopping-cart"></i>
+                <span>商城类</span>
+            </div>
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/shop/index') }"
+               @click="handleNavigate('/shop/index')">
+                <i class="fas fa-store"></i>
+                <span>商城</span>
+                <div class="sidebar-tooltip">商城</div>
+            </a>
+        </div>
     </nav>
 
     <div class="sidebar-footer">
