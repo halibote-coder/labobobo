@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>朋友圈 - 心情发布模块</title>
-    <link rel="stylesheet" href="/static/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="stylesheet" href="/static/css/mood.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mood.css') }}">
 </head>
 <body>
 {% raw %}
@@ -394,14 +394,14 @@
 
 {% endraw %}
 
-<script src="/static/js/core/vue.js"></script>
-<script src="/static/js/core/axios.min.js"></script>
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引用公共侧边栏 脚本 -->
-<script src="/static/js/sidebar.js"></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="/static/js/authcheck.js"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
-<script src="/static/js/notification.js"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 
 <script>
 // 主Vue应用

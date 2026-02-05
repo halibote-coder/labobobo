@@ -21,6 +21,7 @@ def get_inbox(current_user):
     """获取收件箱消息"""
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
+    is_read = request.args.get('is_read', type=int)
     
     if page < 1:
         page = 1
@@ -29,17 +30,26 @@ def get_inbox(current_user):
     
     offset = (page - 1) * per_page
     
+    where_conditions = ['m.receiver_id = %s', 'm.is_deleted_by_receiver = 0']
+    params = [current_user['id']]
+    
+    if is_read is not None:
+        where_conditions.append('m.is_read = %s')
+        params.append(is_read)
+    
+    where_clause = ' AND '.join(where_conditions)
+    
     messages = db.query(
-        '''SELECT m.*, u.username as sender_name, u.avatar as sender_avatar 
+        f'''SELECT m.*, u.username as sender_name, u.avatar as sender_avatar 
            FROM messages m 
            LEFT JOIN users u ON m.sender_id = u.id 
-           WHERE m.receiver_id = %s AND m.is_deleted_by_receiver = 0 
+           WHERE {where_clause}
            ORDER BY m.created_at DESC 
            LIMIT %s OFFSET %s''',
-        (current_user['id'], per_page, offset)
+        params + [per_page, offset]
     )
     
-    total_count = db.count('messages', 'receiver_id = %s AND is_deleted_by_receiver = 0', (current_user['id'],))
+    total_count = db.count('messages', where_clause, tuple(params))
     has_more = page * per_page < total_count
     
     return jsonify({
@@ -261,4 +271,40 @@ def get_message_detail(current_user, message_id):
         'code': 0,
         'message': 'success',
         'data': message
+    })
+
+
+@app.route('/read-all', methods=['PUT'])
+@token_required
+def mark_all_as_read(current_user):
+    """标记所有未读消息为已读"""
+    affected_rows = db.update('messages',
+                             {'is_read': 1, 'read_at': datetime.datetime.now()},
+                             where='receiver_id = %s AND is_read = 0 AND is_deleted_by_receiver = 0',
+                             where_params=(current_user['id'],))
+    
+    return jsonify({
+        'code': 0,
+        'message': f'已标记 {affected_rows} 条消息为已读',
+        'data': {
+            'affected_count': affected_rows
+        }
+    })
+
+
+@app.route('/delete-read', methods=['DELETE'])
+@token_required
+def delete_all_read(current_user):
+    """删除所有已读消息"""
+    affected_rows = db.update('messages',
+                             {'is_deleted_by_receiver': 1},
+                             where='receiver_id = %s AND is_read = 1 AND is_deleted_by_receiver = 0',
+                             where_params=(current_user['id'],))
+    
+    return jsonify({
+        'code': 0,
+        'message': f'已删除 {affected_rows} 条已读消息',
+        'data': {
+            'affected_count': affected_rows
+        }
     })

@@ -20,6 +20,30 @@ def stats():
     return render_template('taskstats.html')
 
 
+@app.route('/today')
+def today():
+    """今日任务页面"""
+    return render_template('taskstoday.html')
+
+
+@app.route('/week')
+def week():
+    """7天内任务页面"""
+    return render_template('tasksweek.html')
+
+
+@app.route('/overdue')
+def overdue():
+    """已逾期任务页面"""
+    return render_template('tasksoverdue.html')
+
+
+@app.route('/completed')
+def completed():
+    """已完成任务页面"""
+    return render_template('taskscompleted.html')
+
+
 @app.route('/list', methods=['GET'])
 @token_required
 def get_tasks(current_user):
@@ -28,24 +52,66 @@ def get_tasks(current_user):
 
     return jsonify([task for task in tasks])
 
-# 今天任务
+
 @app.route('/list/today', methods=['GET'])
-def get_today_tasks():
-    # 获取分页参数
+@token_required
+def get_today_tasks(current_user):
+    """获取今日任务"""
+    tasks = db.select('tasks', 
+                     where='user_id = %s AND DATE(due_date) = CURDATE()',
+                     where_params=(current_user['id'],),
+                     order_by='completed ASC, id DESC')
+    return jsonify([task for task in tasks])
+
+
+@app.route('/list/week', methods=['GET'])
+@token_required
+def get_week_tasks(current_user):
+    """获取7天内任务"""
+    tasks = db.select('tasks',
+                     where='user_id = %s AND due_date >= CURDATE() AND due_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)',
+                     where_params=(current_user['id'],),
+                     order_by='completed ASC, due_date ASC, id DESC')
+    return jsonify([task for task in tasks])
+
+
+@app.route('/list/overdue', methods=['GET'])
+@token_required
+def get_overdue_tasks(current_user):
+    """获取已逾期任务"""
+    tasks = db.select('tasks',
+                     where='user_id = %s AND due_date < CURDATE() AND completed = 0',
+                     where_params=(current_user['id'],),
+                     order_by='due_date ASC, id DESC')
+    return jsonify([task for task in tasks])
+
+
+@app.route('/list/completed', methods=['GET'])
+@token_required
+def get_completed_tasks(current_user):
+    """获取已完成任务"""
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 10, type=int)
 
-    # 验证参数
     if page < 1:
         page = 1
     if per_page < 1 or per_page > 100:
         per_page = 10
 
-    tasks = db.select('tasks', where='user_id = %s',
-                          where_params=(5,), order_by='completed ASC, id DESC',
-                          limit=per_page, offset=(page - 1) * per_page)
+    tasks = db.select('tasks',
+                     where='user_id = %s AND completed = 1',
+                     where_params=(current_user['id'],),
+                     order_by='updated_at DESC, id DESC',
+                     limit=per_page, offset=(page - 1) * per_page)
 
-    return render_template('taskstoday.html',today_tasks=tasks,page=page,per_page=per_page)
+    total_count = db.count('tasks', where='user_id = %s AND completed = 1', where_params=(current_user['id'],))
+
+    return jsonify({
+        'tasks': [task for task in tasks],
+        'total': total_count,
+        'page': page,
+        'per_page': per_page
+    })
 
 
 @app.route('/list/<int:task_id>', methods=['GET'])
