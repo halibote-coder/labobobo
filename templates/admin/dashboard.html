@@ -9,44 +9,8 @@
 </head>
 <body>
   {% raw %}
-    <div id="app">
-        <div class="sidebar" :class="{ active: sidebarOpen }">
-            <div class="sidebar-header">
-                <a href="/admin/dashboard" class="logo">
-                    <div class="logo-icon">
-                        <i class="fas fa-cog"></i>
-                    </div>
-                    <span>后台管理</span>
-                </a>
-            </div>
-
-            <div class="nav-menu">
-                <div class="nav-item active">
-                    <div class="nav-icon"><i class="fas fa-chart-line"></i></div>
-                    <div class="nav-text">仪表盘</div>
-                </div>
-                <a href="/admin/tasks" class="nav-item">
-                    <div class="nav-icon"><i class="fas fa-tasks"></i></div>
-                    <div class="nav-text">任务管理</div>
-                </a>
-                <a href="/admin/moods" class="nav-item">
-                    <div class="nav-icon"><i class="fas fa-heart"></i></div>
-                    <div class="nav-text">心情管理</div>
-                </a>
-                <a href="/admin/users" class="nav-item">
-                    <div class="nav-icon"><i class="fas fa-users"></i></div>
-                    <div class="nav-text">用户管理</div>
-                </a>
-            </div>
-
-            <div class="user-info">
-                <div class="user-avatar">{{ currentUser.username ? currentUser.username.charAt(0).toUpperCase() : 'A' }}</div>
-                <div>
-                    <div class="user-name">{{ currentUser.username || '管理员' }}</div>
-                    <div class="user-role">{{ currentUser.role || '管理员' }}</div>
-                </div>
-            </div>
-        </div>
+    <div id="admindashboardApp">
+        <admin-sidebar :sidebar-open="sidebarOpen" :current-user="currentUser"></admin-sidebar>
 
         <div class="main-content">
             <div class="topbar">
@@ -158,10 +122,11 @@
   {% endraw %}
     <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
     <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin_sidebar.js') }}"></script>
     <script>
       
         const app = new Vue({
-            el: '#app',
+            el: '#admindashboardApp',
             data: {
                 sidebarOpen: false,
                 currentUser: {},
@@ -179,7 +144,16 @@
             },
             methods: {
                 loadCurrentUser() {
-                    axios.get('/admin/auth/check').then(response => {
+                    const token = localStorage.getItem('admin_token');
+                    if (!token) {
+                        window.location.href = '/admin/auth/login';
+                        return;
+                    }
+                    axios.get('/admin/auth/check', {
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
+                    }).then(response => {
                         if (response.data.code === 0) {
                             this.currentUser = response.data.data;
                         } else {
@@ -188,13 +162,6 @@
                     }).catch(error => {
                         console.error('获取用户信息失败:', error);
                         window.location.href = '/admin/auth/login';
-                    });
-                },
-                logout() {
-                    axios.post('/admin/auth/logout').then(response => {
-                        window.location.href = '/admin/auth/login';
-                    }).catch(error => {
-                        console.error('登出失败:', error);
                     });
                 },
                 async loadStats() {
@@ -240,6 +207,16 @@
                             minute: '2-digit'
                         });
                     }
+                },
+                logout() {
+                    localStorage.removeItem('admin_token');
+                    localStorage.removeItem('admin_user');
+                    axios.post('/admin/auth/logout').then(response => {
+                        window.location.href = '/admin/auth/login';
+                    }).catch(error => {
+                        console.error('登出失败:', error);
+                        window.location.href = '/admin/auth/login';
+                    });
                 }
             }
         });

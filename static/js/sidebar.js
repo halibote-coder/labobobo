@@ -123,6 +123,15 @@ const sidebarTemplate = `
                 <span>朋友圈</span>
                 <div class="sidebar-tooltip">朋友圈</div>
             </a>
+
+            <a href="javascript:void(0)" 
+               class="nav-item" 
+               :class="{ active: isActive('/mood/mobile') }"
+               @click="handleNavigate('/mood/mobile')">
+                <i class="fas fa-mobile-alt"></i>
+                <span>手机端</span>
+                <div class="sidebar-tooltip">手机端</div>
+            </a>
         </div>
 
         <div class="nav-category">

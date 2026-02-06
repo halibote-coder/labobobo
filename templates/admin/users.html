@@ -9,7 +9,7 @@
 </head>
 <body>
     {% raw %}
-    <div id="app">
+    <div id="adminusersApp">
         <div class="sidebar" :class="{ active: sidebarOpen }">
             <div class="sidebar-header">
                 <a href="/admin/dashboard" class="logo">
@@ -37,6 +37,10 @@
                     <div class="nav-icon"><i class="fas fa-users"></i></div>
                     <div class="nav-text">用户管理</div>
                 </div>
+                <a href="/admin/admins" class="nav-item">
+                    <div class="nav-icon"><i class="fas fa-user-shield"></i></div>
+                    <div class="nav-text">管理员管理</div>
+                </a>
             </div>
 
             <div class="user-info">
@@ -202,10 +206,11 @@
     <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
     <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin_sidebar.js') }}"></script>
     <script>
        
         const app = new Vue({
-            el: '#app',
+            el: '#adminusersApp',
             data: {
                 sidebarOpen: false,
                 currentUser: {},
@@ -247,7 +252,16 @@
             },
             methods: {
                 loadCurrentUser() {
-                    axios.get('/admin/auth/check').then(response => {
+                    const token = localStorage.getItem('admin_token');
+                    if (!token) {
+                        window.location.href = '/admin/auth/login';
+                        return;
+                    }
+                    axios.get('/admin/auth/check', {
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
+                    }).then(response => {
                         if (response.data.code === 0) {
                             this.currentUser = response.data.data;
                         } else {
@@ -256,13 +270,6 @@
                     }).catch(error => {
                         console.error('获取用户信息失败:', error);
                         window.location.href = '/admin/auth/login';
-                    });
-                },
-                logout() {
-                    axios.post('/admin/auth/logout').then(response => {
-                        window.location.href = '/admin/auth/login';
-                    }).catch(error => {
-                        console.error('登出失败:', error);
                     });
                 },
                 async loadUsers() {
@@ -387,6 +394,16 @@
                         day: '2-digit',
                         hour: '2-digit',
                         minute: '2-digit'
+                    });
+                },
+                logout() {
+                    localStorage.removeItem('admin_token');
+                    localStorage.removeItem('admin_user');
+                    axios.post('/admin/auth/logout').then(response => {
+                        window.location.href = '/admin/auth/login';
+                    }).catch(error => {
+                        console.error('登出失败:', error);
+                        window.location.href = '/admin/auth/login';
                     });
                 }
             }

@@ -322,10 +322,12 @@
                         });
 
                         if (response.data.code === 0) {
-                            window.location.href = '/admin/dashboard';
-                        } else {
-                            this.errorMessage = response.data.message || '登录失败';
-                        }
+                        localStorage.setItem('admin_token', response.data.data.token);
+                        localStorage.setItem('admin_user', JSON.stringify(response.data.data.user));
+                        window.location.href = '/admin/dashboard';
+                    } else {
+                        this.errorMessage = response.data.message || '登录失败';
+                    }
                     } catch (error) {
                         console.error('登录失败:', error);
                         this.errorMessage = error.response?.data?.message || '登录失败，请稍后重试';

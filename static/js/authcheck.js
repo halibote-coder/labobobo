@@ -116,5 +116,5 @@ const authInfo = Auth.check();
 if (!authInfo) {
     // 如果未认证，auth-check.js会自动重定向到登录页面
     // 所以这里的代码不会执行
-    throw new Error('用户未认证');
+    // 不抛出错误，让页面继续加载
 }
