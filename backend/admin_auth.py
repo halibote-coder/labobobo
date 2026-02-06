@@ -1,11 +1,15 @@
 import hashlib
 import secrets
 import datetime
+import jwt
+from datetime import datetime as dt, timedelta
 from flask import Blueprint, request, jsonify, render_template, session
 from core.config import BaseMySql
 
 app = Blueprint('admin_auth', __name__, url_prefix='/admin/auth')
 db = BaseMySql()
+
+SECRET_KEY = 'your-secret-key-change-in-production'
 
 
 def generate_salt():
@@ -66,17 +70,23 @@ def login():
                     'message': '用户名或密码错误'
                 }), 401
             
-            session['admin_id'] = user['id']
-            session['admin_username'] = user['username']
-            session['admin_role'] = user['role']
+            token = jwt.encode({
+                'user_id': user['id'],
+                'username': user['username'],
+                'role': user['role'],
+                'exp': dt.utcnow() + timedelta(days=7)
+            }, SECRET_KEY, algorithm='HS256')
             
             return jsonify({
                 'code': 0,
                 'message': '登录成功',
                 'data': {
-                    'id': user['id'],
-                    'username': user['username'],
-                    'role': user['role']
+                    'token': token,
+                    'user': {
+                        'id': user['id'],
+                        'username': user['username'],
+                        'role': user['role']
+                    }
                 }
             })
         except Exception as e:
@@ -99,17 +109,55 @@ def logout():
 @app.route('/check', methods=['GET'])
 def check():
     """检查登录状态"""
-    if 'admin_id' in session:
+    auth_header = request.headers.get('Authorization')
+    
+    if not auth_header:
+        return jsonify({
+            'code': 401,
+            'message': '未登录'
+        }), 401
+    
+    try:
+        token = auth_header.split(' ')[1] if auth_header.startswith('Bearer ') else auth_header
+        
+        payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+        
+        query = 'SELECT id, username, role, status FROM system_users WHERE id = %s'
+        user = db.query_one(query, (payload['user_id'],))
+        
+        if not user:
+            return jsonify({
+                'code': 401,
+                'message': '用户不存在'
+            }), 401
+        
+        if user['status'] != 'active':
+            return jsonify({
+                'code': 403,
+                'message': '账号已被禁用'
+            }), 403
+        
         return jsonify({
             'code': 0,
             'message': '已登录',
             'data': {
-                'id': session.get('admin_id'),
-                'username': session.get('admin_username'),
-                'role': session.get('admin_role')
+                'id': user['id'],
+                'username': user['username'],
+                'role': user['role']
             }
         })
-    return jsonify({
-        'code': 401,
-        'message': '未登录'
-    }), 401
+    except jwt.ExpiredSignatureError:
+        return jsonify({
+            'code': 401,
+            'message': '登录已过期'
+        }), 401
+    except jwt.InvalidTokenError:
+        return jsonify({
+            'code': 401,
+            'message': '未登录'
+        }), 401
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'检查登录状态失败: {str(e)}'
+        }), 500

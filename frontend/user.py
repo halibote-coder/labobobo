@@ -38,6 +38,28 @@ def save_avatar(file):
     return None
 
 
+def increment_view_count(mood_id, user_id):
+    """增加动态浏览次数"""
+    try:
+        # 记录浏览记录（使用 ignore_duplicate 忽略重复键错误）
+        last_id = db.insert('mood_views', {
+            'mood_id': mood_id,
+            'user_id': user_id,
+            'created_at': datetime.datetime.now()
+        }, ignore_duplicate=True)
+        
+        # 如果插入成功（last_id > 0），说明是新记录，增加浏览次数
+        if last_id > 0:
+            db.execute('UPDATE mood SET views = views + 1 WHERE id = %s', (mood_id,))
+            return True
+        return False
+    except Exception as e:
+        print(f"增加浏览次数失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
 @app.route('/index')
 def index():
     """首页"""
@@ -197,7 +219,7 @@ def update_profile(current_user):
             return jsonify({'code': 400, 'message': '请求数据不能为空'}), 400
 
         # 允许更新的字段
-        allowed_fields = ['username', 'bio', 'gender', 'location', 'occupation', 'website']
+        allowed_fields = ['username', 'email', 'bio', 'gender', 'location', 'occupation', 'website']
         update_data = {}
 
         for field in allowed_fields:
@@ -212,6 +234,15 @@ def update_profile(current_user):
             )
             if existing_user:
                 return jsonify({'code': 400, 'message': '用户名已存在'}), 400
+
+        # 如果有邮箱，检查是否重复
+        if 'email' in update_data and update_data['email']:
+            existing_email = db.query_one(
+                'SELECT id FROM users WHERE email = %s AND id != %s',
+                (update_data['email'], user_id)
+            )
+            if existing_email:
+                return jsonify({'code': 400, 'message': '邮箱已存在'}), 400
 
         # 更新数据
         update_data['updated_at'] = datetime.datetime.now()
@@ -381,6 +412,10 @@ def get_user_moods(current_user, user_id):
                 '''
         moods = db.query(query, (current_user['id'], user_id, page_size, offset))
 
+        # 增加浏览次数
+        for mood in moods:
+            increment_view_count(mood['id'], current_user['id'])
+
         # 处理心情数据
         result = []
         for mood in moods:
@@ -423,6 +458,7 @@ def get_user_moods(current_user, user_id):
                 'likes': mood.get('likes', 0) or 0,
                 'is_liked': bool(mood.get('is_liked', 0)),
                 'comments_count': mood.get('comments', 0) or 0,
+                'views': mood.get('views', 0) or 0,
                 'comments': comments[:3]  # 只返回前3条评论
             }
             result.append(mood_data)

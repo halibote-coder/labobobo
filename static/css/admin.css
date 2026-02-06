@@ -26,7 +26,7 @@ body {
     overflow-x: hidden;
 }
 
-#app {
+body > div[id^="admin"] {
     display: flex;
     min-height: 100vh;
     transition: var(--transition);

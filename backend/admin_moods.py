@@ -90,6 +90,9 @@ def get_mood(mood_id):
                 'message': '心情不存在'
             }), 404
         
+        # 增加浏览次数
+        db.execute('UPDATE mood SET views = views + 1 WHERE id = %s', (mood_id,))
+        
         return jsonify({
             'code': 0,
             'message': 'success',

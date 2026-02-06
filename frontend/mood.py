@@ -64,10 +64,68 @@ def save_image(file):
     return None
 
 
+def increment_view_count(mood_id, user_id):
+    """增加动态浏览次数"""
+    try:
+        # 记录浏览记录（使用 ignore_duplicate 忽略重复键错误）
+        last_id = db.insert('mood_views', {
+            'mood_id': mood_id,
+            'user_id': user_id,
+            'created_at': datetime.datetime.now()
+        }, ignore_duplicate=True)
+        
+        # 如果插入成功（last_id > 0），说明是新记录，增加浏览次数
+        if last_id > 0:
+            db.execute('UPDATE mood SET views = views + 1 WHERE id = %s', (mood_id,))
+            return True
+        return False
+    except Exception as e:
+        print(f"增加浏览次数失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
 @app.route('/index')
 def index():
     """首页"""
     return render_template('moodlist.html')
+
+
+@app.route('/mobile')
+def mobile():
+    """手机端首页"""
+    return render_template('mobile_mood.html')
+
+
+@app.route('/mobile/publish')
+def mobile_publish():
+    """手机端发布动态"""
+    return render_template('mobile_publish.html')
+
+
+@app.route('/mobile/friends')
+def mobile_friends():
+    """手机端好友"""
+    return render_template('mobile_friends.html')
+
+
+@app.route('/mobile/profile')
+def mobile_profile():
+    """手机端个人主页"""
+    return render_template('mobile_user_profile.html')
+
+
+@app.route('/mobile/visit')
+def mobile_visit():
+    """手机端访问他人主页"""
+    return render_template('mobile_visit.html')
+
+
+@app.route('/mobile/auth')
+def mobile_auth():
+    """手机端登录注册"""
+    return render_template('mobile_auth.html')
 
 
 # 获取心情列表（支持分页，自己和好友的心情）
@@ -75,36 +133,101 @@ def index():
 @token_required
 def get_mood(current_user):
     try:
-        userid = request.args.get('userid', current_user['id'], type=int)  # 指定用户ID，或默认为当前用户
+        userid = request.args.get('userid', type=int)  # 指定用户ID，用于查看特定用户的动态
+        current_user_id = current_user['id']
 
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('pageSize', 10, type=int)
         offset = (page - 1) * page_size
 
-        # 查询心情数据，包括用户信息和点赞状态，添加可见性过滤
-        query = '''
-                SELECT m.*,
-                       u.username,
-                       u.avatar,
-                       u.email,
-                       EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
-                FROM mood m
-                         LEFT JOIN users u ON m.user_id = u.id
-                WHERE (m.user_id = %s)  -- 自己的所有动态
-                   OR (m.user_id IN (SELECT friend_id FROM user_friends WHERE user_id = %s AND status = 'accepted')
-                       AND m.visibility IN ('public', 'friends'))  -- 好友的公开和好友可见动态
-                   OR (m.visibility = 'public' AND m.user_id NOT IN (SELECT friend_id FROM user_friends WHERE user_id = %s AND status = 'accepted'))  -- 非好友的公开动态
-                ORDER BY m.created_at DESC
-                    LIMIT %s
-                OFFSET %s
-                '''
+        if userid:
+            # 查询指定用户的动态（访问用户主页）
+            query = '''
+                    SELECT m.*,
+                           u.username,
+                           u.avatar,
+                           u.email,
+                           EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+                    FROM mood m
+                             LEFT JOIN users u ON m.user_id = u.id
+                    WHERE m.user_id = %s
+                      AND (
+                          -- 访问自己的主页：可以看到所有动态
+                          %s = %s
+                          -- 访问好友的主页：可以看到公开和好友可见的动态
+                          OR (
+                              EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+                              AND m.visibility IN ('public', 'friends')
+                          )
+                          -- 访问非好友的主页：只能看到公开的动态
+                          OR (
+                              NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+                              AND m.visibility = 'public'
+                          )
+                      )
+                    ORDER BY m.created_at DESC
+                        LIMIT %s
+                        OFFSET %s
+                    '''
 
-        moods = db.query(query, (userid, userid, userid, userid, page_size + 1, offset))
+            moods = db.query(query, (
+                current_user_id,  # 用于点赞状态查询
+                userid,  # 被查询用户的ID
+                current_user_id,  # 当前用户ID，用于判断是否是访问自己的主页
+                userid,  # 被查询用户ID，用于判断是否是访问自己的主页
+                current_user_id,  # 当前用户ID，用于判断好友关系
+                userid,  # 被查询用户ID，用于判断好友关系
+                current_user_id,  # 当前用户ID，用于判断非好友关系
+                userid,  # 被查询用户ID，用于判断非好友关系
+                page_size + 1,  # 限制数量
+                offset  # 偏移量
+            ))
+        else:
+            # 查询所有动态（朋友圈）
+            query = '''
+                    SELECT m.*,
+                           u.username,
+                           u.avatar,
+                           u.email,
+                           EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+                    FROM mood m
+                             LEFT JOIN users u ON m.user_id = u.id
+                    WHERE (
+                          -- 自己的所有动态
+                          m.user_id = %s
+                          -- 好友的公开和好友可见动态
+                          OR (
+                              EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+                              AND m.visibility IN ('public', 'friends')
+                          )
+                          -- 非好友的公开动态
+                          OR (
+                              NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+                              AND m.visibility = 'public'
+                          )
+                      )
+                    ORDER BY m.created_at DESC
+                        LIMIT %s
+                        OFFSET %s
+                    '''
+
+            moods = db.query(query, (
+                current_user_id,  # 用于点赞状态查询
+                current_user_id,  # 自己的ID
+                current_user_id,  # 当前用户ID，用于判断好友关系
+                current_user_id,  # 当前用户ID，用于判断非好友关系
+                page_size + 1,  # 限制数量
+                offset  # 偏移量
+            ))
 
         # 判断是否有更多数据
         has_more = len(moods) > page_size
         if has_more:
             moods = moods[:page_size]
+
+        # 增加浏览次数
+        for mood in moods:
+            increment_view_count(mood['id'], current_user_id)
 
         # 处理心情数据
         result = []
@@ -152,6 +275,7 @@ def get_mood(current_user):
                 'likes': mood.get('likes', 0) or 0,
                 'is_liked': bool(mood.get('is_liked', 0)),
                 'comments_count': mood.get('comments', 0) or 0,
+                'views': mood.get('views', 0) or 0,
                 'comments': comments
             }
             result.append(mood_data)
@@ -231,6 +355,10 @@ def get_visit_mood(current_user):
         if has_more:
             moods = moods[:page_size]
 
+        # 增加浏览次数
+        for mood in moods:
+            increment_view_count(mood['id'], current_user_id)
+
         # 处理心情数据
         result = []
         for mood in moods:
@@ -277,6 +405,7 @@ def get_visit_mood(current_user):
                 'likes': mood.get('likes', 0) or 0,
                 'is_liked': bool(mood.get('is_liked', 0)),
                 'comments_count': mood.get('comments', 0) or 0,
+                'views': mood.get('views', 0) or 0,
                 'comments': comments
             }
             result.append(mood_data)
