@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>朋友圈</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_mood.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="mobileMoodApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <h1 v-if="!isViewingUser">朋友圈</h1>
+            <button v-if="isViewingUser" @click="backToAll" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-right">
+            <button @click="logout" class="header-btn">
+                <i class="fas fa-sign-out-alt"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 全部动态/我的动态 -->
+    <div v-if="currentTab === 'all' || currentTab === 'my'" class="mobile-content">
+        <!-- 发布动态按钮 -->
+        <div class="publish-btn" @click="goToPublish">
+            <i class="fas fa-plus"></i>
+            <span>发布动态</span>
+        </div>
+
+        <!-- 动态列表 -->
+        <div class="mood-list">
+            <div v-if="loading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>加载中...</p>
+            </div>
+
+            <div v-else-if="moods.length === 0" class="empty-state">
+                <i class="fas fa-inbox"></i>
+                <p>暂无动态</p>
+            </div>
+
+            <div v-else>
+                <div v-for="mood in moods" 
+                     :key="mood.id" 
+                     class="mood-item">
+                    
+                    <div class="mood-header">
+                        <img :src="mood.avatar || 'https://picsum.photos/50'" 
+                             :alt="mood.username" 
+                             class="user-avatar"
+                             @click="viewUserProfile(mood.user_id)">
+                        <div class="user-info">
+                            <div class="username">{{ mood.username }}</div>
+                            <div class="time">{{ formatTime(mood.created_at) }}</div>
+                        </div>
+                        <button v-if="mood.user_id === currentUser.id" 
+                                @click="deleteMood(mood)" 
+                                class="delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+
+                    <div class="mood-content">
+                        <p>{{ mood.content }}</p>
+                        <div v-if="mood.location" class="location">
+                            <i class="fas fa-map-marker-alt"></i>
+                            {{ mood.location }}
+                        </div>
+                    </div>
+
+                    <div v-if="mood.images && mood.images.length > 0" class="mood-images" :class="'grid-' + mood.images.length">
+                        <div v-for="(image, index) in mood.images" 
+                             :key="index" 
+                             class="image-item"
+                             @click="previewImage(mood.images, index)">
+                            <img :src="image" :alt="`图片${index + 1}`">
+                        </div>
+                    </div>
+
+                    <div class="mood-actions">
+                        <div class="action-item" @click="toggleLike(mood)">
+                            <i :class="mood.is_liked ? 'fas fa-heart' : 'far fa-heart'" 
+                               :class="{ liked: mood.is_liked }"></i>
+                            <span>{{ mood.likes || 0 }}</span>
+                        </div>
+                        <div class="action-item" @click="showComments(mood)">
+                            <i class="far fa-comment"></i>
+                            <span>{{ mood.comments_count || 0 }}</span>
+                        </div>
+                    </div>
+
+                    <!-- 评论列表 -->
+                    <div v-if="mood.showComments && mood.comments && mood.comments.length > 0" class="comments-list">
+                        <div v-for="comment in mood.comments" 
+                             :key="comment.id" 
+                             class="comment-item">
+                            <img :src="comment.avatar || 'https://picsum.photos/30'" 
+                                 :alt="comment.username" 
+                                 class="comment-avatar">
+                            <div class="comment-content">
+                                <div class="comment-header">
+                                    <span class="comment-username">{{ comment.username }}</span>
+                                    <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
+                                </div>
+                                <p class="comment-text">{{ comment.content }}</p>
+                            </div>
+                            <button v-if="comment.user_id === currentUser.id" 
+                                    @click="deleteComment(mood.id, comment.id)" 
+                                    class="comment-delete">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 评论输入框 -->
+                    <div v-if="mood.showComments" class="comment-input-wrapper">
+                        <input type="text" 
+                               v-model="mood.newComment" 
+                               placeholder="写评论..."
+                               @keyup.enter="addComment(mood)"
+                               class="comment-input">
+                        <button @click="addComment(mood)" class="comment-send">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 加载更多 -->
+                <div v-if="hasMore && !loadingMore" class="load-more" @click="loadMore">
+                    <span>加载更多</span>
+                </div>
+                <div v-if="loadingMore" class="loading-more">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>加载中...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <nav class="mobile-nav">
+        <div class="nav-item" 
+             :class="{ active: currentTab === 'all' }" 
+             @click="switchTab('all')">
+            <i class="fas fa-globe"></i>
+            <span>全部</span>
+        </div>
+        <div class="nav-item" 
+             :class="{ active: currentTab === 'my' }" 
+             @click="switchTab('my')">
+            <i class="fas fa-user"></i>
+            <span>我的</span>
+        </div>
+        <div class="nav-item" 
+             @click="goToFriends">
+            <i class="fas fa-user-friends"></i>
+            <span>好友</span>
+        </div>
+        <div class="nav-item" 
+             @click="goToProfile">
+            <i class="fas fa-home"></i>
+            <span>主页</span>
+        </div>
+    </nav>
+
+    <!-- 发布动态弹窗 -->
+    <div v-if="showPublishModal" class="mobile-modal">
+        <div class="modal-overlay" @click="showPublishModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>发布动态</h3>
+                <button @click="showPublishModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <textarea v-model="publishForm.content" 
+                              placeholder="分享你的心情..."
+                              class="form-textarea"
+                              rows="5"></textarea>
+                </div>
+                <div class="form-group">
+                    <input type="text" 
+                           v-model="publishForm.location" 
+                           placeholder="添加位置（可选）"
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>可见范围</label>
+                    <select v-model="publishForm.visibility" class="form-select">
+                        <option value="public">全部可见</option>
+                        <option value="friends">仅好友可见</option>
+                        <option value="private">仅自己可见</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>上传图片</label>
+                    <div class="image-upload">
+                        <div v-if="publishForm.images.length === 0" class="upload-placeholder" @click="$refs.imageInput.click()">
+                            <i class="fas fa-camera"></i>
+                            <span>点击上传图片</span>
+                        </div>
+                        <div v-else class="uploaded-images">
+                            <div v-for="(image, index) in publishForm.images" 
+                                 :key="index" 
+                                 class="uploaded-image">
+                                <img :src="image">
+                                <button @click="removeImage(index)" class="remove-image">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <div v-if="publishForm.images.length < 9" class="upload-add" @click="$refs.imageInput.click()">
+                                <i class="fas fa-plus"></i>
+                            </div>
+                        </div>
+                        <input type="file" 
+                               ref="imageInput" 
+                               accept="image/*" 
+                               multiple 
+                               @change="handleImageUpload"
+                               style="display: none;">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showPublishModal = false" class="btn-cancel">取消</button>
+                <button @click="publishMood" class="btn-confirm">发布</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片预览弹窗 -->
+    <div v-if="showImagePreview" class="image-preview-modal" @click="closeImagePreview">
+        <div class="preview-container">
+            <img :src="previewImages[currentImageIndex]" class="preview-image">
+            <button v-if="previewImages.length > 1" @click.stop="prevImage" class="preview-nav prev">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button v-if="previewImages.length > 1" @click.stop="nextImage" class="preview-nav next">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+            <div class="preview-counter">{{ currentImageIndex + 1 }} / {{ previewImages.length }}</div>
+        </div>
+    </div>
+
+    <!-- 上传头像弹窗 -->
+    <div v-if="showAvatarUpload" class="mobile-modal">
+        <div class="modal-overlay" @click="showAvatarUpload = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>上传头像</h3>
+                <button @click="showAvatarUpload = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="avatar-upload-area">
+                    <div class="current-avatar">
+                        <img :src="currentUser.avatar || 'https://picsum.photos/80'" alt="当前头像">
+                    </div>
+                    <div class="upload-actions">
+                        <input type="file" 
+                               ref="avatarInput" 
+                               accept="image/*" 
+                               @change="handleAvatarUpload"
+                               style="display: none;">
+                        <button @click="$refs.avatarInput.click()" class="btn-upload">
+                            <i class="fas fa-camera"></i>
+                            选择图片
+                        </button>
+                        <p class="upload-tip">支持 JPG、PNG、GIF 格式，大小不超过 5MB</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showAvatarUpload = false" class="btn-cancel">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑个人资料弹窗 -->
+    <div v-if="showEditProfile" class="mobile-modal">
+        <div class="modal-overlay" @click="showEditProfile = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑资料</h3>
+                <button @click="showEditProfile = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" 
+                           v-model="editProfileForm.username" 
+                           placeholder="请输入用户名"
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>邮箱</label>
+                    <input type="email" 
+                           v-model="editProfileForm.email" 
+                           placeholder="请输入邮箱"
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>个人简介</label>
+                    <textarea v-model="editProfileForm.bio" 
+                              placeholder="介绍一下自己..."
+                              class="form-textarea"
+                              rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>位置</label>
+                    <input type="text" 
+                           v-model="editProfileForm.location" 
+                           placeholder="所在城市"
+                           class="form-input">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showEditProfile = false" class="btn-cancel">取消</button>
+                <button @click="saveProfile" class="btn-confirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 私信弹窗 -->
+    <div v-if="showMessageModal" class="mobile-modal">
+        <div class="modal-overlay" @click="showMessageModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>发送私信</h3>
+                <button @click="showMessageModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <textarea v-model="messageForm.content" 
+                              placeholder="输入消息内容..."
+                              class="form-textarea"
+                              rows="5"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showMessageModal = false" class="btn-cancel">取消</button>
+                <button @click="sendMessage" class="btn-confirm">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
+<!-- 引入认证检查脚本 -->
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<!-- 引入消息提醒脚本 -->
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<!-- 引入动态脚本 -->
+<script src="{{ url_for('static', filename='js/mobilemood.js') }}"></script>
+</body>
+</html>
