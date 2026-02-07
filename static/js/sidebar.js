@@ -87,8 +87,8 @@ const sidebarTemplate = `
 
             <a href="javascript:void(0)" 
                class="nav-item" 
-               :class="{ active: isActive('/tasks/mobile') }"
-               @click="handleNavigate('/tasks/mobile')">
+               :class="{ active: isActive('/mobiletasks/index') }"
+               @click="handleNavigate('/mobiletasks/index')">
                 <i class="fas fa-mobile-alt"></i>
                 <span>手机端</span>
                 <div class="sidebar-tooltip">手机端</div>
@@ -126,8 +126,8 @@ const sidebarTemplate = `
 
             <a href="javascript:void(0)" 
                class="nav-item" 
-               :class="{ active: isActive('/mood/mobile') }"
-               @click="handleNavigate('/mood/mobile')">
+               :class="{ active: isActive('/mobilemood/index') }"
+               @click="handleNavigate('/mobilemood/index')">
                 <i class="fas fa-mobile-alt"></i>
                 <span>手机端</span>
                 <div class="sidebar-tooltip">手机端</div>

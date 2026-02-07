@@ -13,11 +13,6 @@ def index():
     """首页"""
     return render_template('taskslist.html')
 
-@app.route('/mobile')
-def mobile():
-    """手机端首页"""
-    return render_template('mobile_tasks.html')
-
 
 @app.route('/stats')
 def stats():

@@ -19,8 +19,12 @@
             </button>
         </div>
         <div class="header-right">
-            <button @click="showMessageModal = true" class="header-btn">
+            <button @click="goToMessages" class="header-icon-btn">
                 <i class="fas fa-envelope"></i>
+                <span v-if="unreadMessageCount > 0" class="header-badge">{{ unreadMessageCount }}</span>
+            </button>
+            <button v-if="isCurrentUser" @click="logout" class="header-btn">
+                <i class="fas fa-sign-out-alt"></i>
             </button>
         </div>
     </header>
@@ -28,7 +32,17 @@
     <!-- 用户信息 -->
     <div class="mobile-content">
         <div class="profile-header">
-            <img :src="user.avatar || 'https://picsum.photos/80'" 
+            <div class="avatar-wrapper" v-if="isCurrentUser">
+                <img :src="user.avatar || 'https://picsum.photos/80'" 
+                     :alt="user.username" 
+                     class="profile-avatar"
+                     @click="showAvatarUpload = true">
+                <div class="avatar-overlay">
+                    <i class="fas fa-camera"></i>
+                </div>
+            </div>
+            <img v-else 
+                 :src="user.avatar || 'https://picsum.photos/80'" 
                  :alt="user.username" 
                  class="profile-avatar">
             <div class="profile-info">
@@ -111,6 +125,10 @@
                             <i class="far fa-comment"></i>
                             <span>{{ mood.comments_count || 0 }}</span>
                         </div>
+                        <div class="action-item">
+                            <i class="far fa-eye"></i>
+                            <span>{{ mood.views || 0 }}</span>
+                        </div>
                     </div>
 
                     <!-- 评论列表 -->
@@ -143,6 +161,12 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- 加载更多 -->
+                <div v-if="loadingMore" class="loading-more">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>加载中...</span>
+                </div>
             </div>
         </div>
     </div>
@@ -161,27 +185,37 @@
         </div>
     </div>
 
-    <!-- 私信弹窗 -->
-    <div v-if="showMessageModal" class="mobile-modal">
-        <div class="modal-overlay" @click="showMessageModal = false"></div>
+    <!-- 头像上传弹窗 -->
+    <div v-if="showAvatarUpload" class="mobile-modal">
+        <div class="modal-overlay" @click="showAvatarUpload = false"></div>
         <div class="modal-content">
             <div class="modal-header">
-                <h3>发送私信</h3>
-                <button @click="showMessageModal = false" class="modal-close">
+                <h3>更换头像</h3>
+                <button @click="showAvatarUpload = false" class="modal-close">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <textarea v-model="messageForm.content" 
-                              placeholder="输入消息内容..."
-                              class="form-textarea"
-                              rows="5"></textarea>
+                    <label>选择图片</label>
+                    <input type="file" 
+                           accept="image/*"
+                           @change="handleAvatarUpload"
+                           class="form-input">
+                </div>
+                <div v-if="avatarPreview" class="avatar-preview">
+                    <img :src="avatarPreview" alt="头像预览">
                 </div>
             </div>
             <div class="modal-footer">
-                <button @click="showMessageModal = false" class="btn-cancel">取消</button>
-                <button @click="sendMessage" class="btn-confirm">发送</button>
+                <button @click="showAvatarUpload = false" class="btn-cancel">取消</button>
+                <button @click="uploadAvatar" class="btn-confirm" :disabled="!selectedAvatarFile">
+                    <span v-if="!uploading">上传</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        上传中...
+                    </span>
+                </button>
             </div>
         </div>
     </div>
@@ -190,7 +224,7 @@
 <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
 <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
 <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <!-- 引入用户主页脚本 -->

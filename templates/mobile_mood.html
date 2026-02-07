@@ -20,8 +20,9 @@
             </button>
         </div>
         <div class="header-right">
-            <button @click="logout" class="header-btn">
-                <i class="fas fa-sign-out-alt"></i>
+            <button v-if="isViewingUser" @click="goToMessages" class="header-icon-btn">
+                <i class="fas fa-envelope"></i>
+                <span v-if="unreadMessageCount > 0" class="header-badge">{{ unreadMessageCount }}</span>
             </button>
         </div>
     </header>
@@ -34,8 +35,22 @@
             <span>发布动态</span>
         </div>
 
-        <!-- 动态列表 -->
-        <div class="mood-list">
+        <!-- 下拉刷新容器 -->
+        <div class="pull-refresh-container" 
+             @touchstart="handleTouchStart"
+             @touchmove="handleTouchMove"
+             @touchend="handleTouchEnd"
+             :style="{ transform: `translateY(${refreshTranslate}px)` }">
+            
+            <div v-if="refreshTranslate > 0" class="pull-refresh-indicator">
+                <i v-if="refreshing" class="fas fa-spinner fa-spin"></i>
+                <i v-else-if="refreshTranslate >= 60" class="fas fa-arrow-down"></i>
+                <i v-else class="fas fa-arrow-up"></i>
+                <span>{{ refreshText }}</span>
+            </div>
+
+            <!-- 动态列表 -->
+            <div class="mood-list">
             <div v-if="loading" class="loading-state">
                 <i class="fas fa-spinner fa-spin"></i>
                 <p>加载中...</p>
@@ -49,7 +64,8 @@
             <div v-else>
                 <div v-for="mood in moods" 
                      :key="mood.id" 
-                     class="mood-item">
+                     class="mood-item"
+                     :class="{ 'is-new': mood.isNew, 'is-deleting': mood.isDeleting }">
                     
                     <div class="mood-header">
                         <img :src="mood.avatar || 'https://picsum.photos/50'" 
@@ -58,14 +74,9 @@
                              @click="viewUserProfile(mood.user_id)">
                         <div class="user-info">
                             <div class="username">{{ mood.username }}</div>
-                            <div class="time">{{ formatTime(mood.created_at) }}</div>
-                        </div>
-                        <button v-if="mood.user_id === currentUser.id" 
-                                @click="deleteMood(mood)" 
-                                class="delete-btn">
-                            <i class="fas fa-trash"></i>
-                        </button>
+                        <div class="time">{{ formatTime(mood.created_at) }}</div>
                     </div>
+                </div>
 
                     <div class="mood-content">
                         <p>{{ mood.content }}</p>
@@ -86,13 +97,19 @@
 
                     <div class="mood-actions">
                         <div class="action-item" @click="toggleLike(mood)">
-                            <i :class="mood.is_liked ? 'fas fa-heart' : 'far fa-heart'" 
-                               :class="{ liked: mood.is_liked }"></i>
+                            <i :class="[mood.is_liked ? 'fas fa-heart' : 'far fa-heart', { liked: mood.is_liked }]"></i>
                             <span>{{ mood.likes || 0 }}</span>
                         </div>
                         <div class="action-item" @click="showComments(mood)">
                             <i class="far fa-comment"></i>
                             <span>{{ mood.comments_count || 0 }}</span>
+                        </div>
+                        <div class="action-item">
+                            <i class="far fa-eye"></i>
+                            <span>{{ mood.views || 0 }}</span>
+                        </div>
+                        <div class="action-item" @click.stop="showMoodMenu(mood)">
+                            <i class="fas fa-ellipsis-h"></i>
                         </div>
                     </div>
 
@@ -109,13 +126,23 @@
                                     <span class="comment-username">{{ comment.username }}</span>
                                     <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
                                 </div>
+                                <div v-if="comment.reply_to" class="reply-to">
+                                    回复 <span class="reply-username">@{{ comment.reply_to_username }}</span>
+                                </div>
                                 <p class="comment-text">{{ comment.content }}</p>
                             </div>
-                            <button v-if="comment.user_id === currentUser.id" 
-                                    @click="deleteComment(mood.id, comment.id)" 
-                                    class="comment-delete">
-                                <i class="fas fa-times"></i>
-                            </button>
+                            <div class="comment-actions">
+                                <div class="comment-action" @click="toggleCommentLike(mood.id, comment)">
+                                    <i :class="comment.is_liked ? 'fas fa-heart' : 'far fa-heart'" 
+                                       :class="{ liked: comment.is_liked }"></i>
+                                    <span>{{ comment.likes || 0 }}</span>
+                                </div>
+                                <button v-if="comment.user_id === currentUser.id" 
+                                        @click="deleteComment(mood.id, comment.id)" 
+                                        class="comment-delete">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -132,10 +159,7 @@
                     </div>
                 </div>
 
-                <!-- 加载更多 -->
-                <div v-if="hasMore && !loadingMore" class="load-more" @click="loadMore">
-                    <span>加载更多</span>
-                </div>
+                <!-- 加载中 -->
                 <div v-if="loadingMore" class="loading-more">
                     <i class="fas fa-spinner fa-spin"></i>
                     <span>加载中...</span>
@@ -162,6 +186,11 @@
              @click="goToFriends">
             <i class="fas fa-user-friends"></i>
             <span>好友</span>
+        </div>
+        <div class="nav-item" 
+             @click="goToTasks">
+            <i class="fas fa-tasks"></i>
+            <span>任务</span>
         </div>
         <div class="nav-item" 
              @click="goToProfile">
@@ -232,7 +261,20 @@
             </div>
             <div class="modal-footer">
                 <button @click="showPublishModal = false" class="btn-cancel">取消</button>
-                <button @click="publishMood" class="btn-confirm">发布</button>
+                <button @click="publishMood" class="btn-confirm" :disabled="publishing">
+                    <span v-if="!publishing">发布</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        发布中...
+                    </span>
+                </button>
+            </div>
+            
+            <div v-if="uploadProgress > 0" class="upload-progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" :style="{ width: uploadProgress + '%' }"></div>
+                </div>
+                <div class="progress-text">{{ uploadProgress }}%</div>
             </div>
         </div>
     </div>
@@ -240,7 +282,13 @@
     <!-- 图片预览弹窗 -->
     <div v-if="showImagePreview" class="image-preview-modal" @click="closeImagePreview">
         <div class="preview-container">
-            <img :src="previewImages[currentImageIndex]" class="preview-image">
+            <img :src="previewImages[currentImageIndex]" 
+                 class="preview-image" 
+                 :style="{ transform: `scale(${imageScale})` }"
+                 @click.stop="toggleZoom"
+                 @touchstart="handleImageTouchStart"
+                 @touchmove="handleImageTouchMove"
+                 @touchend="handleImageTouchEnd">
             <button v-if="previewImages.length > 1" @click.stop="prevImage" class="preview-nav prev">
                 <i class="fas fa-chevron-left"></i>
             </button>
@@ -248,6 +296,16 @@
                 <i class="fas fa-chevron-right"></i>
             </button>
             <div class="preview-counter">{{ currentImageIndex + 1 }} / {{ previewImages.length }}</div>
+            <div class="preview-actions">
+                <button @click.stop="saveImage" class="preview-action-btn">
+                    <i class="fas fa-download"></i>
+                    <span>保存</span>
+                </button>
+                <button @click.stop="toggleZoom" class="preview-action-btn">
+                    <i class="fas fa-search-plus"></i>
+                    <span>{{ imageScale === 1 ? '放大' : '缩小' }}</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -357,12 +415,115 @@
             </div>
         </div>
     </div>
+
+    <!-- 动态操作菜单 -->
+    <div v-if="showMoodMenuModal" class="mood-menu-modal">
+        <div class="menu-overlay" @click="showMoodMenuModal = false"></div>
+        <div class="menu-content">
+            <div v-if="selectedMood" class="menu-item" @click="shareMood(selectedMood)">
+                <i class="fas fa-share"></i>
+                <span>分享动态</span>
+            </div>
+            <div v-if="selectedMood" class="menu-item" @click="reportMood(selectedMood)">
+                <i class="fas fa-flag"></i>
+                <span>举报动态</span>
+            </div>
+            <div v-if="selectedMood && selectedMood.user_id === currentUser.id" class="menu-item" @click="editMood(selectedMood)">
+                <i class="fas fa-edit"></i>
+                <span>编辑动态</span>
+            </div>
+            <div v-if="selectedMood && selectedMood.user_id === currentUser.id" class="menu-item danger" @click="deleteMood(selectedMood)">
+                <i class="fas fa-trash"></i>
+                <span>删除动态</span>
+            </div>
+            <div class="menu-item cancel" @click="showMoodMenuModal = false">
+                <i class="fas fa-times"></i>
+                <span>取消</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 举报弹窗 -->
+    <div v-if="showReportModal" class="mobile-modal">
+        <div class="modal-overlay" @click="showReportModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>举报动态</h3>
+                <button @click="showReportModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>举报原因</label>
+                    <select v-model="reportForm.reason" class="form-select">
+                        <option value="">请选择举报原因</option>
+                        <option value="spam">垃圾广告</option>
+                        <option value="inappropriate">不当内容</option>
+                        <option value="harassment">骚扰谩骂</option>
+                        <option value="fake">虚假信息</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>详细说明</label>
+                    <textarea v-model="reportForm.description" 
+                              placeholder="请详细描述举报内容..."
+                              class="form-textarea"
+                              rows="4"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showReportModal = false" class="btn-cancel">取消</button>
+                <button @click="submitReport" class="btn-confirm">提交举报</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑动态弹窗 -->
+    <div v-if="showEditMoodModal" class="mobile-modal">
+        <div class="modal-overlay" @click="showEditMoodModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑动态</h3>
+                <button @click="showEditMoodModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <textarea v-model="editMoodForm.content" 
+                              placeholder="分享你的心情..."
+                              class="form-textarea"
+                              rows="5"></textarea>
+                </div>
+                <div class="form-group">
+                    <input type="text" 
+                           v-model="editMoodForm.location" 
+                           placeholder="添加位置（可选）"
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>可见范围</label>
+                    <select v-model="editMoodForm.visibility" class="form-select">
+                        <option value="public">全部可见</option>
+                        <option value="friends">仅好友可见</option>
+                        <option value="private">仅自己可见</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showEditMoodModal = false" class="btn-cancel">取消</button>
+                <button @click="updateMood" class="btn-confirm">保存</button>
+            </div>
+        </div>
+    </div>
 </div>
 {% endraw %}
 <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
 <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
 <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <!-- 引入动态脚本 -->

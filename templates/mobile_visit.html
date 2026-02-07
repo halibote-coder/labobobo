@@ -148,6 +148,12 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- 加载更多 -->
+                <div v-if="loadingMore" class="loading-more">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>加载中...</span>
+                </div>
             </div>
         </div>
     </div>
@@ -195,7 +201,7 @@
 <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
 <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
 <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <!-- 引入访问主页脚本 -->

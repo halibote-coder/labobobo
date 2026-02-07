@@ -36,17 +36,19 @@ def token_required(f):
     def decorated(*args, **kwargs):
         token = None
         if 'Authorization' in request.headers:
-            token = request.headers['Authorization'].split(" ")[1]
+            auth_header = request.headers['Authorization']
+            if auth_header.startswith('Bearer '):
+                token = auth_header.split(" ")[1]
 
         if not token:
-            return redirect(url_for('auth.signup'))
+            return jsonify({'code': 401, 'message': 'Token is missing!'}), 401
 
         try:
             jwt_secret_key = os.environ.get('JWT_SECRET_KEY') or 'jwt-secret-key'
             data = jwt.decode(token, jwt_secret_key, algorithms=["HS256"])
             current_user = db.query_one('SELECT * FROM users WHERE id = %s', (data['user_id'],))
-        except:
-            return jsonify({'message': 'Token is invalid!'}), 401
+        except Exception as e:
+            return jsonify({'code': 401, 'message': 'Token is invalid!'}), 401
 
         return f(current_user, *args, **kwargs)
 

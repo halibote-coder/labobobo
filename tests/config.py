@@ -6,9 +6,9 @@ BASE_URL = "http://localhost:5000"
 # 测试用户信息
 TEST_USER = {
     "id": 5,
-    "username": "testuser",
+    "username": "hali",
     "email": "test@example.com",
-    "password": "password123"
+    "password": "1234567"
 }
 
 # 测试任务数据

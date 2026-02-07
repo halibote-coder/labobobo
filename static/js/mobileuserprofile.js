@@ -12,23 +12,27 @@ new Vue({
             following_count: 0
         },
         moods: [],
-
         loading: false,
+        loadingMore: false,
+        hasMore: false,
+        currentPage: 1,
         isFollowing: false,
         isCurrentUser: false,
 
+        unreadMessageCount: 0,
+
         showImagePreview: false,
-        showMessageModal: false,
+        showAvatarUpload: false,
         previewImages: [],
         currentImageIndex: 0,
 
-        messageForm: {
-            content: ''
-        }
+        selectedAvatarFile: null,
+        avatarPreview: null,
+        uploading: false
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mood/mobile/auth';
+            window.location.href = '/mobileauth/auth';
             return;
         }
 
@@ -36,34 +40,38 @@ new Vue({
         this.userId = parseInt(urlParams.get('userid'));
 
         if (!this.userId) {
-            window.location.href = '/mood/mobile';
-            return;
+            this.userId = this.currentUser.id;
         }
 
         this.isCurrentUser = this.userId === this.currentUser.id;
         this.loadUserProfile();
+        this.loadUnreadMessageCount();
+        window.addEventListener('scroll', this.handleScroll);
+    },
+    beforeDestroy() {
+        window.removeEventListener('scroll', this.handleScroll);
     },
     methods: {
         async loadUserProfile() {
             this.loading = true;
             try {
                 const [userResponse, statsResponse, moodsResponse, friendStatusResponse] = await Promise.all([
-                    fetch(`/user/profile/${this.userId}`, {
+                    fetch(`/mobileuser/profile/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/user/stats/${this.userId}`, {
+                    fetch(`/mobileuser/stats/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/mood/list?userid=${this.userId}&page=1&pageSize=10`, {
+                    fetch(`/mobilemood/list?userid=${this.userId}&page=1&pageSize=10`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/friends/status/${this.userId}`, {
+                    fetch(`/mobilefriends/status/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
@@ -93,6 +101,7 @@ new Vue({
                         showComments: false,
                         newComment: ''
                     }));
+                    this.hasMore = moodsResult.data.has_more;
                 }
 
                 if (friendStatusResult.code === 0) {
@@ -107,14 +116,14 @@ new Vue({
         },
 
         goBack() {
-            window.location.href = '/mood/mobile';
+            window.location.href = '/mobilemood/index';
         },
 
         async toggleFollow() {
             if (this.isCurrentUser) return;
 
             try {
-                const url = this.isFollowing ? `/friends/delete/${this.userId}` : `/friends/request`;
+                const url = this.isFollowing ? `/mobilefriends/delete/${this.userId}` : `/mobilefriends/request`;
                 const method = this.isFollowing ? 'DELETE' : 'POST';
 
                 const response = await fetch(url, {
@@ -169,7 +178,7 @@ new Vue({
 
         async toggleLike(mood) {
             try {
-                const response = await fetch(`/mood/like/${mood.id}`, {
+                const response = await fetch(`/mobilemood/like/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -196,7 +205,7 @@ new Vue({
 
         async loadComments(mood) {
             try {
-                const response = await fetch(`/mood/comments/${mood.id}`, {
+                const response = await fetch(`/mobilemood/comments/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -217,7 +226,7 @@ new Vue({
             }
 
             try {
-                const response = await fetch(`/mood/comment/${mood.id}`, {
+                const response = await fetch(`/mobilemood/comment/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -265,36 +274,133 @@ new Vue({
             }
         },
 
-        async sendMessage() {
-            if (!this.messageForm.content.trim()) {
-                window.showNotification('请输入消息内容', 'error');
+        handleAvatarUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                window.showNotification('请选择图片文件', 'error');
                 return;
             }
 
+            if (file.size > 5 * 1024 * 1024) {
+                window.showNotification('图片大小不能超过5MB', 'error');
+                return;
+            }
+
+            this.selectedAvatarFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this.avatarPreview = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        },
+
+        async uploadAvatar() {
+            if (!this.selectedAvatarFile) {
+                window.showNotification('请选择图片', 'error');
+                return;
+            }
+
+            this.uploading = true;
             try {
-                const response = await fetch('/messages/send', {
+                const formData = new FormData();
+                formData.append('avatar', this.selectedAvatarFile);
+
+                const response = await fetch('/mobileuser/avatar', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
                         'Authorization': `Bearer ${this.token}`
                     },
-                    body: JSON.stringify({
-                        receiver_id: this.userId,
-                        content: this.messageForm.content
-                    })
+                    body: formData
                 });
 
                 const result = await response.json();
                 if (result.code === 0) {
-                    window.showNotification('发送成功', 'success');
-                    this.messageForm.content = '';
-                    this.showMessageModal = false;
+                    this.user.avatar = result.data.url;
+                    this.currentUser.avatar = result.data.url;
+                    localStorage.setItem('user', JSON.stringify(this.currentUser));
+                    window.showNotification('头像上传成功', 'success');
+                    this.showAvatarUpload = false;
+                    this.selectedAvatarFile = null;
+                    this.avatarPreview = null;
                 } else {
-                    window.showNotification(result.message || '发送失败', 'error');
+                    window.showNotification(result.message || '上传失败', 'error');
                 }
             } catch (error) {
-                console.error('发送私信失败:', error);
-                window.showNotification('发送失败', 'error');
+                console.error('上传头像失败:', error);
+                window.showNotification('上传失败', 'error');
+            } finally {
+                this.uploading = false;
+            }
+        },
+
+        async loadMore() {
+            if (this.loadingMore || !this.hasMore) return;
+
+            this.loadingMore = true;
+            try {
+                const response = await fetch(`/mobilemood/list?userid=${this.userId}&page=${this.currentPage + 1}&pageSize=10`, {
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    const newMoods = result.data.moods.map(mood => ({
+                        ...mood,
+                        showComments: false,
+                        newComment: ''
+                    }));
+                    this.moods = [...this.moods, ...newMoods];
+                    this.hasMore = result.data.has_more;
+                    this.currentPage++;
+                }
+            } catch (error) {
+                console.error('加载更多失败:', error);
+                window.showNotification('加载更多失败', 'error');
+            } finally {
+                this.loadingMore = false;
+            }
+        },
+
+        handleScroll() {
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const windowHeight = window.innerHeight;
+            const documentHeight = document.documentElement.scrollHeight;
+
+            if (scrollTop + windowHeight >= documentHeight - 200 && !this.loading && !this.loadingMore && this.hasMore) {
+                this.loadMore();
+            }
+        },
+
+        async loadUnreadMessageCount() {
+            try {
+                const response = await fetch('/mobilemessages/unread', {
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+                const result = await response.json();
+                if (result.code === 0) {
+                    this.unreadMessageCount = result.data.unread_count;
+                }
+            } catch (error) {
+                console.error('加载未读消息数量失败:', error);
+            }
+        },
+
+        goToMessages() {
+            window.location.href = '/mobilemessages/index';
+        },
+
+        async logout() {
+            const confirmed = await window.confirmDialog('确定要退出登录吗？');
+            if (confirmed) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/mobileauth/auth';
             }
         }
     }

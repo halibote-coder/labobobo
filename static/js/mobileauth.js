@@ -32,7 +32,7 @@ new Vue({
 
             this.loading = true;
             try {
-                const response = await fetch('/auth/login', {
+                const response = await fetch('/mobileauth/login', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -45,10 +45,10 @@ new Vue({
 
                 const result = await response.json();
 
-                if (response.ok && result.token) {
-                    localStorage.setItem('token', result.token);
-                    localStorage.setItem('user', JSON.stringify(result.user));
-                    window.location.href = '/mobile';
+                if (response.ok && result.data && result.data.token) {
+                    localStorage.setItem('token', result.data.token);
+                    localStorage.setItem('user', JSON.stringify(result.data.user));
+                    window.location.href = '/mobilemood/index';
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }
@@ -88,7 +88,7 @@ new Vue({
 
             this.loading = true;
             try {
-                const response = await fetch('/auth/register', {
+                const response = await fetch('/mobileauth/register', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -118,7 +118,7 @@ new Vue({
 
         async getWechatQrCode() {
             try {
-                const response = await fetch('/auth/wechat/login', {
+                const response = await fetch('/mobileauth/wechat/login', {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json'
@@ -127,8 +127,8 @@ new Vue({
 
                 const result = await response.json();
 
-                if (result.code === 0 || result.auth_url) {
-                    this.wechatQrCode = result.auth_url;
+                if (result.code === 0 || result.data && result.data.auth_url) {
+                    this.wechatQrCode = result.data.auth_url;
                 } else {
                     window.showNotification(result.message || '获取二维码失败', 'error');
                 }

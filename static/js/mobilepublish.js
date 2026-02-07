@@ -15,13 +15,13 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mobile/auth';
+            window.location.href = '/mobileauth/auth';
             return;
         }
     },
     methods: {
         goBack() {
-            window.location.href = '/mobile';
+            window.location.href = '/mobilemood/index';
         },
 
         async handleImageUpload(event) {
@@ -48,7 +48,7 @@ new Vue({
                     const formData = new FormData();
                     formData.append('images', file);
 
-                    const response = await fetch('/mood/upload', {
+                    const response = await fetch('/mobilemood/upload/images', {
                         method: 'POST',
                         headers: {
                             'Authorization': `Bearer ${this.token}`
@@ -57,8 +57,8 @@ new Vue({
                     });
 
                     const result = await response.json();
-                    if (result.code === 0 && result.data && result.data.images) {
-                        this.publishForm.images.push(...result.data.images);
+                    if (result.code === 0 && result.data && result.data.urls) {
+                        this.publishForm.images.push(...result.data.urls);
                     } else {
                         window.showNotification('图片上传失败', 'error');
                     }
@@ -81,13 +81,22 @@ new Vue({
 
             this.loading = true;
             try {
-                const response = await fetch('/mood/add', {
+                const formData = new FormData();
+                formData.append('content', this.publishForm.content);
+                formData.append('visibility', this.publishForm.visibility || 'public');
+                if (this.publishForm.location) {
+                    formData.append('location', this.publishForm.location);
+                }
+                if (this.publishForm.images && this.publishForm.images.length > 0) {
+                    formData.append('uploaded_images', JSON.stringify(this.publishForm.images));
+                }
+
+                const response = await fetch('/mobilemood/insertmood', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
                         'Authorization': `Bearer ${this.token}`
                     },
-                    body: JSON.stringify(this.publishForm)
+                    body: formData
                 });
 
                 const result = await response.json();
