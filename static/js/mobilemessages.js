@@ -168,7 +168,8 @@ new Vue({
                     }
                 });
                 
-                if (response.ok) {
+                const result = await response.json();
+                if (result.code === 0) {
                     const message = this.messages.find(m => m.id === messageId);
                     if (message) {
                         message.is_read = 1;
@@ -194,7 +195,8 @@ new Vue({
                     }
                 });
                 
-                if (response.ok) {
+                const result = await response.json();
+                if (result.code === 0) {
                     const index = this.messages.findIndex(m => m.id === message.id);
                     if (index !== -1) {
                         this.messages.splice(index, 1);
@@ -205,7 +207,7 @@ new Vue({
                     this.total--;
                     window.showNotification('删除成功', 'success');
                 } else {
-                    window.showNotification('删除失败', 'error');
+                    window.showNotification(result.message || '删除失败', 'error');
                 }
             } catch (error) {
                 console.error('删除消息失败:', error);
@@ -227,13 +229,14 @@ new Vue({
                     }
                 });
                 
-                if (response.ok) {
+                const result = await response.json();
+                if (result.code === 0) {
                     this.messages = this.messages.filter(m => !m.is_read);
                     this.readCount = 0;
                     this.total -= this.readCount;
                     window.showNotification('清空成功', 'success');
                 } else {
-                    window.showNotification('清空失败', 'error');
+                    window.showNotification(result.message || '清空失败', 'error');
                 }
             } catch (error) {
                 console.error('清空已读消息失败:', error);

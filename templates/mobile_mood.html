@@ -80,6 +80,16 @@
 
                     <div class="mood-content">
                         <p>{{ mood.content }}</p>
+                        <div v-if="mood.topics && mood.topics.length > 0" class="mood-topics">
+                            <span v-for="topic in mood.topics" :key="topic" class="topic-tag" @click="searchByTopic(topic)">
+                                #{{ topic }}
+                            </span>
+                        </div>
+                        <div v-if="mood.mentions && mood.mentions.length > 0" class="mood-mentions">
+                            <span v-for="mention in mood.mentions" :key="mention.mentioned_user_id" class="mention-tag" @click="viewUserProfile(mention.mentioned_user_id)">
+                                @{{ mention.username }}
+                            </span>
+                        </div>
                         <div v-if="mood.location" class="location">
                             <i class="fas fa-map-marker-alt"></i>
                             {{ mood.location }}
@@ -212,9 +222,13 @@
             <div class="modal-body">
                 <div class="form-group">
                     <textarea v-model="publishForm.content" 
-                              placeholder="分享你的心情..."
+                              placeholder="分享你的心情... (使用#添加话题，使用@提及好友)"
                               class="form-textarea"
                               rows="5"></textarea>
+                    <div class="input-tips">
+                        <span class="tip-item">#话题</span>
+                        <span class="tip-item">@好友</span>
+                    </div>
                 </div>
                 <div class="form-group">
                     <input type="text" 
@@ -493,9 +507,13 @@
             <div class="modal-body">
                 <div class="form-group">
                     <textarea v-model="editMoodForm.content" 
-                              placeholder="分享你的心情..."
+                              placeholder="分享你的心情... (使用#添加话题，使用@提及好友)"
                               class="form-textarea"
                               rows="5"></textarea>
+                    <div class="input-tips">
+                        <span class="tip-item">#话题</span>
+                        <span class="tip-item">@好友</span>
+                    </div>
                 </div>
                 <div class="form-group">
                     <input type="text" 

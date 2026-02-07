@@ -2,6 +2,7 @@
 import datetime
 import os
 import uuid
+import re
 from flask import Blueprint, request, jsonify, render_template, current_app
 from werkzeug.utils import secure_filename
 from core.config import BaseMySql
@@ -58,12 +59,63 @@ def save_image(file):
     return None
 
 
+def extract_topics(content):
+    """从内容中提取话题标签 #话题"""
+    if not content:
+        return []
+    
+    topics = re.findall(r'#([^\s#]+)', content)
+    return list(set(topics))
+
+
+def extract_mentions(content):
+    """从内容中提取@提及 @用户名"""
+    if not content:
+        return []
+    
+    mentions = re.findall(r'@([^\s@]+)', content)
+    return list(set(mentions))
+
+
+def get_user_id_by_username(username):
+    """根据用户名获取用户ID"""
+    try:
+        user = db.query_one('SELECT id FROM users WHERE username = %s', (username,))
+        return user['id'] if user else None
+    except Exception as e:
+        print(f"获取用户ID失败: {str(e)}")
+        return None
+
+
+def send_mention_notification(mentioned_user_id, mentioning_user_id, mood_id, mentioning_username):
+    """发送@提及通知"""
+    try:
+        content = f"@{mentioning_username} 在动态中提到了你"
+        
+        notification_data = {
+            'sender_id': mentioning_user_id,
+            'receiver_id': mentioned_user_id,
+            'subject': '提及通知',
+            'content': content,
+            'is_read': 0,
+            'is_deleted_by_sender': 0,
+            'is_deleted_by_receiver': 0,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+        
+        db.insert('messages', notification_data)
+        return True
+    except Exception as e:
+        print(f"发送提及通知失败: {str(e)}")
+        return False
+
+
 def increment_view_count(mood_id, user_id):
     try:
         last_id = db.insert('mood_views', {
             'mood_id': mood_id,
             'user_id': user_id,
-            'created_at': datetime.datetime.now()
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }, ignore_duplicate=True)
         
         if last_id > 0:
@@ -87,13 +139,50 @@ def index():
 def get_mood(current_user):
     try:
         userid = request.args.get('userid', type=int)
+        topic = request.args.get('topic', '')
         current_user_id = current_user['id']
 
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('pageSize', 10, type=int)
         offset = (page - 1) * page_size
 
-        if userid:
+        if topic:
+            query = '''
+                    SELECT m.*,
+                           u.username,
+                           u.avatar,
+                           u.email,
+                           EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+                    FROM mood m
+                             LEFT JOIN users u ON m.user_id = u.id
+                             LEFT JOIN mood_topics mt ON m.id = mt.mood_id
+                    WHERE mt.topic = %s
+                      AND (
+                          m.user_id = %s
+                          OR (
+                              EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+                              AND m.visibility IN ('public', 'friends')
+                          )
+                          OR (
+                              NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+                              AND m.visibility = 'public'
+                          )
+                      )
+                    ORDER BY m.created_at DESC
+                        LIMIT %s
+                        OFFSET %s
+                    '''
+
+            moods = db.query(query, (
+                current_user_id,
+                topic,
+                current_user_id,
+                current_user_id,
+                current_user_id,
+                page_size + 1,
+                offset
+            ))
+        elif userid:
             query = '''
                     SELECT m.*,
                            u.username,
@@ -189,6 +278,18 @@ def get_mood(current_user):
             else:
                 images = []
 
+            topics_query = 'SELECT topic FROM mood_topics WHERE mood_id = %s'
+            topics = db.query(topics_query, (mood['id'],))
+            topic_list = [t['topic'] for t in topics]
+
+            mentions_query = '''
+                SELECT mm.mentioned_user_id, u.username
+                FROM mood_mentions mm
+                LEFT JOIN users u ON mm.mentioned_user_id = u.id
+                WHERE mm.mood_id = %s
+            '''
+            mentions = db.query(mentions_query, (mood['id'],))
+
             comments_query = '''
                              SELECT mc.*, u.username, u.avatar
                              FROM mood_comments mc
@@ -214,7 +315,9 @@ def get_mood(current_user):
                 'is_liked': bool(mood.get('is_liked', 0)),
                 'comments_count': mood.get('comments', 0) or 0,
                 'views': mood.get('views', 0) or 0,
-                'comments': comments
+                'comments': comments,
+                'topics': topic_list,
+                'mentions': mentions
             }
             result.append(mood_data)
 
@@ -284,6 +387,9 @@ def create_mood(current_user):
             except:
                 pass
 
+        topics = extract_topics(content)
+        mentions = extract_mentions(content)
+
         new_mood = {
             'content': content,
             'images': json.dumps(image_urls) if image_urls else None,
@@ -292,12 +398,35 @@ def create_mood(current_user):
             'user_id': user_id,
             'likes': 0,
             'comments': 0,
-            'created_at': datetime.datetime.now(),
-            'updated_at': datetime.datetime.now()
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
 
         mood_id = db.insert('mood', new_mood)
         new_mood['id'] = mood_id
+
+        for topic in topics:
+            db.insert('mood_topics', {
+                'mood_id': mood_id,
+                'topic': topic,
+                'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            })
+
+        mentioned_user_ids = []
+        for mention in mentions:
+            mentioned_user_id = get_user_id_by_username(mention)
+            if mentioned_user_id and mentioned_user_id not in mentioned_user_ids:
+                mentioned_user_ids.append(mentioned_user_id)
+                db.insert('mood_mentions', {
+                    'mood_id': mood_id,
+                    'mentioned_user_id': mentioned_user_id,
+                    'mentioning_user_id': user_id,
+                    'is_notified': 0,
+                    'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+
+        for mentioned_user_id in mentioned_user_ids:
+            send_mention_notification(mentioned_user_id, user_id, mood_id, current_user.get('username', '未知用户'))
 
         try:
             from frontend.achievements import record_mood_post_achievement
@@ -313,6 +442,8 @@ def create_mood(current_user):
 
         new_mood['is_liked'] = False
         new_mood['comments'] = []
+        new_mood['topics'] = topics
+        new_mood['mentions'] = mentions
 
         if 'images' in new_mood and new_mood['images']:
             new_mood['images'] = json.loads(new_mood['images'])
@@ -398,15 +529,46 @@ def update_mood(current_user, mood_id):
             except:
                 pass
 
+        topics = extract_topics(content)
+        mentions = extract_mentions(content)
+
         update_data = {
             'content': content,
             'images': json.dumps(image_urls) if image_urls else None,
             'location': location if location else None,
             'visibility': visibility,
-            'updated_at': datetime.datetime.now()
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
 
         db.update('mood', update_data, where='id = %s', where_params=(mood_id,))
+
+        db.delete_one('mood_topics', where='mood_id = %s', where_params=(mood_id,))
+        for topic in topics:
+            db.insert('mood_topics', {
+                'mood_id': mood_id,
+                'topic': topic,
+                'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            })
+
+        existing_mentions = db.query('SELECT mentioned_user_id FROM mood_mentions WHERE mood_id = %s', (mood_id,))
+        existing_mentioned_ids = [m['mentioned_user_id'] for m in existing_mentions]
+
+        mentioned_user_ids = []
+        for mention in mentions:
+            mentioned_user_id = get_user_id_by_username(mention)
+            if mentioned_user_id and mentioned_user_id not in existing_mentioned_ids:
+                existing_mentioned_ids.append(mentioned_user_id)
+                mentioned_user_ids.append(mentioned_user_id)
+                db.insert('mood_mentions', {
+                    'mood_id': mood_id,
+                    'mentioned_user_id': mentioned_user_id,
+                    'mentioning_user_id': user_id,
+                    'is_notified': 0,
+                    'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+
+        for mentioned_user_id in mentioned_user_ids:
+            send_mention_notification(mentioned_user_id, user_id, mood_id, current_user.get('username', '未知用户'))
 
         user_query = 'SELECT username, avatar, email FROM users WHERE id = %s'
         user_info = db.query_one(user_query, (user_id,))
@@ -417,8 +579,8 @@ def update_mood(current_user, mood_id):
             'images': image_urls,
             'location': location if location else '',
             'visibility': visibility,
-            'created_at': mood['created_at'].isoformat() if mood.get('created_at') and hasattr(mood['created_at'], 'isoformat') else mood.get('created_at'),
-            'updated_at': datetime.datetime.now().isoformat(),
+            'created_at': mood['created_at'].strftime('%Y-%m-%d %H:%M:%S') if mood.get('created_at') and hasattr(mood['created_at'], 'strftime') else mood.get('created_at'),
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'user_id': user_id,
             'likes': mood.get('likes', 0) or 0,
             'comments': mood.get('comments', 0) or 0,
@@ -430,6 +592,8 @@ def update_mood(current_user, mood_id):
 
         updated_mood['is_liked'] = False
         updated_mood['comments'] = []
+        updated_mood['topics'] = topics
+        updated_mood['mentions'] = mentions
 
         return jsonify({
             'code': 0,
@@ -503,7 +667,7 @@ def like_mood(current_user, mood_id):
             db.execute('UPDATE mood SET likes = likes - 1 WHERE id = %s', (mood_id,))
             is_liked = False
         else:
-            db.insert('mood_likes', {'mood_id': mood_id, 'user_id': user_id, 'created_at': datetime.datetime.now()})
+            db.insert('mood_likes', {'mood_id': mood_id, 'user_id': user_id, 'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
             db.execute('UPDATE mood SET likes = likes + 1 WHERE id = %s', (mood_id,))
             is_liked = True
 
@@ -552,7 +716,7 @@ def comment_mood(current_user, mood_id):
             'mood_id': mood_id,
             'user_id': user_id,
             'content': content,
-            'created_at': datetime.datetime.now()
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
 
         comment_id = db.insert('mood_comments', comment)

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>任务统计</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_tasks.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="mobileTaskStatsApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>任务统计</h1>
+        </div>
+        <div class="header-right">
+            <button @click="logout" class="header-btn">
+                <i class="fas fa-sign-out-alt"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 统计页面 -->
+    <div class="mobile-stats-page">
+        <div class="stats-filter">
+            <div class="filter-tabs">
+                <div class="filter-tab" 
+                     :class="{ active: statsPeriod === 'day' }" 
+                     @click="switchStatsPeriod('day')">
+                    日
+                </div>
+                <div class="filter-tab" 
+                     :class="{ active: statsPeriod === 'week' }" 
+                     @click="switchStatsPeriod('week')">
+                    周
+                </div>
+                <div class="filter-tab" 
+                     :class="{ active: statsPeriod === 'month' }" 
+                     @click="switchStatsPeriod('month')">
+                    月
+                </div>
+            </div>
+        </div>
+
+        <div v-if="statsLoading" class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+
+        <div v-else class="stats-content">
+            <div class="stats-cards">
+                <div class="stats-card">
+                    <div class="stats-icon total">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="stats-info">
+                        <div class="stats-number">{{ detailedStats.total_tasks }}</div>
+                        <div class="stats-label">任务数</div>
+                    </div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-icon completed">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stats-info">
+                        <div class="stats-number">{{ detailedStats.completed_tasks }}</div>
+                        <div class="stats-label">完成数</div>
+                    </div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-icon overdue">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="stats-info">
+                        <div class="stats-number">{{ detailedStats.overdue_tasks }}</div>
+                        <div class="stats-label">逾期数</div>
+                    </div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-icon rate">
+                        <i class="fas fa-percentage"></i>
+                    </div>
+                    <div class="stats-info">
+                        <div class="stats-number">{{ Math.round(detailedStats.completion_rate) }}%</div>
+                        <div class="stats-label">完成率</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-chart-section">
+                <div class="chart-title">
+                    <i class="fas fa-chart-line"></i>
+                    任务趋势
+                </div>
+                <div class="chart-container">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <div class="stats-chart-section">
+                <div class="chart-title">
+                    <i class="fas fa-chart-pie"></i>
+                    象限分布
+                </div>
+                <div class="chart-container">
+                    <canvas id="quadrantChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mobiletasks_stats.js') }}"></script>
+</body>
+</html>

@@ -881,3 +881,130 @@
     width: 20px;
     text-align: center;
 }
+
+.mobile-stats-page {
+    padding: 16px;
+    padding-bottom: 80px;
+}
+
+.stats-filter {
+    margin-bottom: 20px;
+}
+
+.filter-tabs {
+    display: flex;
+    background: #f5f5f5;
+    border-radius: 12px;
+    padding: 4px;
+}
+
+.filter-tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #666;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.filter-tab.active {
+    background: white;
+    color: #667eea;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.stats-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.stats-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.stats-card {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.stats-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: white;
+}
+
+.stats-icon.total {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stats-icon.completed {
+    background: linear-gradient(135deg, #52c41a 0%, #73d13d 100%);
+}
+
+.stats-icon.overdue {
+    background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);
+}
+
+.stats-icon.rate {
+    background: linear-gradient(135deg, #faad14 0%, #ffc53d 100%);
+}
+
+.stats-info {
+    flex: 1;
+}
+
+.stats-number {
+    font-size: 28px;
+    font-weight: 700;
+    color: #333;
+    line-height: 1;
+}
+
+.stats-label {
+    font-size: 13px;
+    color: #999;
+    margin-top: 4px;
+}
+
+.stats-chart-section {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.chart-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.chart-title i {
+    color: #667eea;
+}
+
+.chart-container {
+    position: relative;
+    height: 250px;
+    width: 100%;
+}

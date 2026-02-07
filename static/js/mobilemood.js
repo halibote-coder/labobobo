@@ -1150,6 +1150,14 @@ new Vue({
                     window.showNotification('图片上传失败', 'error');
                 }
             }
+        },
+
+        searchByTopic(topic) {
+            window.location.href = `/mobilemood/index?topic=${encodeURIComponent(topic)}`;
+        },
+
+        viewUserProfile(userId) {
+            window.location.href = `/mobileuser/index?userid=${userId}`;
         }
     }
 });

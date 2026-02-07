@@ -29,6 +29,7 @@ from frontend.achievements import app as achievements_bp
 from frontend.shop import app as shop_bp
 from frontend.shop_routes import shop_routes_bp
 from frontend.messages import app as messages_bp
+from frontend.employee import app as employee_bp
 
 from flask_cors import CORS
 import os
@@ -90,6 +91,7 @@ def create_app():
     # 注册商城蓝图
     app.register_blueprint(shop_bp)
     app.register_blueprint(shop_routes_bp)
+    app.register_blueprint(employee_bp)
 
     # 注册上下文处理器（使函数在所有模板中可用）
     @app.context_processor
