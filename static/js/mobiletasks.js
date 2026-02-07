@@ -252,6 +252,10 @@ new Vue({
         },
 
         switchTab(tab) {
+            if (tab === 'stats') {
+                window.location.href = '/mobiletasks/stats';
+                return;
+            }
             this.currentTab = tab;
             this.page = 1;
             this.hasMore = true;
@@ -306,8 +310,8 @@ new Vue({
             const formattedTask = {
                 ...task,
                 due_date: task.due_date ? this.formatDate(task.due_date) : '',
-                created_at: task.created_at ? this.formatDateTime(task.created_at) : '',
-                updated_at: task.updated_at ? this.formatDateTime(task.updated_at) : ''
+                created_at: task.created_at ? (typeof task.created_at === 'string' ? task.created_at : this.formatDateTime(task.created_at)) : '',
+                updated_at: task.updated_at ? (typeof task.updated_at === 'string' ? task.updated_at : this.formatDateTime(task.updated_at)) : ''
             };
             
             this.checkTaskDueStatus(formattedTask);
@@ -369,12 +373,13 @@ new Vue({
                     })
                 });
 
-                if (response.ok) {
+                const result = await response.json();
+                if (result.code === 0) {
                     task.completed = !task.completed;
                     this.loadStats();
                     window.showNotification(task.completed ? '任务已完成' : '任务已恢复', 'success');
                 } else {
-                    window.showNotification('操作失败', 'error');
+                    window.showNotification(result.message || '操作失败', 'error');
                 }
             } catch (error) {
                 console.error('更新任务状态失败:', error);
@@ -414,19 +419,23 @@ new Vue({
                 });
 
                 if (response.ok) {
-                    const newTask = await response.json();
-                    const formattedTask = this.formatTaskData(newTask.data);
-                    formattedTask.isNew = true;
-                    this.tasks.unshift(formattedTask);
-                    this.total++;
-                    this.loadStats();
-                    this.showAddTask = false;
-                    this.resetTaskForm();
-                    window.showNotification('任务添加成功', 'success');
-                    
-                    setTimeout(() => {
-                        formattedTask.isNew = false;
-                    }, 3000);
+                    const result = await response.json();
+                    if (result.code === 0) {
+                        const formattedTask = this.formatTaskData(result.data);
+                        formattedTask.isNew = true;
+                        this.tasks.unshift(formattedTask);
+                        this.total++;
+                        this.loadStats();
+                        this.showAddTask = false;
+                        this.resetTaskForm();
+                        window.showNotification('任务添加成功', 'success');
+                        
+                        setTimeout(() => {
+                            formattedTask.isNew = false;
+                        }, 3000);
+                    } else {
+                        window.showNotification(result.message || '添加任务失败', 'error');
+                    }
                 } else {
                     window.showNotification('添加任务失败', 'error');
                 }
@@ -468,16 +477,20 @@ new Vue({
                 });
 
                 if (response.ok) {
-                    const updatedTask = await response.json();
-                    const formattedTask = this.formatTaskData(updatedTask.data);
-                    const index = this.tasks.findIndex(t => t.id === this.taskForm.id);
-                    if (index !== -1) {
-                        this.tasks[index] = formattedTask;
+                    const result = await response.json();
+                    if (result.code === 0) {
+                        const formattedTask = this.formatTaskData(result.data);
+                        const index = this.tasks.findIndex(t => t.id === this.taskForm.id);
+                        if (index !== -1) {
+                            this.tasks[index] = formattedTask;
+                        }
+                        this.loadStats();
+                        this.showEditTask = false;
+                        this.resetTaskForm();
+                        window.showNotification('任务更新成功', 'success');
+                    } else {
+                        window.showNotification(result.message || '更新任务失败', 'error');
                     }
-                    this.loadStats();
-                    this.showEditTask = false;
-                    this.resetTaskForm();
-                    window.showNotification('任务更新成功', 'success');
                 } else {
                     window.showNotification('更新任务失败', 'error');
                 }
@@ -525,7 +538,8 @@ new Vue({
                     }
                 });
 
-                if (response.ok) {
+                const result = await response.json();
+                if (result.code === 0) {
                     setTimeout(() => {
                         this.tasks = this.tasks.filter(t => t.id !== task.id);
                         this.total--;
@@ -534,7 +548,7 @@ new Vue({
                     }, 300);
                 } else {
                     task.isDeleting = false;
-                    window.showNotification('删除任务失败', 'error');
+                    window.showNotification(result.message || '删除任务失败', 'error');
                 }
             } catch (error) {
                 console.error('删除任务失败:', error);
@@ -600,7 +614,7 @@ new Vue({
             return '下拉刷新';
         },
 
-        handleTouchStartItem(task) {
+        handleTouchStartItem(task, event) {
             this.touchStartTime = Date.now();
             this.touchStartX = event.touches[0].clientX;
             this.touchStartY = event.touches[0].clientY;
@@ -611,7 +625,7 @@ new Vue({
             }, this.longPressThreshold);
         },
 
-        handleTouchMoveItem(task) {
+        handleTouchMoveItem(task, event) {
             const currentX = event.touches[0].clientX;
             const currentY = event.touches[0].clientY;
             const moveX = Math.abs(currentX - this.touchStartX);
@@ -771,6 +785,10 @@ new Vue({
 
         goToMood() {
             window.location.href = '/mobilemood/index';
+        },
+
+        goToStats() {
+            window.location.href = '/mobiletasks/stats';
         },
 
         async logout() {

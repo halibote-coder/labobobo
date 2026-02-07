@@ -261,6 +261,24 @@
     border-top: 1px solid #f0f0f0;
 }
 
+.input-tips {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f0f0f0;
+}
+
+.tip-item {
+    display: inline-block;
+    padding: 4px 12px;
+    background: #f8f9fa;
+    color: #667eea;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
 .publish-btn {
     position: fixed;
     bottom: 80px;

@@ -14,6 +14,12 @@ def index():
     return render_template('mobile_tasks.html')
 
 
+@app.route('/stats')
+def stats():
+    """手机端任务统计页面"""
+    return render_template('mobile_tasks_stats.html')
+
+
 @app.route('/list', methods=['GET'])
 @token_required
 def get_tasks(current_user):
@@ -84,6 +90,97 @@ def get_stats(current_user):
         return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
 
 
+@app.route('/list/detailed_stats', methods=['GET'])
+@token_required
+def get_detailed_stats(current_user):
+    try:
+        user_id = current_user['id']
+        period = request.args.get('period', 'day')
+
+        now = datetime.datetime.now()
+        date_condition = ''
+        group_by = ''
+
+        if period == 'day':
+            start_date = now - datetime.timedelta(days=6)
+            date_condition = f"AND created_at >= '{start_date.strftime('%Y-%m-%d')}'"
+            group_by = 'DATE(created_at)'
+        elif period == 'week':
+            start_date = now - datetime.timedelta(weeks=3)
+            date_condition = f"AND created_at >= '{start_date.strftime('%Y-%m-%d')}'"
+            group_by = 'DATE(created_at)'
+        elif period == 'month':
+            start_date = now - datetime.timedelta(days=89)
+            date_condition = f"AND created_at >= '{start_date.strftime('%Y-%m-%d')}'"
+            group_by = 'DATE(created_at)'
+
+        total_tasks = db.count('tasks', where=f'user_id = %s {date_condition}', where_params=(user_id,))
+
+        completed_tasks = db.count('tasks', where=f'user_id = %s AND completed = 1 {date_condition}', where_params=(user_id,))
+
+        overdue_tasks = db.count('tasks', where=f'user_id = %s AND due_date < CURDATE() AND completed = 0 {date_condition}', where_params=(user_id,))
+
+        trend_query = f"""
+            SELECT 
+                DATE(created_at) as date,
+                COUNT(*) as total,
+                SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) as completed
+            FROM tasks 
+            WHERE user_id = %s {date_condition}
+            GROUP BY {group_by}
+            ORDER BY date ASC
+        """
+        trend_data = db.query(trend_query, (user_id,))
+        print(f"Debug trend_data: {trend_data}")
+
+        trend_list = []
+        for row in trend_data:
+            if row['date']:
+                trend_list.append({
+                    'date': row['date'].strftime('%Y-%m-%d'),
+                    'total': row['total'],
+                    'completed': row['completed']
+                })
+        print(f"Debug trend_list: {trend_list}")
+
+        quadrant_query = f"""
+            SELECT 
+                quadrant,
+                COUNT(*) as count
+            FROM tasks 
+            WHERE user_id = %s {date_condition}
+            GROUP BY quadrant
+            ORDER BY quadrant
+        """
+        quadrant_data = db.query(quadrant_query, (user_id,))
+        print(f"Debug quadrant_data: {quadrant_data}")
+
+        quadrant_counts = [0, 0, 0, 0]
+        for row in quadrant_data:
+            quadrant_index = int(row['quadrant']) - 1
+            if 0 <= quadrant_index < 4:
+                quadrant_counts[quadrant_index] = row['count']
+        print(f"Debug quadrant_counts: {quadrant_counts}")
+
+        completion_rate = (completed_tasks / total_tasks * 100) if total_tasks > 0 else 0
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'total_tasks': total_tasks,
+                'completed_tasks': completed_tasks,
+                'overdue_tasks': overdue_tasks,
+                'completion_rate': completion_rate,
+                'trend_data': trend_list,
+                'quadrant_data': quadrant_counts
+            }
+        })
+    except Exception as e:
+        print(f"获取详细统计数据异常: {str(e)}")
+        return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
+
+
 @app.route('/list', methods=['POST'])
 @token_required
 def create_task(current_user):
@@ -106,11 +203,11 @@ def create_task(current_user):
             'title': data['title'],
             'content': data.get('content', ''),
             'quadrant': data['quadrant'],
-            'due_date': due_date,
+            'due_date': due_date.strftime('%Y-%m-%d') if due_date else None,
             'completed': data.get('completed', False),
             'repeat_type': data.get('repeat_type', ''),
-            'created_at': datetime.datetime.now(),
-            'updated_at': datetime.datetime.now(),
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'user_id': current_user['id']
         }
 
@@ -140,7 +237,7 @@ def update_onetask(current_user, task_id):
 
         task_data = {
             'completed': data.get('completed'),
-            'updated_at': datetime.datetime.now()
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
 
         db.update('tasks', task_data, where='id = %s AND user_id = %s', where_params=(task_id, user_id))
@@ -184,10 +281,10 @@ def update_task(current_user, task_id):
             'title': data['title'],
             'content': data.get('content', ''),
             'quadrant': data['quadrant'],
-            'due_date': due_date,
+            'due_date': due_date.strftime('%Y-%m-%d') if due_date else None,
             'completed': data.get('completed'),
             'repeat_type': data.get('repeat_type', ''),
-            'updated_at': datetime.datetime.now()
+            'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
 
         db.update('tasks', task_data, where='id = %s AND user_id = %s', where_params=(task_id, user_id))
