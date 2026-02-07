@@ -16,6 +16,12 @@ from frontend.wechatapi import app as wechatapi_bp
 from frontend.onenote import app as onenote_bp
 from frontend.weuser import app as weuser_bp
 from frontend.mood import app as mood_bp
+from frontend.mobilemood import app as mobilemood_bp
+from frontend.mobileauth import app as mobileauth_bp
+from frontend.mobilefriends import app as mobilefriends_bp
+from frontend.mobileuser import app as mobileuser_bp
+from frontend.mobilemessages import app as mobilemessages_bp
+from frontend.mobiletasks import app as mobiletasks_bp
 from frontend.friends import app as friends_bp
 from frontend.user import app as user_bp
 from frontend.feedback import app as feedback_bp
@@ -59,6 +65,12 @@ def create_app():
     app.register_blueprint(tasklist_bp)
     app.register_blueprint(onenote_bp)
     app.register_blueprint(mood_bp)
+    app.register_blueprint(mobilemood_bp)
+    app.register_blueprint(mobileauth_bp)
+    app.register_blueprint(mobilefriends_bp)
+    app.register_blueprint(mobileuser_bp)
+    app.register_blueprint(mobilemessages_bp)
+    app.register_blueprint(mobiletasks_bp)
     app.register_blueprint(friends_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(feedback_bp)

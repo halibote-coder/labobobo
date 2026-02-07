@@ -2,8 +2,8 @@
 new Vue({
     el: '#mobileMoodApp',
     data: {
-        currentUser: authInfo ? authInfo.user : null,
-        token: authInfo ? authInfo.token : null,
+        currentUser: authInfo.user,
+        token: authInfo.token,
 
         currentTab: 'all',
         visitedUserId: null,
@@ -22,6 +22,7 @@ new Vue({
         loadingMore: false,
         hasMore: false,
         currentPage: 1,
+        pageSize: 10,
 
         showPublishModal: false,
         showImagePreview: false,
@@ -30,6 +31,20 @@ new Vue({
         showMessageModal: false,
         previewImages: [],
         currentImageIndex: 0,
+        imageScale: 1,
+        imageTouchStartX: 0,
+        imageTouchStartY: 0,
+        imageTouchDistance: 0,
+
+        unreadMessageCount: 0,
+
+        publishing: false,
+        uploadProgress: 0,
+
+        refreshing: false,
+        refreshTranslate: 0,
+        refreshStartY: 0,
+        refreshThreshold: 60,
 
         publishForm: {
             content: '',
@@ -47,14 +62,40 @@ new Vue({
 
         messageForm: {
             content: ''
+        },
+
+        showMoodMenuModal: false,
+        selectedMood: null,
+        showReportModal: false,
+        reportForm: {
+            reason: '',
+            description: ''
+        },
+        showEditMoodModal: false,
+        editMoodForm: {
+            id: null,
+            content: '',
+            location: '',
+            visibility: 'public'
+        }
+    },
+    computed: {
+        refreshText() {
+            if (this.refreshing) return '刷新中...';
+            if (this.refreshTranslate >= this.refreshThreshold) return '释放立即刷新';
+            return '下拉刷新';
         }
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mood/mobile/auth';
+            window.location.href = '/mobileauth/auth';
             return;
         }
         this.loadMoods();
+        window.addEventListener('scroll', this.handleScroll);
+    },
+    beforeDestroy() {
+        window.removeEventListener('scroll', this.handleScroll);
     },
     methods: {
         switchTab(tab) {
@@ -67,19 +108,27 @@ new Vue({
         },
 
         goToFriends() {
-            window.location.href = '/mood/mobile/friends';
+            window.location.href = '/mobilefriends/index';
         },
 
         goToProfile() {
-            window.location.href = `/mood/mobile/profile?userid=${this.currentUser.id}`;
+            window.location.href = `/mobileuser/index`;
+        },
+
+        goToTasks() {
+            window.location.href = '/mobiletasks/index';
+        },
+
+        goToMessages() {
+            window.location.href = '/mobilemessages/index';
         },
 
         goToPublish() {
-            window.location.href = '/mood/mobile/publish';
+            this.showPublishModal = true;
         },
 
         async viewUserProfile(userId) {
-            window.location.href = `/mood/mobile/visit?userid=${userId}`;
+            window.location.href = `/mobileuser/visit?userid=${userId}`;
         },
 
         async loadVisitedUser(userId) {
@@ -91,7 +140,7 @@ new Vue({
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/mood/list?userid=${userId}&page=1&pageSize=10`, {
+                    fetch(`/mobilemood/list?userid=${userId}&page=1&pageSize=${this.pageSize}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
@@ -136,14 +185,14 @@ new Vue({
             try {
                 const params = {
                     page: 1,
-                    pageSize: 10
+                    pageSize: this.pageSize
                 };
 
                 if (this.currentTab === 'my') {
                     params.userid = this.currentUser.id;
                 }
 
-                const response = await fetch(`/mood/list?${new URLSearchParams(params)}`, {
+                const response = await fetch(`/mobilemood/list?${new URLSearchParams(params)}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -167,6 +216,62 @@ new Vue({
             }
         },
 
+        async loadUnreadMessageCount() {
+            try {
+                const response = await fetch('/mobilemessages/unread', {
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+                const result = await response.json();
+                if (result.code === 0) {
+                    this.unreadMessageCount = result.data.unread_count;
+                }
+            } catch (error) {
+                console.error('加载未读消息数量失败:', error);
+            }
+        },
+
+        handleTouchStart(e) {
+            this.refreshStartY = e.touches[0].clientY;
+        },
+
+        handleTouchMove(e) {
+            if (this.refreshing) return;
+            
+            const currentY = e.touches[0].clientY;
+            const diff = currentY - this.refreshStartY;
+            
+            if (diff > 0) {
+                this.refreshTranslate = Math.min(diff * 0.5, 100);
+            }
+        },
+
+        async handleTouchEnd() {
+            if (this.refreshing) return;
+            
+            if (this.refreshTranslate >= this.refreshThreshold) {
+                this.refreshTranslate = this.refreshThreshold;
+                await this.refreshMoods();
+            } else {
+                this.refreshTranslate = 0;
+            }
+        },
+
+        async refreshMoods() {
+            this.refreshing = true;
+            try {
+                await this.loadMoods();
+                window.showNotification('刷新成功', 'success');
+            } catch (error) {
+                console.error('刷新失败:', error);
+                window.showNotification('刷新失败', 'error');
+            } finally {
+                this.refreshing = false;
+                this.refreshTranslate = 0;
+            }
+        },
+
         async loadMore() {
             if (this.loadingMore || !this.hasMore) return;
 
@@ -174,14 +279,14 @@ new Vue({
             try {
                 const params = {
                     page: this.currentPage + 1,
-                    pageSize: 10
+                    pageSize: this.pageSize
                 };
 
                 if (this.currentTab === 'my') {
                     params.userid = this.currentUser.id;
                 }
 
-                const response = await fetch(`/mood/list?${new URLSearchParams(params)}`, {
+                const response = await fetch(`/mobilemood/list?${new URLSearchParams(params)}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -209,7 +314,7 @@ new Vue({
         async loadFriends() {
             this.loading = true;
             try {
-                const response = await fetch('/friends/list', {
+                const response = await fetch('/mobilefriends/list', {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -231,12 +336,12 @@ new Vue({
             this.loading = true;
             try {
                 const [statsResponse, moodsResponse] = await Promise.all([
-                    fetch(`/user/stats/${this.currentUser.id}`, {
+                    fetch(`/mobileuser/stats/${this.currentUser.id}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/mood/list?userid=${this.currentUser.id}&page=1&pageSize=10`, {
+                    fetch(`/mobilemood/list?userid=${this.currentUser.id}&page=1&pageSize=${this.pageSize}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
@@ -271,7 +376,7 @@ new Vue({
 
         async loadProfileMoods() {
             try {
-                const response = await fetch(`/mood/visit?userid=${this.currentUser.id}&page=1&pageSize=10`, {
+                const response = await fetch(`/mobilemood/list?userid=${this.currentUser.id}&page=1&pageSize=${this.pageSize}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -319,17 +424,20 @@ new Vue({
                 return;
             }
 
+            this.publishing = true;
+            this.uploadProgress = 0;
+
             try {
                 const formData = new FormData();
                 formData.append('content', this.publishForm.content);
                 formData.append('location', this.publishForm.location);
                 formData.append('visibility', this.publishForm.visibility);
 
-                this.publishForm.images.forEach(image => {
-                    formData.append('images', image);
-                });
+                if (this.publishForm.images && this.publishForm.images.length > 0) {
+                    formData.append('uploaded_images', JSON.stringify(this.publishForm.images));
+                }
 
-                const response = await fetch('/mood/insertmood', {
+                const response = await fetch('/mobilemood/insertmood', {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -339,22 +447,40 @@ new Vue({
 
                 const result = await response.json();
                 if (result.code === 0) {
+                    const newMood = {
+                        ...result.data,
+                        showComments: false,
+                        newComment: '',
+                        isNew: true,
+                        is_liked: false,
+                        likes: 0,
+                        comments_count: 0,
+                        views: 0
+                    };
+                    
+                    this.moods.unshift(newMood);
                     window.showNotification('发布成功', 'success');
                     this.showPublishModal = false;
                     this.resetPublishForm();
-                    this.loadMoods();
+                    
+                    setTimeout(() => {
+                        newMood.isNew = false;
+                    }, 3000);
                 } else {
                     window.showNotification(result.message || '发布失败', 'error');
                 }
             } catch (error) {
                 console.error('发布动态失败:', error);
                 window.showNotification('发布动态失败', 'error');
+            } finally {
+                this.publishing = false;
+                this.uploadProgress = 0;
             }
         },
 
         async toggleLike(mood) {
             try {
-                const response = await fetch(`/mood/like/${mood.id}`, {
+                const response = await fetch(`/mobilemood/like/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -381,7 +507,7 @@ new Vue({
 
         async loadComments(mood) {
             try {
-                const response = await fetch(`/mood/comments/${mood.id}`, {
+                const response = await fetch(`/mobilemood/comments/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -402,20 +528,27 @@ new Vue({
             }
 
             try {
-                const response = await fetch(`/mood/comment/${mood.id}`, {
+                const requestData = {
+                    content: mood.newComment
+                };
+
+                if (mood.replyingTo) {
+                    requestData.reply_to = mood.replyingTo.id;
+                }
+
+                const response = await fetch(`/mobilemood/comment/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${this.token}`
                     },
-                    body: JSON.stringify({
-                        content: mood.newComment
-                    })
+                    body: JSON.stringify(requestData)
                 });
 
                 const result = await response.json();
                 if (result.code === 0) {
                     mood.newComment = '';
+                    mood.replyingTo = null;
                     mood.comments_count = (mood.comments_count || 0) + 1;
                     await this.loadComments(mood);
                     window.showNotification('评论成功', 'success');
@@ -431,7 +564,7 @@ new Vue({
         async deleteComment(moodId, commentId) {
             window.confirmDialog('确定要删除这条评论吗？', async () => {
                 try {
-                    const response = await fetch(`/mood/comment/${commentId}`, {
+                    const response = await fetch(`/mobilemood/comment/${commentId}`, {
                         method: 'DELETE',
                         headers: {
                             'Authorization': `Bearer ${this.token}`
@@ -456,10 +589,41 @@ new Vue({
             });
         },
 
+        replyComment(mood, comment) {
+            mood.replyingTo = comment;
+            mood.newComment = '';
+        },
+
+        cancelReply(mood) {
+            mood.replyingTo = null;
+            mood.newComment = '';
+        },
+
+        async toggleCommentLike(moodId, comment) {
+            try {
+                const response = await fetch(`/mobilemood/comment/like/${comment.id}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    comment.is_liked = !comment.is_liked;
+                    comment.likes = comment.is_liked ? (comment.likes || 0) + 1 : Math.max(0, (comment.likes || 0) - 1);
+                }
+            } catch (error) {
+                console.error('点赞评论失败:', error);
+                window.showNotification('操作失败', 'error');
+            }
+        },
+
         async deleteMood(mood) {
             window.confirmDialog('确定要删除这条动态吗？', async () => {
+                mood.isDeleting = true;
                 try {
-                    const response = await fetch(`/mood/deletemood/${mood.id}`, {
+                    const response = await fetch(`/mobilemood/deletemood/${mood.id}`, {
                         method: 'DELETE',
                         headers: {
                             'Authorization': `Bearer ${this.token}`
@@ -468,14 +632,18 @@ new Vue({
 
                     const result = await response.json();
                     if (result.code === 0) {
-                        this.moods = this.moods.filter(m => m.id !== mood.id);
-                        this.profileMoods = this.profileMoods.filter(m => m.id !== mood.id);
-                        window.showNotification('删除成功', 'success');
+                        setTimeout(() => {
+                            this.moods = this.moods.filter(m => m.id !== mood.id);
+                            this.profileMoods = this.profileMoods.filter(m => m.id !== mood.id);
+                            window.showNotification('删除成功', 'success');
+                        }, 300);
                     } else {
+                        mood.isDeleting = false;
                         window.showNotification(result.message || '删除失败', 'error');
                     }
                 } catch (error) {
                     console.error('删除动态失败:', error);
+                    mood.isDeleting = false;
                     window.showNotification('删除失败', 'error');
                 }
             });
@@ -505,7 +673,7 @@ new Vue({
                     const formData = new FormData();
                     formData.append('images', file);
 
-                    const response = await fetch('/mood/upload/images', {
+                    const response = await fetch('/mobilemood/upload/images', {
                         method: 'POST',
                         headers: {
                             'Authorization': `Bearer ${this.token}`
@@ -514,8 +682,8 @@ new Vue({
                     });
 
                     const result = await response.json();
-                    if (result.code === 0 && result.data && result.data.images) {
-                        this.publishForm.images.push(...result.data.images);
+                    if (result.code === 0 && result.data && result.data.urls) {
+                        this.publishForm.images.push(...result.data.urls);
                     } else {
                         window.showNotification('图片上传失败', 'error');
                     }
@@ -552,8 +720,69 @@ new Vue({
             }
         },
 
+        toggleZoom() {
+            this.imageScale = this.imageScale === 1 ? 2 : 1;
+        },
+
+        handleImageTouchStart(e) {
+            if (e.touches.length === 2) {
+                this.imageTouchDistance = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            } else {
+                this.imageTouchStartX = e.touches[0].clientX;
+                this.imageTouchStartY = e.touches[0].clientY;
+            }
+        },
+
+        handleImageTouchMove(e) {
+            e.preventDefault();
+        },
+
+        handleImageTouchEnd(e) {
+            if (e.changedTouches.length === 2) {
+                const newDistance = Math.hypot(
+                    e.changedTouches[0].clientX - e.changedTouches[1].clientX,
+                    e.changedTouches[0].clientY - e.changedTouches[1].clientY
+                );
+                
+                if (newDistance > this.imageTouchDistance) {
+                    this.imageScale = Math.min(this.imageScale * 1.1, 3);
+                } else if (newDistance < this.imageTouchDistance) {
+                    this.imageScale = Math.max(this.imageScale * 0.9, 1);
+                }
+            }
+        },
+
+        async saveImage() {
+            try {
+                const response = await fetch(this.previewImages[this.currentImageIndex]);
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `image_${Date.now()}.jpg`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                
+                window.showNotification('图片已保存', 'success');
+            } catch (error) {
+                console.error('保存图片失败:', error);
+                window.showNotification('保存失败', 'error');
+            }
+        },
+
+        closeImagePreview() {
+            this.showImagePreview = false;
+            this.imageScale = 1;
+        },
+
         viewUserProfile(userId) {
-            window.location.href = `/mobile/visit?userid=${userId}`;
+            window.location.href = `/mobileuser/visit?userid=${userId}`;
         },
 
         resetPublishForm() {
@@ -565,11 +794,13 @@ new Vue({
             };
         },
 
-        logout() {
-            window.confirmDialog('确定要退出登录吗？', () => {
-                localStorage.removeItem('authInfo');
-                window.location.href = '/mobile/auth';
-            });
+        async logout() {
+            const confirmed = await window.confirmDialog('确定要退出登录吗？');
+            if (confirmed) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/mobileauth/auth';
+            }
         },
 
         async handleAvatarUpload(event) {
@@ -692,6 +923,232 @@ new Vue({
             } catch (error) {
                 console.error('发送私信失败:', error);
                 window.showNotification('发送失败', 'error');
+            }
+        },
+
+        handleScroll() {
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const windowHeight = window.innerHeight;
+            const documentHeight = document.documentElement.scrollHeight;
+
+            if (scrollTop + windowHeight >= documentHeight - 200 && !this.loading && !this.loadingMore && this.hasMore) {
+                this.loadMore();
+            }
+        },
+
+        showMoodMenu(mood) {
+            this.selectedMood = mood;
+            this.showMoodMenuModal = true;
+        },
+
+        editMood(mood) {
+            this.editMoodForm = {
+                id: mood.id,
+                content: mood.content,
+                location: mood.location || '',
+                visibility: mood.visibility || 'public'
+            };
+            this.showEditMoodModal = true;
+            this.showMoodMenuModal = false;
+        },
+
+        async updateMood() {
+            if (!this.editMoodForm.content.trim()) {
+                window.showNotification('请输入动态内容', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/mobilemood/updatemood/${this.editMoodForm.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${this.token}`
+                    },
+                    body: JSON.stringify({
+                        content: this.editMoodForm.content,
+                        location: this.editMoodForm.location,
+                        visibility: this.editMoodForm.visibility
+                    })
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    const moodIndex = this.moods.findIndex(m => m.id === this.editMoodForm.id);
+                    if (moodIndex !== -1) {
+                        this.moods[moodIndex] = {
+                            ...this.moods[moodIndex],
+                            content: this.editMoodForm.content,
+                            location: this.editMoodForm.location,
+                            visibility: this.editMoodForm.visibility
+                        };
+                    }
+                    window.showNotification('更新成功', 'success');
+                    this.showEditMoodModal = false;
+                } else {
+                    window.showNotification(result.message || '更新失败', 'error');
+                }
+            } catch (error) {
+                console.error('更新动态失败:', error);
+                window.showNotification('更新失败', 'error');
+            }
+        },
+
+        shareMood(mood) {
+            if (navigator.share) {
+                navigator.share({
+                    title: mood.username + '的动态',
+                    text: mood.content,
+                    url: window.location.origin + '/mobilemood/detail?id=' + mood.id
+                }).catch(() => {
+                    this.copyShareLink(mood);
+                });
+            } else {
+                this.copyShareLink(mood);
+            }
+        },
+
+        copyShareLink(mood) {
+            const link = window.location.origin + '/mobilemood/detail?id=' + mood.id;
+            navigator.clipboard.writeText(link).then(() => {
+                window.showNotification('链接已复制', 'success');
+            }).catch(() => {
+                window.showNotification('复制失败', 'error');
+            });
+        },
+
+        reportMood(mood) {
+            this.selectedMood = mood;
+            this.showReportModal = true;
+        },
+
+        async submitReport() {
+            if (!this.reportForm.reason) {
+                window.showNotification('请选择举报原因', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/mobilemood/report', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${this.token}`
+                    },
+                    body: JSON.stringify({
+                        mood_id: this.selectedMood.id,
+                        reason: this.reportForm.reason,
+                        description: this.reportForm.description
+                    })
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    window.showNotification('举报成功', 'success');
+                    this.showReportModal = false;
+                    this.reportForm = { reason: '', description: '' };
+                } else {
+                    window.showNotification(result.message || '举报失败', 'error');
+                }
+            } catch (error) {
+                console.error('举报失败:', error);
+                window.showNotification('举报失败', 'error');
+            }
+        },
+
+        async compressImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        const maxWidth = 1920;
+                        const maxHeight = 1080;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > maxWidth || height > maxHeight) {
+                            const ratio = Math.min(maxWidth / width, maxHeight / height);
+                            width = width * ratio;
+                            height = height * ratio;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        canvas.toBlob((blob) => {
+                            resolve(new File([blob], file.name, { type: 'image/jpeg' }));
+                        }, 'image/jpeg', 0.8);
+                    };
+                };
+            });
+        },
+
+        async handleImageUpload(event) {
+            const files = Array.from(event.target.files);
+            if (files.length === 0) return;
+
+            if (this.publishForm.images.length + files.length > 9) {
+                window.showNotification('最多上传9张图片', 'error');
+                return;
+            }
+
+            for (const file of files) {
+                if (!file.type.startsWith('image/')) {
+                    window.showNotification('请选择图片文件', 'error');
+                    continue;
+                }
+
+                if (file.size > 5 * 1024 * 1024) {
+                    window.showNotification('图片大小不能超过5MB', 'error');
+                    continue;
+                }
+
+                try {
+                    const compressedFile = await this.compressImage(file);
+                    
+                    const formData = new FormData();
+                    formData.append('images', compressedFile);
+
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/mobilemood/upload/images', true);
+                    xhr.setRequestHeader('Authorization', `Bearer ${this.token}`);
+
+                    xhr.upload.onprogress = (event) => {
+                        if (event.lengthComputable) {
+                            const progress = Math.round((event.loaded / event.total) * 100);
+                            this.uploadProgress = progress;
+                        }
+                    };
+
+                    xhr.onload = () => {
+                        if (xhr.status === 200) {
+                            const result = JSON.parse(xhr.responseText);
+                            if (result.code === 0 && result.data && result.data.urls) {
+                                this.publishForm.images.push(...result.data.urls);
+                            } else {
+                                window.showNotification('图片上传失败', 'error');
+                            }
+                        } else {
+                            window.showNotification('图片上传失败', 'error');
+                        }
+                    };
+
+                    xhr.onerror = () => {
+                        window.showNotification('图片上传失败', 'error');
+                    };
+
+                    xhr.send(formData);
+                } catch (error) {
+                    console.error('图片上传失败:', error);
+                    window.showNotification('图片上传失败', 'error');
+                }
             }
         }
     }

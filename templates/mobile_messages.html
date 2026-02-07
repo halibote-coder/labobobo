@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>私信</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_messages.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="mobileMessagesApp" v-cloak>
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goToMood" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>私信</h1>
+        </div>
+        <div class="header-right">
+            <button @click="showComposeModal = true" class="header-btn">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="mobile-content">
+        <div class="message-tabs">
+            <div class="tab-item" 
+                 :class="{ active: currentTab === 'inbox' }" 
+                 @click="switchTab('inbox')">
+                <span>收件箱</span>
+                <span v-if="unreadCount > 0" class="badge">{{ unreadCount }}</span>
+            </div>
+            <div class="tab-item" 
+                 :class="{ active: currentTab === 'sent' }" 
+                 @click="switchTab('sent')">
+                <span>发件箱</span>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'inbox'" class="inbox-actions">
+            <div class="filter-buttons">
+                <div class="filter-btn" 
+                     :class="{ active: readFilter === null }"
+                     @click="setReadFilter(null)">
+                    全部
+                </div>
+                <div class="filter-btn" 
+                     :class="{ active: readFilter === 0 }"
+                     @click="setReadFilter(0)">
+                    未读
+                    <span v-if="unreadCount > 0" class="filter-badge">{{ unreadCount }}</span>
+                </div>
+                <div class="filter-btn" 
+                     :class="{ active: readFilter === 1 }"
+                     @click="setReadFilter(1)">
+                    已读
+                </div>
+            </div>
+            <button @click="clearAllRead" class="clear-btn" :disabled="readCount === 0">
+                <i class="fas fa-trash-alt"></i>
+                清空已读
+            </button>
+        </div>
+
+        <div class="messages-container">
+            <div v-if="loading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>加载中...</p>
+            </div>
+
+            <div v-else-if="messages.length === 0" class="empty-state">
+                <i class="fas fa-envelope-open"></i>
+                <p>暂无消息</p>
+            </div>
+
+            <div v-else>
+                <div v-for="message in messages" 
+                     :key="message.id" 
+                     class="message-item"
+                     :class="{ unread: !message.is_read && currentTab === 'inbox' }"
+                     @click="viewMessage(message)">
+                    <div class="message-avatar">
+                        <img :src="currentTab === 'inbox' ? message.sender_avatar : message.receiver_avatar || '/static/images/default-avatar.png'" 
+                             :alt="currentTab === 'inbox' ? message.sender_name : message.receiver_name">
+                    </div>
+                    <div class="message-content">
+                        <div class="message-header">
+                            <span class="message-sender">{{ currentTab === 'inbox' ? message.sender_name : message.receiver_name }}</span>
+                            <span class="message-time">{{ formatTime(message.created_at) }}</span>
+                        </div>
+                        <div class="message-preview">{{ message.content.substring(0, 50) }}{{ message.content.length > 50 ? '...' : '' }}</div>
+                    </div>
+                    <div class="message-actions">
+                        <button @click.stop="deleteMessage(message)" class="delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="loadingMore" class="loading-more">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>加载中...</span>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showComposeModal" class="mobile-modal">
+        <div class="modal-overlay" @click="showComposeModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>发私信</h3>
+                <button @click="showComposeModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>接收人</label>
+                    <input type="text" 
+                           v-model="composeForm.receiver_name" 
+                           placeholder="输入用户名"
+                           @blur="searchUser"
+                           class="form-input">
+                    <div v-if="searchResults.length > 0" class="search-results">
+                        <div v-for="user in searchResults" 
+                             :key="user.id" 
+                             class="search-result-item"
+                             @click="selectReceiver(user)">
+                            <img :src="user.avatar || '/static/images/default-avatar.png'" class="result-avatar">
+                            <span>{{ user.username }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea v-model="composeForm.content" 
+                              placeholder="输入消息内容"
+                              class="form-textarea"
+                              rows="6"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showComposeModal = false" class="btn-cancel">取消</button>
+                <button @click="sendMessage" class="btn-confirm" :disabled="sending">
+                    <span v-if="!sending">发送</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        发送中...
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showDetailModal && selectedMessage" class="mobile-modal">
+        <div class="modal-overlay" @click="showDetailModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>消息详情</h3>
+                <button @click="showDetailModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="message-detail">
+                    <div class="detail-header">
+                        <img :src="currentTab === 'inbox' ? selectedMessage.sender_avatar : selectedMessage.receiver_avatar || '/static/images/default-avatar.png'" 
+                             class="detail-avatar">
+                        <div class="detail-info">
+                            <div class="detail-name">{{ currentTab === 'inbox' ? selectedMessage.sender_name : selectedMessage.receiver_name }}</div>
+                            <div class="detail-time">{{ formatTime(selectedMessage.created_at) }}</div>
+                        </div>
+                    </div>
+                    <div class="detail-content">
+                        {{ selectedMessage.content }}
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showDetailModal = false" class="btn-cancel">关闭</button>
+                <button v-if="currentTab === 'inbox'" @click="replyMessage" class="btn-confirm">
+                    <i class="fas fa-reply"></i>
+                    回复
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+
+<script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
+<!-- 引入认证检查脚本 -->
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
+<!-- 引入消息提醒脚本 -->
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<!-- 引入动态脚本 -->
+<script src="{{ url_for('static', filename='js/mobilemessages.js') }}"></script>
+</body>
+</html>

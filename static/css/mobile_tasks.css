@@ -19,6 +19,25 @@
     color: #333;
 }
 
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.header-center h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #333;
+}
+
 .header-right {
     display: flex;
     gap: 12px;
@@ -38,6 +57,16 @@
 
 .header-btn:active {
     background: #e8e8e8;
+}
+
+.header-back-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #333;
+    font-size: 16px;
 }
 
 .mobile-stats {
@@ -129,6 +158,115 @@
     border-color: #667eea;
 }
 
+.filter-toggle-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f5f5f5;
+    color: #666;
+    font-size: 14px;
+    border: none;
+    transition: all 0.2s;
+}
+
+.filter-toggle-btn.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.filter-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 250;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.filter-content {
+    width: 100%;
+    max-height: 80vh;
+    background: white;
+    border-radius: 20px 20px 0 0;
+    overflow-y: auto;
+    animation: slideUp 0.3s ease;
+}
+
+.filter-section {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.filter-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+}
+
+.filter-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.filter-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #f5f5f5;
+    font-size: 14px;
+    color: #666;
+    transition: all 0.2s;
+}
+
+.filter-option.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.filter-option i {
+    font-size: 14px;
+    width: 16px;
+    text-align: center;
+}
+
+.filter-actions {
+    display: flex;
+    gap: 12px;
+    padding: 16px 20px;
+    background: white;
+    border-top: 1px solid #f0f0f0;
+}
+
+.filter-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    border: none;
+    transition: all 0.2s;
+}
+
+.filter-btn.reset {
+    background: #f5f5f5;
+    color: #666;
+}
+
+.filter-btn.confirm {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
 .mobile-task-list {
     padding: 12px 16px 80px;
     min-height: calc(100vh - 280px);
@@ -152,6 +290,16 @@
 
 .mobile-task-item.completed {
     opacity: 0.6;
+}
+
+.mobile-task-item.overdue {
+    border-left: 3px solid #ef4444;
+    background: #fef2f2;
+}
+
+.mobile-task-item.near-due {
+    border-left: 3px solid #f59e0b;
+    background: #fffbeb;
 }
 
 .mobile-task-item.completed .task-title {
@@ -183,7 +331,7 @@
     width: 24px;
     height: 24px;
     border: 2px solid #d1d5db;
-    border-radius: 50%;
+    border-radius: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -257,6 +405,30 @@
 .task-quadrant.quadrant-4 {
     background: #ecfdf5;
     color: #10b981;
+}
+
+.task-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.task-badge.overdue {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.task-badge.near-due {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.task-badge i {
+    font-size: 10px;
 }
 
 .task-due-date {
@@ -466,4 +638,246 @@
 .detail-value .task-quadrant.quadrant-4 {
     background: #ecfdf5;
     color: #10b981;
+}
+
+.loading-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    color: #999;
+    font-size: 14px;
+}
+
+.loading-more i {
+    font-size: 18px;
+}
+
+.pull-refresh-container {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease;
+}
+
+.pull-refresh-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 20px;
+    color: #667eea;
+    font-size: 14px;
+    transform: translateY(-100%);
+    transition: transform 0.3s ease;
+}
+
+.pull-refresh-indicator i {
+    font-size: 16px;
+}
+
+.batch-actions {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    z-index: 90;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        transform: translateY(-100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+.batch-info {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.batch-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.batch-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.batch-btn:active {
+    transform: scale(0.95);
+}
+
+.batch-btn.complete {
+    background: rgba(74, 222, 128, 0.9);
+}
+
+.batch-btn.uncomplete {
+    background: rgba(251, 191, 36, 0.9);
+}
+
+.batch-btn.delete {
+    background: rgba(239, 68, 68, 0.9);
+}
+
+.batch-btn.cancel {
+    background: rgba(107, 114, 128, 0.9);
+}
+
+.task-select {
+    width: 24px;
+    height: 24px;
+    border: 2px solid #d1d5db;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    margin-right: 8px;
+}
+
+.task-select.selected {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-color: transparent;
+    color: white;
+}
+
+.task-select i {
+    font-size: 12px;
+}
+
+.task-checkbox.completing {
+    opacity: 0.5;
+}
+
+.task-action-btn.deleting {
+    opacity: 0.5;
+}
+
+.mobile-task-item.is-new {
+    animation: highlightNew 0.6s ease;
+}
+
+@keyframes highlightNew {
+    0% {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        transform: scale(1.02);
+    }
+    100% {
+        background: white;
+        transform: scale(1);
+    }
+}
+
+.mobile-task-item.is-deleting {
+    animation: slideOutLeft 0.3s ease forwards;
+}
+
+@keyframes slideOutLeft {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+}
+
+.mobile-task-item.is-completing {
+    animation: completeTask 0.4s ease;
+}
+
+@keyframes completeTask {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+}
+
+.long-press-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 300;
+    display: flex;
+    align-items: flex-end;
+}
+
+.menu-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.menu-content {
+    position: relative;
+    width: 100%;
+    background: white;
+    border-radius: 20px 20px 0 0;
+    padding: 16px;
+    animation: slideUp 0.3s ease;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f5f5f5;
+    margin-bottom: 8px;
+    font-size: 15px;
+    color: #333;
+    transition: all 0.2s;
+}
+
+.menu-item:active {
+    transform: scale(0.98);
+    background: #e8e8e8;
+}
+
+.menu-item.cancel {
+    background: #fef2f2;
+    color: #ef4444;
+}
+
+.menu-item i {
+    font-size: 16px;
+    width: 20px;
+    text-align: center;
 }

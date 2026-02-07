@@ -92,41 +92,6 @@ def index():
     return render_template('moodlist.html')
 
 
-@app.route('/mobile')
-def mobile():
-    """手机端首页"""
-    return render_template('mobile_mood.html')
-
-
-@app.route('/mobile/publish')
-def mobile_publish():
-    """手机端发布动态"""
-    return render_template('mobile_publish.html')
-
-
-@app.route('/mobile/friends')
-def mobile_friends():
-    """手机端好友"""
-    return render_template('mobile_friends.html')
-
-
-@app.route('/mobile/profile')
-def mobile_profile():
-    """手机端个人主页"""
-    return render_template('mobile_user_profile.html')
-
-
-@app.route('/mobile/visit')
-def mobile_visit():
-    """手机端访问他人主页"""
-    return render_template('mobile_visit.html')
-
-
-@app.route('/mobile/auth')
-def mobile_auth():
-    """手机端登录注册"""
-    return render_template('mobile_auth.html')
-
 
 # 获取心情列表（支持分页，自己和好友的心情）
 @app.route('/list', methods=['GET'])
@@ -266,8 +231,8 @@ def get_mood(current_user):
                 'images': images,
                 'location': mood.get('location', ''),
                 'visibility': mood.get('visibility', 'public'),
-                'created_at': mood['created_at'].isoformat() if mood.get('created_at') else None,
-                'updated_at': mood['updated_at'].isoformat() if mood.get('updated_at') else None,
+                'created_at': mood['created_at'].isoformat() if mood.get('created_at') and hasattr(mood['created_at'], 'isoformat') else mood.get('created_at'),
+                'updated_at': mood['updated_at'].isoformat() if mood.get('updated_at') and hasattr(mood['updated_at'], 'isoformat') else mood.get('updated_at'),
                 'user_id': mood['user_id'],
                 'username': mood['username'],
                 'avatar': mood['avatar'],
@@ -396,8 +361,8 @@ def get_visit_mood(current_user):
                 'images': images,
                 'location': mood.get('location', ''),
                 'visibility': mood.get('visibility', 'public'),
-                'created_at': mood['created_at'].isoformat() if mood.get('created_at') else None,
-                'updated_at': mood['updated_at'].isoformat() if mood.get('updated_at') else None,
+                'created_at': mood['created_at'].isoformat() if mood.get('created_at') and hasattr(mood['created_at'], 'isoformat') else mood.get('created_at'),
+                'updated_at': mood['updated_at'].isoformat() if mood.get('updated_at') and hasattr(mood['updated_at'], 'isoformat') else mood.get('updated_at'),
                 'user_id': mood['user_id'],
                 'username': mood['username'],
                 'avatar': mood['avatar'],

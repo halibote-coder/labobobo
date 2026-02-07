@@ -14,6 +14,11 @@
     <!-- 顶部导航栏 -->
     <header class="mobile-header">
         <div class="header-left">
+            <button @click="goToMood" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
             <h1>任务清单</h1>
         </div>
         <div class="header-right">
@@ -77,9 +82,109 @@
                v-model="searchQuery" 
                placeholder="搜索任务..."
                @input="handleSearch">
+        <button @click="toggleFilterMenu" class="filter-toggle-btn" :class="{ active: showFilterMenu }">
+            <i class="fas fa-filter"></i>
+        </button>
     </div>
 
-    <!-- 任务列表 -->
+    <!-- 筛选排序菜单 -->
+    <div v-if="showFilterMenu" class="filter-menu" @click.self="showFilterMenu = false">
+        <div class="filter-content">
+            <div class="filter-section">
+                <div class="filter-title">象限筛选</div>
+                <div class="filter-options">
+                    <div class="filter-option" 
+                         :class="{ active: selectedQuadrant === '' }"
+                         @click="selectQuadrant('')">
+                        全部
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: selectedQuadrant === '1' }"
+                         @click="selectQuadrant('1')">
+                        重要且紧急
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: selectedQuadrant === '2' }"
+                         @click="selectQuadrant('2')">
+                        重要不紧急
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: selectedQuadrant === '3' }"
+                         @click="selectQuadrant('3')">
+                        紧急不重要
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: selectedQuadrant === '4' }"
+                         @click="selectQuadrant('4')">
+                        不紧急不重要
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">排序方式</div>
+                <div class="filter-options">
+                    <div class="filter-option" 
+                         :class="{ active: sortBy === 'due_date' }"
+                         @click="selectSort('due_date')">
+                        <i class="fas fa-calendar"></i>
+                        截止日期
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: sortBy === 'created_at' }"
+                         @click="selectSort('created_at')">
+                        <i class="fas fa-clock"></i>
+                        创建时间
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: sortBy === 'priority' }"
+                         @click="selectSort('priority')">
+                        <i class="fas fa-sort-amount-down"></i>
+                        优先级
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">排序顺序</div>
+                <div class="filter-options">
+                    <div class="filter-option" 
+                         :class="{ active: sortOrder === 'asc' }"
+                         @click="selectSortOrder('asc')">
+                        <i class="fas fa-sort-amount-up"></i>
+                        升序
+                    </div>
+                    <div class="filter-option" 
+                         :class="{ active: sortOrder === 'desc' }"
+                         @click="selectSortOrder('desc')">
+                        <i class="fas fa-sort-amount-down"></i>
+                        降序
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-actions">
+                <button @click="resetFilters" class="filter-btn reset">重置</button>
+                <button @click="showFilterMenu = false" class="filter-btn confirm">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下拉刷新容器 -->
+    <div class="pull-refresh-container" 
+         @touchstart="handleTouchStart"
+         @touchmove="handleTouchMove"
+         @touchend="handleTouchEnd"
+         :style="{ transform: `translateY(${refreshTranslate}px)` }">
+        
+        <div v-if="refreshTranslate > 0" class="pull-refresh-indicator">
+            <i v-if="refreshing" class="fas fa-spinner fa-spin"></i>
+            <i v-else-if="refreshTranslate >= 60" class="fas fa-arrow-down"></i>
+            <i v-else class="fas fa-arrow-up"></i>
+            <span>{{ refreshText }}</span>
+        </div>
+
+        <!-- 任务列表 -->
     <div class="mobile-task-list">
         <div v-if="loading" class="loading-state">
             <i class="fas fa-spinner fa-spin"></i>
@@ -97,18 +202,30 @@
                  class="mobile-task-item"
                  :class="{
                         completed: task.completed,
+                        overdue: task.isOverdue && !task.completed,
+                        'near-due': task.isNearDue && !task.completed,
                         'quadrant-1': task.quadrant === '1',
                         'quadrant-2': task.quadrant === '2',
                         'quadrant-3': task.quadrant === '3',
-                        'quadrant-4': task.quadrant === '4'
+                        'quadrant-4': task.quadrant === '4',
+                        'is-new': task.isNew,
+                        'is-deleting': task.isDeleting,
+                        'is-completing': task.isCompleting
                      }"
-                 @click="viewTaskDetail(task)">
+                 @click="viewTaskDetail(task)"
+                 @touchstart="handleTouchStartItem(task)"
+                 @touchend="handleTouchEndItem(task)"
+                 @touchmove="handleTouchMoveItem(task)">
                 
                 <div class="task-left">
                     <div class="task-checkbox" 
                          @click.stop="toggleTaskCompletion(task)"
-                         :class="{ checked: task.completed }">
+                         @touchstart.stop
+                         @touchmove.stop
+                         @touchend.stop
+                         :class="{ checked: task.completed, 'completing': task.isCompleting }">
                         <i class="fas fa-check" v-if="task.completed"></i>
+                        <i v-if="task.isCompleting" class="fas fa-spinner fa-spin"></i>
                     </div>
                 </div>
 
@@ -116,6 +233,14 @@
                     <div class="task-title">{{ task.title }}</div>
                     <div v-if="task.content" class="task-desc">{{ task.content }}</div>
                     <div class="task-meta">
+                        <span v-if="task.isOverdue && !task.completed" class="task-badge overdue">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            已逾期
+                        </span>
+                        <span v-else-if="task.isNearDue && !task.completed" class="task-badge near-due">
+                            <i class="fas fa-clock"></i>
+                            即将到期
+                        </span>
                         <span class="task-quadrant" :class="'quadrant-' + task.quadrant">
                             {{ getQuadrantName(task.quadrant) }}
                         </span>
@@ -127,44 +252,33 @@
                 </div>
 
                 <div class="task-right">
-                    <button @click.stop="editTask(task)" class="task-action-btn">
+                    <button @click.stop="editTask(task)" 
+                            @touchstart.stop
+                            @touchmove.stop
+                            @touchend.stop
+                            class="task-action-btn">
                         <i class="fas fa-edit"></i>
                     </button>
-                    <button @click.stop="deleteTask(task)" class="task-action-btn delete">
-                        <i class="fas fa-trash"></i>
+                    <button @click.stop="deleteTask(task)" 
+                            @touchstart.stop
+                            @touchmove.stop
+                            @touchend.stop
+                            class="task-action-btn delete" 
+                            :class="{ 'deleting': task.isDeleting }">
+                        <i v-if="task.isDeleting" class="fas fa-spinner fa-spin"></i>
+                        <i v-else class="fas fa-trash"></i>
                     </button>
                 </div>
             </div>
+
+            <!-- 加载更多 -->
+            <div v-if="loadingMore" class="loading-more">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>加载中...</span>
+            </div>
+        </div>
         </div>
     </div>
-
-    <!-- 底部导航 -->
-    <nav class="mobile-nav">
-        <div class="nav-item" 
-             :class="{ active: currentTab === 'all' }" 
-             @click="switchTab('all')">
-            <i class="fas fa-list"></i>
-            <span>全部</span>
-        </div>
-        <div class="nav-item" 
-             :class="{ active: currentTab === 'today' }" 
-             @click="switchTab('today')">
-            <i class="fas fa-calendar-day"></i>
-            <span>今日</span>
-        </div>
-        <div class="nav-item" 
-             :class="{ active: currentTab === 'overdue' }" 
-             @click="switchTab('overdue')">
-            <i class="fas fa-exclamation-circle"></i>
-            <span>逾期</span>
-        </div>
-        <div class="nav-item" 
-             :class="{ active: currentTab === 'completed' }" 
-             @click="switchTab('completed')">
-            <i class="fas fa-check-circle"></i>
-            <span>已完成</span>
-        </div>
-    </nav>
 
     <!-- 添加任务弹窗 -->
     <div v-if="showAddTask" class="mobile-modal">
@@ -206,10 +320,25 @@
                            v-model="taskForm.due_date" 
                            class="form-input">
                 </div>
+                <div class="form-group">
+                    <label>重复设置</label>
+                    <select v-model="taskForm.repeat_type" class="form-select">
+                        <option value="">不重复</option>
+                        <option value="daily">每天</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                    </select>
+                </div>
             </div>
             <div class="modal-footer">
                 <button @click="showAddTask = false" class="btn-cancel">取消</button>
-                <button @click="saveTask" class="btn-confirm">保存</button>
+                <button @click="saveTask" class="btn-confirm" :disabled="saving">
+                    <span v-if="!saving">保存</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        保存中...
+                    </span>
+                </button>
             </div>
         </div>
     </div>
@@ -261,10 +390,52 @@
                         <option :value="true">已完成</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label>重复设置</label>
+                    <select v-model="taskForm.repeat_type" class="form-select">
+                        <option value="">不重复</option>
+                        <option value="daily">每天</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                    </select>
+                </div>
             </div>
             <div class="modal-footer">
                 <button @click="showEditTask = false" class="btn-cancel">取消</button>
-                <button @click="updateTask" class="btn-confirm">保存</button>
+                <button @click="updateTask" class="btn-confirm" :disabled="saving">
+                    <span v-if="!saving">保存</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        保存中...
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 长按菜单弹窗 -->
+    <div v-if="showLongPressMenu" class="long-press-menu">
+        <div class="menu-overlay" @click="showLongPressMenu = false"></div>
+        <div class="menu-content">
+            <div class="menu-item" @click="quickComplete">
+                <i class="fas fa-check"></i>
+                <span>标记完成</span>
+            </div>
+            <div class="menu-item" @click="quickUncomplete">
+                <i class="fas fa-undo"></i>
+                <span>恢复未完成</span>
+            </div>
+            <div class="menu-item" @click="quickEdit">
+                <i class="fas fa-edit"></i>
+                <span>编辑任务</span>
+            </div>
+            <div class="menu-item" @click="quickDelete">
+                <i class="fas fa-trash"></i>
+                <span>删除任务</span>
+            </div>
+            <div class="menu-item cancel" @click="showLongPressMenu = false">
+                <i class="fas fa-times"></i>
+                <span>取消</span>
             </div>
         </div>
     </div>
@@ -323,7 +494,7 @@
             </div>
             <div class="modal-footer">
                 <button @click="showTaskDetail = false" class="btn-cancel">关闭</button>
-                <button @click="editTask(selectedTask)" class="btn-confirm">编辑</button>
+                <button @click="editFromDetail" class="btn-confirm">编辑</button>
             </div>
         </div>
     </div>
@@ -333,7 +504,7 @@
 <script src="{{ url_for('static', filename='js/core/vue.js') }}"></script>
 <script src="{{ url_for('static', filename='js/core/axios.min.js') }}"></script>
 <!-- 引入认证检查脚本 -->
-<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mobileauthcheck.js') }}"></script>
 <!-- 引入消息提醒脚本 -->
 <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
 <!-- 引入消息提醒脚本 -->

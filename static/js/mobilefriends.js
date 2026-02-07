@@ -6,6 +6,11 @@ new Vue({
 
         friends: [],
         loading: false,
+        loadingMore: false,
+        hasMore: true,
+        currentPage: 1,
+        pageSize: 20,
+        total: 0,
 
         showAddFriend: false,
         addFriendForm: {
@@ -15,20 +20,46 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mood/mobile/auth';
+            window.location.href = '/mobileauth/auth';
             return;
         }
         this.loadFriends();
+        this.setupScrollListener();
+    },
+    beforeDestroy() {
+        this.removeScrollListener();
     },
     methods: {
+        setupScrollListener() {
+            const scrollHandler = () => {
+                const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+                const windowHeight = window.innerHeight;
+                const documentHeight = document.documentElement.scrollHeight;
+
+                if (scrollTop + windowHeight >= documentHeight - 100 && !this.loading && !this.loadingMore && this.hasMore) {
+                    this.loadMore();
+                }
+            };
+
+            window.addEventListener('scroll', scrollHandler);
+            this.scrollHandler = scrollHandler;
+        },
+
+        removeScrollListener() {
+            if (this.scrollHandler) {
+                window.removeEventListener('scroll', this.scrollHandler);
+            }
+        },
+
         goBack() {
-            window.location.href = '/mood/mobile';
+            window.location.href = '/mobilemood/index';
         },
 
         async loadFriends() {
             this.loading = true;
+            this.currentPage = 1;
             try {
-                const response = await fetch('/friends/list', {
+                const response = await fetch(`/mobilefriends/list?page=${this.currentPage}&pageSize=${this.pageSize}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -36,7 +67,9 @@ new Vue({
 
                 const result = await response.json();
                 if (result.code === 0) {
-                    this.friends = result.data || [];
+                    this.friends = result.data.friends || [];
+                    this.hasMore = result.data.has_more;
+                    this.total = result.data.total || 0;
                 }
             } catch (error) {
                 console.error('加载好友失败:', error);
@@ -46,8 +79,33 @@ new Vue({
             }
         },
 
+        async loadMore() {
+            if (this.loadingMore || !this.hasMore) return;
+
+            this.loadingMore = true;
+            this.currentPage++;
+            try {
+                const response = await fetch(`/mobilefriends/list?page=${this.currentPage}&pageSize=${this.pageSize}`, {
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    this.friends = [...this.friends, ...(result.data.friends || [])];
+                    this.hasMore = result.data.has_more;
+                }
+            } catch (error) {
+                console.error('加载更多好友失败:', error);
+                window.showNotification('加载更多失败', 'error');
+            } finally {
+                this.loadingMore = false;
+            }
+        },
+
         visitUser(userId) {
-            window.location.href = `/mobile/visit?userid=${userId}`;
+            window.location.href = `/mobileuser/visit?userid=${userId}`;
         },
 
         async sendFriendRequest() {
@@ -63,7 +121,7 @@ new Vue({
             }
 
             try {
-                const response = await fetch('/friends/request', {
+                const response = await fetch('/mobilefriends/request', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

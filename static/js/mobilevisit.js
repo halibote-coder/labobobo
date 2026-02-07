@@ -12,8 +12,10 @@ new Vue({
             following_count: 0
         },
         moods: [],
-
         loading: false,
+        loadingMore: false,
+        hasMore: false,
+        currentPage: 1,
         isFollowing: false,
 
         showImagePreview: false,
@@ -27,7 +29,7 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mood/mobile/auth';
+            window.location.href = '/mobileauth/auth';
             return;
         }
 
@@ -35,33 +37,37 @@ new Vue({
         this.userId = parseInt(urlParams.get('userid'));
 
         if (!this.userId) {
-            window.location.href = '/mood/mobile';
+            window.location.href = '/mobilemood/index';
             return;
         }
 
         this.loadUserProfile();
+        window.addEventListener('scroll', this.handleScroll);
+    },
+    beforeDestroy() {
+        window.removeEventListener('scroll', this.handleScroll);
     },
     methods: {
         async loadUserProfile() {
             this.loading = true;
             try {
                 const [userResponse, statsResponse, moodsResponse, friendStatusResponse] = await Promise.all([
-                    fetch(`/user/profile/${this.userId}`, {
+                    fetch(`/mobileuser/profile/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/user/stats/${this.userId}`, {
+                    fetch(`/mobileuser/stats/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/mood/list?userid=${this.userId}&page=1&pageSize=10`, {
+                    fetch(`/mobilemood/list?userid=${this.userId}&page=1&pageSize=10`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
                     }),
-                    fetch(`/friends/check/${this.userId}`, {
+                    fetch(`/mobilefriends/status/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
@@ -91,6 +97,7 @@ new Vue({
                         showComments: false,
                         newComment: ''
                     }));
+                    this.hasMore = moodsResult.data.has_more;
                 }
 
                 if (friendStatusResult.code === 0) {
@@ -105,12 +112,12 @@ new Vue({
         },
 
         goBack() {
-            window.location.href = '/mobile';
+            window.location.href = '/mobilemood/index';
         },
 
         async toggleFollow() {
             try {
-                const url = this.isFollowing ? `/friends/delete/${this.userId}` : `/friends/request`;
+                const url = this.isFollowing ? `/mobilefriends/delete/${this.userId}` : `/mobilefriends/request`;
                 const method = this.isFollowing ? 'DELETE' : 'POST';
 
                 const response = await fetch(url, {
@@ -165,7 +172,7 @@ new Vue({
 
         async toggleLike(mood) {
             try {
-                const response = await fetch(`/mood/like/${mood.id}`, {
+                const response = await fetch(`/mobilemood/like/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -192,7 +199,7 @@ new Vue({
 
         async loadComments(mood) {
             try {
-                const response = await fetch(`/mood/comments/${mood.id}`, {
+                const response = await fetch(`/mobilemood/comments/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
                     }
@@ -213,7 +220,7 @@ new Vue({
             }
 
             try {
-                const response = await fetch(`/mood/comment/${mood.id}`, {
+                const response = await fetch(`/mobilemood/comment/${mood.id}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -268,7 +275,7 @@ new Vue({
             }
 
             try {
-                const response = await fetch('/messages/send', {
+                const response = await fetch('/mobilemessages/send', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -291,6 +298,46 @@ new Vue({
             } catch (error) {
                 console.error('发送私信失败:', error);
                 window.showNotification('发送失败', 'error');
+            }
+        },
+
+        async loadMore() {
+            if (this.loadingMore || !this.hasMore) return;
+
+            this.loadingMore = true;
+            try {
+                const response = await fetch(`/mobilemood/list?userid=${this.userId}&page=${this.currentPage + 1}&pageSize=10`, {
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    const newMoods = result.data.moods.map(mood => ({
+                        ...mood,
+                        showComments: false,
+                        newComment: ''
+                    }));
+                    this.moods = [...this.moods, ...newMoods];
+                    this.hasMore = result.data.has_more;
+                    this.currentPage++;
+                }
+            } catch (error) {
+                console.error('加载更多失败:', error);
+                window.showNotification('加载更多失败', 'error');
+            } finally {
+                this.loadingMore = false;
+            }
+        },
+
+        handleScroll() {
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const windowHeight = window.innerHeight;
+            const documentHeight = document.documentElement.scrollHeight;
+
+            if (scrollTop + windowHeight >= documentHeight - 200 && !this.loading && !this.loadingMore && this.hasMore) {
+                this.loadMore();
             }
         }
     }

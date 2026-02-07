@@ -9,7 +9,7 @@ function checkAuth() {
     const user = localStorage.getItem('user');
 
     if (!token || !user) {
-        // 未登录，重定向到登录页面
+        // 未登录，重定向到手机端登录页面
         window.location.href = '/auth/signup';
         return null;
     }
@@ -67,7 +67,7 @@ function logout(redirectToAuth = true) {
         delete window.axios.defaults.headers.common['Authorization'];
     }
 
-    // 如果需要，重定向到登录页面
+    // 如果需要，重定向到手机端登录页面
     if (redirectToAuth) {
         window.location.href = '/auth/signup';
     }
