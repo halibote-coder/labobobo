@@ -30,6 +30,9 @@ from frontend.shop import app as shop_bp
 from frontend.shop_routes import shop_routes_bp
 from frontend.messages import app as messages_bp
 from frontend.employee import app as employee_bp
+from frontend.employee_admin import app as employee_admin_bp
+from backend.admin_advertisement import app as admin_advertisement_bp
+from frontend.mobile_ad import app as mobile_ad_bp
 
 from flask_cors import CORS
 import os
@@ -92,6 +95,8 @@ def create_app():
     app.register_blueprint(shop_bp)
     app.register_blueprint(shop_routes_bp)
     app.register_blueprint(employee_bp)
+    app.register_blueprint(admin_advertisement_bp)
+    app.register_blueprint(mobile_ad_bp)
 
     # 注册上下文处理器（使函数在所有模板中可用）
     @app.context_processor

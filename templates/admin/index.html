@@ -1550,6 +1550,11 @@
                     </form>
                 </div>
             </div>
+
+            <!-- 广告管理页面 -->
+            <div v-if="activeMenu === 'advertisements'" class="fade-in">
+                <iframe src="/admin/advertisement/" style="width: 100%; height: calc(100vh - 80px); border: none;"></iframe>
+            </div>
         </div>
     </main>
 
@@ -1633,7 +1638,8 @@
             const dataMenu = [
                 {id: 'products', text: '产品管理', icon: 'fas fa-box'},
                 {id: 'orders', text: '订单管理', icon: 'fas fa-shopping-cart'},
-                {id: 'reports', text: '报表中心', icon: 'fas fa-chart-bar'}
+                {id: 'reports', text: '报表中心', icon: 'fas fa-chart-bar'},
+                {id: 'advertisements', text: '广告管理', icon: 'fas fa-ad'}
             ];
 
             const systemMenu = [

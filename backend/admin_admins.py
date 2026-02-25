@@ -12,7 +12,6 @@ db = BaseMySql()
 
 
 @app.route('/')
-@admin_required
 def index():
     
     return render_template('admin/admins.html')

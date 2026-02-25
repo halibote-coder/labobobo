@@ -86,6 +86,14 @@
                                 <i :class="getFriendButtonIcon()"></i> {{ getFriendButtonText() }}
                             </button>
 
+                            <button
+                                :class="is_following ? 'profile-btn secondary' : 'profile-btn primary'"
+                                @click="handleFollowAction"
+                            >
+                                <i :class="is_following ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
+                                {{ is_following ? '已关注' : '关注' }}
+                            </button>
+
                             <template v-if="friendStatus.is_friend">
                                 <button class="profile-btn primary" @click="sendMessage">
                                     <i class="fas fa-comment"></i> 发消息
@@ -452,6 +460,9 @@ new Vue({
                 is_current_user: true
             },
 
+            // 关注状态
+            is_following: false,
+
             // 编辑状态
             editingProfile: false,
             savingProfile: false,
@@ -592,6 +603,11 @@ new Vue({
                             status: response.data.data.friend_status,
                             is_current_user: this.isCurrentUser
                         }
+                    }
+
+                    // 如果有关注状态信息，更新
+                    if (response.data.data.is_following !== undefined) {
+                        this.is_following = response.data.data.is_following
                     }
 
                     // 加载成就信息
@@ -1297,6 +1313,39 @@ new Vue({
         // 获取好友操作按钮禁用状态
         isFriendButtonDisabled() {
             return this.friendStatus.is_current_user
+        },
+
+        // 处理关注操作
+        async handleFollowAction() {
+            if (this.isCurrentUser) {
+                window.showNotification('不能关注自己', 'warning')
+                return
+            }
+
+            try {
+                const url = this.is_following ? `/user/unfollow/${this.targetUserId}` : `/user/follow/${this.targetUserId}`
+                const method = this.is_following ? 'DELETE' : 'POST'
+
+                const response = await axios({
+                    method: method,
+                    url: url
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.is_following = !this.is_following
+                    if (this.is_following) {
+                        this.user.following_count++
+                    } else {
+                        this.user.following_count--
+                    }
+                    window.showNotification(this.is_following ? '关注成功' : '已取消关注', 'success')
+                } else {
+                    window.showNotification(response.data.message || '操作失败', 'error')
+                }
+            } catch (error) {
+                console.error('关注操作失败:', error)
+                window.showNotification('操作失败', 'error')
+            }
         },
 
         // 删除动态
