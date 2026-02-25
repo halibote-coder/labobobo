@@ -48,7 +48,7 @@ new Vue({
                 if (response.ok && result.data && result.data.token) {
                     localStorage.setItem('token', result.data.token);
                     localStorage.setItem('user', JSON.stringify(result.data.user));
-                    window.location.href = '/mobilemood/index';
+                    window.location.href = '/mobile/ad/splash?redirect=/mobilemood/index';
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }

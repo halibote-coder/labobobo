@@ -9,7 +9,6 @@ db = BaseMySql()
 
 
 @app.route('/')
-@admin_required
 def index():
     """用户管理页面"""
     return render_template('admin/users.html')

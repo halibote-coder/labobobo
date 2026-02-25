@@ -51,13 +51,8 @@ new Vue({
         async loadUserProfile() {
             this.loading = true;
             try {
-                const [userResponse, statsResponse, moodsResponse, friendStatusResponse] = await Promise.all([
+                const [userResponse, statsResponse, moodsResponse] = await Promise.all([
                     fetch(`/mobileuser/profile/${this.userId}`, {
-                        headers: {
-                            'Authorization': `Bearer ${this.token}`
-                        }
-                    }),
-                    fetch(`/mobileuser/stats/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
@@ -66,29 +61,20 @@ new Vue({
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
-                    }),
-                    fetch(`/mobilefriends/status/${this.userId}`, {
-                        headers: {
-                            'Authorization': `Bearer ${this.token}`
-                        }
                     })
                 ]);
 
                 const userResult = await userResponse.json();
-                const statsResult = await statsResponse.json();
                 const moodsResult = await moodsResponse.json();
-                const friendStatusResult = await friendStatusResponse.json();
 
                 if (userResult.code === 0) {
                     this.user = userResult.data;
-                }
-
-                if (statsResult.code === 0) {
                     this.stats = {
-                        moods_count: statsResult.data.moods_count || 0,
-                        followers_count: statsResult.data.followers_count || 0,
-                        following_count: statsResult.data.following_count || 0
+                        moods_count: userResult.data.moods_count || 0,
+                        followers_count: userResult.data.followers_count || 0,
+                        following_count: userResult.data.following_count || 0
                     };
+                    this.isFollowing = userResult.data.is_following || false;
                 }
 
                 if (moodsResult.code === 0) {
@@ -98,10 +84,6 @@ new Vue({
                         newComment: ''
                     }));
                     this.hasMore = moodsResult.data.has_more;
-                }
-
-                if (friendStatusResult.code === 0) {
-                    this.isFollowing = friendStatusResult.data.is_friend || false;
                 }
             } catch (error) {
                 console.error('加载用户信息失败:', error);
@@ -117,7 +99,7 @@ new Vue({
 
         async toggleFollow() {
             try {
-                const url = this.isFollowing ? `/mobilefriends/delete/${this.userId}` : `/mobilefriends/request`;
+                const url = this.isFollowing ? `/mobileuser/unfollow/${this.userId}` : `/mobileuser/follow/${this.userId}`;
                 const method = this.isFollowing ? 'DELETE' : 'POST';
 
                 const response = await fetch(url, {
@@ -125,17 +107,16 @@ new Vue({
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${this.token}`
-                    },
-                    body: this.isFollowing ? null : JSON.stringify({ friend_id: this.userId })
+                    }
                 });
 
                 const result = await response.json();
                 if (result.code === 0) {
                     this.isFollowing = !this.isFollowing;
                     if (this.isFollowing) {
-                        this.stats.followers_count++;
+                        this.stats.following_count++;
                     } else {
-                        this.stats.followers_count--;
+                        this.stats.following_count--;
                     }
                     window.showNotification(this.isFollowing ? '关注成功' : '已取消关注', 'success');
                 } else {

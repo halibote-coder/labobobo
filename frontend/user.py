@@ -108,15 +108,17 @@ def get_current_user_profile(current_user):
         stats_query = '''
                       SELECT (SELECT COUNT(*) FROM mood WHERE user_id = %s)                                   as moods_count, \
                              (SELECT COUNT(*) \
-                              FROM user_friends \
-                              WHERE user_id = %s \
-                                AND status = 'accepted')                                                      as following_count, \
+                              FROM user_follows \
+                              WHERE user_id = %s)                                                         as following_count, \
+                             (SELECT COUNT(*) \
+                              FROM user_follows \
+                              WHERE following_id = %s)                                                     as followers_count, \
                              (SELECT COUNT(*) \
                               FROM user_friends \
-                              WHERE friend_id = %s \
-                                AND status = 'accepted')                                                      as followers_count \
+                              WHERE (user_id = %s OR friend_id = %s) \
+                                AND status = 'accepted')                                                   as friends_count \
                       '''
-        stats = db.query_one(stats_query, (user_id, user_id, user_id))
+        stats = db.query_one(stats_query, (user_id, user_id, user_id, user_id, user_id))
 
         # 合并数据
         profile_data = dict(user)
@@ -130,6 +132,87 @@ def get_current_user_profile(current_user):
     except Exception as e:
         print(f"获取用户资料异常: {str(e)}")
         return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
+
+
+@app.route('/follow/<int:user_id>', methods=['POST'])
+@token_required
+def follow_user(current_user, user_id):
+    try:
+        follower_id = current_user['id']
+
+        if follower_id == user_id:
+            return jsonify({'code': 400, 'message': '不能关注自己'}), 400
+
+        target_user = db.query_one('SELECT id FROM users WHERE id = %s', (user_id,))
+        if not target_user:
+            return jsonify({'code': 404, 'message': '用户不存在'}), 404
+
+        existing_follow = db.query_one(
+            'SELECT id FROM user_follows WHERE user_id = %s AND following_id = %s',
+            (follower_id, user_id)
+        )
+        if existing_follow:
+            return jsonify({'code': 400, 'message': '已经关注过该用户'}), 400
+
+        db.insert('user_follows', {
+            'user_id': follower_id,
+            'following_id': user_id,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        })
+
+        follower = db.query_one('SELECT username FROM users WHERE id = %s', (follower_id,))
+        follower_name = follower.get('username', '用户') if follower else '用户'
+
+        message_data = {
+            'sender_id': follower_id,
+            'receiver_id': user_id,
+            'subject': '关注通知',
+            'content': f'{follower_name}关注了你',
+            'is_read': 0,
+            'is_deleted_by_sender': 0,
+            'is_deleted_by_receiver': 0,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+
+        print(f"准备插入关注通知消息: {message_data}")
+        message_id = db.insert('messages', message_data)
+        print(f"关注通知消息插入结果，ID: {message_id}")
+
+        return jsonify({
+            'code': 0,
+            'message': '关注成功'
+        })
+    except Exception as e:
+        print(f"关注用户异常: {str(e)}")
+        return jsonify({'code': 500, 'message': f'关注失败: {str(e)}'}), 500
+
+
+@app.route('/unfollow/<int:user_id>', methods=['DELETE'])
+@token_required
+def unfollow_user(current_user, user_id):
+    try:
+        follower_id = current_user['id']
+
+        if follower_id == user_id:
+            return jsonify({'code': 400, 'message': '不能取消关注自己'}), 400
+
+        existing_follow = db.query_one(
+            'SELECT id FROM user_follows WHERE user_id = %s AND following_id = %s',
+            (follower_id, user_id)
+        )
+        if not existing_follow:
+            return jsonify({'code': 400, 'message': '未关注该用户'}), 400
+
+        db.delete_one('user_follows', where='user_id = %s AND following_id = %s',
+                      where_params=(follower_id, user_id))
+
+        return jsonify({
+            'code': 0,
+            'message': '取消关注成功'
+        })
+    except Exception as e:
+        print(f"取消关注异常: {str(e)}")
+        return jsonify({'code': 500, 'message': f'取消关注失败: {str(e)}'}), 500
 
 
 # 获取指定用户信息
@@ -166,15 +249,17 @@ def get_user_profile(user_id):
         stats_query = '''
                       SELECT (SELECT COUNT(*) FROM mood WHERE user_id = %s)                                   as moods_count, \
                              (SELECT COUNT(*) \
-                              FROM user_friends \
-                              WHERE user_id = %s \
-                                AND status = 'accepted')                                                      as following_count, \
+                              FROM user_follows \
+                              WHERE user_id = %s)                                                         as following_count, \
+                             (SELECT COUNT(*) \
+                              FROM user_follows \
+                              WHERE following_id = %s)                                                     as followers_count, \
                              (SELECT COUNT(*) \
                               FROM user_friends \
-                              WHERE friend_id = %s \
-                                AND status = 'accepted')                                                      as followers_count \
+                              WHERE (user_id = %s OR friend_id = %s) \
+                                AND status = 'accepted')                                                   as friends_count \
                       '''
-        stats = db.query_one(stats_query, (user_id, user_id, user_id))
+        stats = db.query_one(stats_query, (user_id, user_id, user_id, user_id, user_id))
 
         # 检查好友关系
         friend_status_query = '''
@@ -186,6 +271,15 @@ def get_user_profile(user_id):
         friend_status = db.query_one(friend_status_query,
                                      (current_user['id'], user_id, user_id, current_user['id']))
 
+        # 检查关注关系
+        follow_status_query = '''
+                              SELECT id \
+                              FROM user_follows
+                              WHERE user_id = %s AND following_id = %s \
+                              '''
+        follow_status = db.query_one(follow_status_query,
+                                     (current_user['id'], user_id))
+
         # 检查是否是当前用户
         is_current_user = current_user['id'] == user_id
 
@@ -195,6 +289,7 @@ def get_user_profile(user_id):
         profile_data['is_current_user'] = is_current_user
         profile_data['friend_status'] = friend_status['status'] if friend_status else 'none'
         profile_data['is_friend'] = friend_status and friend_status['status'] == 'accepted'
+        profile_data['is_following'] = bool(follow_status)
 
         return jsonify({
             'code': 0,
@@ -559,15 +654,17 @@ def get_user_stats(current_user, user_id):
                               FROM mood_comments \
                               WHERE mood_id IN (SELECT id FROM mood WHERE user_id = %s))                      as total_comments, \
                              (SELECT COUNT(*) \
-                              FROM user_friends \
-                              WHERE user_id = %s \
-                                AND status = 'accepted')                                                      as following_count, \
+                              FROM user_follows \
+                              WHERE user_id = %s)                                                         as following_count, \
+                             (SELECT COUNT(*) \
+                              FROM user_follows \
+                              WHERE following_id = %s)                                                     as followers_count, \
                              (SELECT COUNT(*) \
                               FROM user_friends \
-                              WHERE friend_id = %s \
-                                AND status = 'accepted')                                                      as followers_count \
+                              WHERE (user_id = %s OR friend_id = %s) \
+                                AND status = 'accepted')                                                   as friends_count \
                       '''
-        stats = db.query_one(stats_query, (user_id, user_id, user_id, user_id, user_id))
+        stats = db.query_one(stats_query, (user_id, user_id, user_id, user_id, user_id, user_id, user_id))
 
         return jsonify({
             'code': 0,

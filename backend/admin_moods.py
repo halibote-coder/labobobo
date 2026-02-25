@@ -8,7 +8,6 @@ db = BaseMySql()
 
 
 @app.route('/')
-@admin_required
 def index():
     """心情管理页面"""
     return render_template('admin/moods.html')

@@ -30,6 +30,10 @@ const adminSidebarTemplate = `
             <div class="nav-icon"><i class="fas fa-user-shield"></i></div>
             <div class="nav-text">管理员管理</div>
         </a>
+        <a href="/admin/advertisement/" class="nav-item" :class="{ active: isActive('/admin/advertisement/') }">
+            <div class="nav-icon"><i class="fas fa-ad"></i></div>
+            <div class="nav-text">广告管理</div>
+        </a>
     </div>
 
     <div class="user-info">
