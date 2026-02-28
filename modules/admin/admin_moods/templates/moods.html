@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>心情管理 - 后台管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/admin.css') }}">
+</head>
+<body>
+    {% raw %}
+    <div id="adminmoodsApp">
+        <admin-sidebar :sidebar-open="sidebarOpen" :current-user="currentUser"></admin-sidebar>
+
+        <div class="main-content">
+            <div class="topbar">
+                <div class="page-title">心情管理</div>
+                <div class="topbar-actions">
+                    <button class="btn-icon" @click="logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" class="search-input" v-model="search" placeholder="搜索心情..." @input="loadMoods">
+                    </div>
+                    <select class="filter-select" v-model="visibility" @change="loadMoods">
+                        <option value="">全部可见性</option>
+                        <option value="public">公开</option>
+                        <option value="friends">好友可见</option>
+                        <option value="private">私密</option>
+                    </select>
+                    <button class="btn btn-primary" @click="openModal">
+                        <i class="fas fa-plus"></i>
+                        新建心情
+                    </button>
+                </div>
+
+                <div class="data-table-container">
+                    <div class="table-header">
+                        <div class="table-title">心情列表</div>
+                    </div>
+                    <table v-if="moods.length > 0">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>内容</th>
+                                <th>用户</th>
+                                <th>类型</th>
+                                <th>可见性</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="mood in moods" :key="mood.id">
+                                <td>{{ mood.id }}</td>
+                                <td>{{ mood.content.substring(0, 50) }}{{ mood.content.length > 50 ? '...' : '' }}</td>
+                                <td>{{ mood.username }}</td>
+                                <td>{{ mood.mood_type }}</td>
+                                <td>
+                                    <span class="status" :class="'status-' + mood.visibility">
+                                        {{ mood.visibility === 'public' ? '公开' : mood.visibility === 'friends' ? '好友可见' : '私密' }}
+                                    </span>
+                                </td>
+                                <td>{{ formatDate(mood.created_at) }}</td>
+                                <td>
+                                    <div class="table-actions">
+                                        <button class="btn-icon" @click="openModal(mood)">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn-icon danger" @click="deleteMood(mood.id)">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state">
+                        <div class="empty-icon"><i class="fas fa-heart"></i></div>
+                        <div class="empty-title">暂无心情</div>
+                    </div>
+                    <div class="pagination" v-if="total > pageSize">
+                        <div class="pagination-info">
+                            显示 {{ (page - 1) * pageSize + 1 }} - {{ Math.min(page * pageSize, total) }} 条，共 {{ total }} 条
+                        </div>
+                        <div class="pagination-controls">
+                            <button class="pagination-btn" @click="prevPage" :disabled="page <= 1">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <button class="page-number" :class="{ active: page === p }" v-for="p in pages" :key="p" @click="goToPage(p)">
+                                {{ p }}
+                            </button>
+                            <button class="pagination-btn" @click="nextPage" :disabled="page >= totalPages">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" v-if="modalOpen" @click.self="closeModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <div class="modal-title">{{ editingMood ? '编辑心情' : '新建心情' }}</div>
+                    <button class="modal-close" @click="closeModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label required">内容</label>
+                        <textarea class="form-textarea" v-model="form.content" placeholder="请输入心情内容"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label required">用户ID</label>
+                        <input type="number" class="form-input" v-model="form.user_id" placeholder="请输入用户ID">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">类型</label>
+                        <select class="form-select" v-model="form.mood_type">
+                            <option value="happy">开心</option>
+                            <option value="sad">难过</option>
+                            <option value="angry">生气</option>
+                            <option value="excited">兴奋</option>
+                            <option value="calm">平静</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">可见性</label>
+                        <select class="form-select" v-model="form.visibility">
+                            <option value="public">公开</option>
+                            <option value="friends">好友可见</option>
+                            <option value="private">私密</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">标签</label>
+                        <input type="text" class="form-input" v-model="form.tags" placeholder="请输入标签，用逗号分隔">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn" style="background: var(--dark-light); color: var(--light);" @click="closeModal">取消</button>
+                    <button class="btn btn-primary" @click="save">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endraw %}
+    <script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin/admin_sidebar.js') }}"></script>
+    <script>
+        
+        axios.interceptors.request.use(config => {
+            const token = localStorage.getItem('admin_token');
+            if (token) {
+                config.headers.Authorization = 'Bearer ' + token;
+            }
+            return config;
+        }, error => {
+            return Promise.reject(error);
+        });
+
+        const app = new Vue({
+            el: '#adminmoodsApp',
+            data: {
+                sidebarOpen: false,
+                currentUser: {},
+                moods: [],
+                search: '',
+                visibility: '',
+                page: 1,
+                pageSize: 10,
+                total: 0,
+                modalOpen: false,
+                editingMood: null,
+                form: {
+                    content: '',
+                    user_id: null,
+                    mood_type: 'happy',
+                    visibility: 'public',
+                    tags: ''
+                }
+            },
+            computed: {
+                totalPages() {
+                    return Math.ceil(this.total / this.pageSize);
+                },
+                pages() {
+                    const pages = [];
+                    for (let i = 1; i <= this.totalPages; i++) {
+                        pages.push(i);
+                    }
+                    return pages;
+                }
+            },
+            mounted() {
+                this.loadCurrentUser();
+                this.loadMoods();
+            },
+            methods: {
+                loadCurrentUser() {
+                    const token = localStorage.getItem('admin_token');
+                    if (!token) {
+                        window.location.href = '/admin/auth/login';
+                        return;
+                    }
+                    axios.get('/admin/auth/check', {
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
+                    }).then(response => {
+                        if (response.data.code === 0) {
+                            this.currentUser = response.data.data;
+                        } else {
+                            window.location.href = '/admin/auth/login';
+                        }
+                    }).catch(error => {
+                        console.error('获取用户信息失败:', error);
+                        window.location.href = '/admin/auth/login';
+                    });
+                },
+                async loadMoods() {
+                    try {
+                        const params = {
+                            page: this.page,
+                            pageSize: this.pageSize
+                        };
+                        if (this.search) {
+                            params.search = this.search;
+                        }
+                        if (this.visibility) {
+                            params.visibility = this.visibility;
+                        }
+                        const response = await axios.get('/admin/moods/list', { params });
+                        if (response.data.code === 0) {
+                            this.moods = response.data.data.moods;
+                            this.total = response.data.data.total;
+                        }
+                    } catch (error) {
+                        console.error('获取心情列表失败:', error);
+                        window.showNotification('获取心情列表失败', 'error');
+                    }
+                },
+                openModal(mood = null) {
+                    this.editingMood = mood;
+                    if (mood) {
+                        this.form = {
+                            content: mood.content,
+                            user_id: mood.user_id,
+                            mood_type: mood.mood_type,
+                            visibility: mood.visibility,
+                            tags: mood.tags
+                        };
+                    } else {
+                        this.form = {
+                            content: '',
+                            user_id: null,
+                            mood_type: 'happy',
+                            visibility: 'public',
+                            tags: ''
+                        };
+                    }
+                    this.modalOpen = true;
+                },
+                closeModal() {
+                    this.modalOpen = false;
+                    this.editingMood = null;
+                },
+                async save() {
+                    try {
+                        if (!this.form.content) {
+                            window.showNotification('请输入心情内容', 'error');
+                            return;
+                        }
+                        if (!this.form.user_id) {
+                            window.showNotification('请输入用户ID', 'error');
+                            return;
+                        }
+                        
+                        if (this.editingMood) {
+                            await axios.put(`/admin/moods/${this.editingMood.id}`, this.form);
+                            window.showNotification('心情更新成功', 'success');
+                        } else {
+                            await axios.post('/admin/moods/', this.form);
+                            window.showNotification('心情创建成功', 'success');
+                        }
+                        this.closeModal();
+                        this.loadMoods();
+                    } catch (error) {
+                        console.error('保存心情失败:', error);
+                        window.showNotification('保存心情失败', 'error');
+                    }
+                },
+                async deleteMood(moodId) {
+                    if (!confirm('确定要删除这个心情吗？')) {
+                        return;
+                    }
+                    try {
+                        await axios.delete(`/admin/moods/${moodId}`);
+                        window.showNotification('心情删除成功', 'success');
+                        this.loadMoods();
+                    } catch (error) {
+                        console.error('删除心情失败:', error);
+                        window.showNotification('删除心情失败', 'error');
+                    }
+                },
+                prevPage() {
+                    if (this.page > 1) {
+                        this.page--;
+                        this.loadMoods();
+                    }
+                },
+                nextPage() {
+                    if (this.page < this.totalPages) {
+                        this.page++;
+                        this.loadMoods();
+                    }
+                },
+                goToPage(page) {
+                    this.page = page;
+                    this.loadMoods();
+                },
+                formatDate(dateString) {
+                    if (!dateString) return '-';
+                    const date = new Date(dateString);
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                },
+                logout() {
+                    localStorage.removeItem('admin_token');
+                    localStorage.removeItem('admin_user');
+                    axios.post('/admin/auth/logout').then(response => {
+                        window.location.href = '/admin/auth/login';
+                    }).catch(error => {
+                        console.error('登出失败:', error);
+                        window.location.href = '/admin/auth/login';
+                    });
+                }
+            }
+        });
+     
+    </script>
+</body>
+</html>

@@ -1,143 +1,17 @@
 {
-  "timestamp": "2026-02-07T12:08:51.858927",
-  "duration": 51.27666258811951,
+  "timestamp": "2026-02-26 13:41:14",
+  "duration": 143.02,
   "test_type": "mobile",
   "modules": [
     "tasks",
     "mood"
   ],
   "results": {
-    "total": 25,
-    "passed": 0,
-    "failed": 15,
+    "total": 30,
+    "passed": 30,
+    "failed": 0,
     "errors": 0,
-    "skipped": 10,
-    "details": [
-      {
-        "type": "failure",
-        "test": "test_create_task (tests.test_mobile_tasks.TestMobileTasks.test_create_task)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 85, in test_create_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_create_task_with_validation (tests.test_mobile_tasks.TestMobileTasks.test_create_task_with_validation)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 115, in test_create_task_with_validation\n    self.assertIn(response.status_code, [400, 422])\nAssertionError: 401 not found in [400, 422]\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_task_stats (tests.test_mobile_tasks.TestMobileTasks.test_get_task_stats)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 232, in test_get_task_stats\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_tasks_list (tests.test_mobile_tasks.TestMobileTasks.test_get_tasks_list)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 34, in test_get_tasks_list\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_tasks_with_pagination (tests.test_mobile_tasks.TestMobileTasks.test_get_tasks_with_pagination)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 55, in test_get_tasks_with_pagination\n    self.assertEqual(data1[\"code\"], 0)\nAssertionError: 401 != 0\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_task_quadrants (tests.test_mobile_tasks.TestMobileTasks.test_task_quadrants)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 298, in test_task_quadrants\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_create_mood (tests.test_mobile_mood.TestMobileMood.test_create_mood)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 101, in test_create_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_create_mood_with_different_visibility (tests.test_mobile_mood.TestMobileMood.test_create_mood_with_different_visibility)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 151, in test_create_mood_with_different_visibility\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_create_mood_with_validation (tests.test_mobile_mood.TestMobileMood.test_create_mood_with_validation)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 129, in test_create_mood_with_validation\n    self.assertIn(response.status_code, [400, 422])\nAssertionError: 401 not found in [400, 422]\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_mood_list_all (tests.test_mobile_mood.TestMobileMood.test_get_mood_list_all)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 35, in test_get_mood_list_all\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_mood_list_my (tests.test_mobile_mood.TestMobileMood.test_get_mood_list_my)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 55, in test_get_mood_list_my\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_mood_list_with_pagination (tests.test_mobile_mood.TestMobileMood.test_get_mood_list_with_pagination)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 73, in test_get_mood_list_with_pagination\n    self.assertEqual(data1[\"code\"], 0)\nAssertionError: 401 != 0\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_get_user_stats (tests.test_mobile_mood.TestMobileMood.test_get_user_stats)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 355, in test_get_user_stats\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_mood_content_validation (tests.test_mobile_mood.TestMobileMood.test_mood_content_validation)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 408, in test_mood_content_validation\n    self.assertIn(response.status_code, [400, 422])\nAssertionError: 401 not found in [400, 422]\n"
-      },
-      {
-        "type": "failure",
-        "test": "test_mood_with_location (tests.test_mobile_mood.TestMobileMood.test_mood_with_location)",
-        "message": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 387, in test_mood_with_location\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
-      },
-      {
-        "type": "skipped",
-        "test": "test_delete_task (tests.test_mobile_tasks.TestMobileTasks.test_delete_task)",
-        "message": "无法创建测试任务，跳过删除测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_search_tasks (tests.test_mobile_tasks.TestMobileTasks.test_search_tasks)",
-        "message": "无法创建测试任务，跳过搜索测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_toggle_task_completion (tests.test_mobile_tasks.TestMobileTasks.test_toggle_task_completion)",
-        "message": "无法创建测试任务，跳过完成状态测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_update_task (tests.test_mobile_tasks.TestMobileTasks.test_update_task)",
-        "message": "无法创建测试任务，跳过更新测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_add_comment (tests.test_mobile_mood.TestMobileMood.test_add_comment)",
-        "message": "无法创建测试动态，跳过评论测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_delete_comment (tests.test_mobile_mood.TestMobileMood.test_delete_comment)",
-        "message": "无法创建测试动态，跳过删除评论测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_delete_mood (tests.test_mobile_mood.TestMobileMood.test_delete_mood)",
-        "message": "无法创建测试动态，跳过删除动态测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_get_comments (tests.test_mobile_mood.TestMobileMood.test_get_comments)",
-        "message": "无法创建测试动态，跳过获取评论测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_get_mood_by_user_id (tests.test_mobile_mood.TestMobileMood.test_get_mood_by_user_id)",
-        "message": "无法创建测试动态，跳过根据用户ID获取动态测试"
-      },
-      {
-        "type": "skipped",
-        "test": "test_toggle_like (tests.test_mobile_mood.TestMobileMood.test_toggle_like)",
-        "message": "无法创建测试动态，跳过点赞测试"
-      }
-    ]
+    "skipped": 0,
+    "details": []
   }
 }

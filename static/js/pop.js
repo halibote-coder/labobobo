@@ -220,7 +220,7 @@ Vue.component('app-overdue-alert', {
 
         async loadoverdueStats() {
             try {
-                const response = await axios.get('/api/overduestats');
+                const response = await axios.get('/api/listtask/overdue');
                 this.overduestats = response.data;
             } catch (error) {
                 console.error('加载统计数据失败:', error);

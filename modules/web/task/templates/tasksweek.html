@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>7天内任务 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tasks.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="taskWeekApp" v-cloak>
+    <app-sidebar>
+    </app-sidebar>
+
+    <div class="task-list-page">
+        <div class="page-container">
+            <header class="list-header">
+                <div class="list-header-left">
+                    <h1><i class="fas fa-calendar-week"></i> 7天内任务</h1>
+                </div>
+
+                <div class="list-header-right">
+                    <span class="user-info">
+                        <i class="fa-user">{{ currentUser.username }}</i>
+                    </span>
+                    <button @click="logout" class="btn-secondary">
+                        <i class="fas fa-sign-out-alt"></i> 退出
+                    </button>
+                </div>
+            </header>
+
+            <div class="list-stats-container">
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-calendar-week"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ weekTasks.length }}</h3>
+                        <p>7天内任务</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon completed">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ completedCount }}</h3>
+                        <p>已完成</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ completionRate }}%</h3>
+                        <p>完成率</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ pendingCount }}</h3>
+                        <p>待完成</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filters-container">
+                <div class="filters-header">
+                    <h2><i class="fas fa-filter"></i> 筛选与排序</h2>
+
+                    <div class="view-switcher">
+                        <button @click="viewMode = 'table'" :class="{ active: viewMode === 'table' }">
+                            <i class="fas fa-table"></i> 表格视图
+                        </button>
+                        <button @click="viewMode = 'grid'" :class="{ active: viewMode === 'grid' }">
+                            <i class="fas fa-th"></i> 卡片视图
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filter-controls">
+                    <div class="search-box filter-group">
+                        <label>搜索任务</label>
+                        <input type="text"
+                               v-model="searchQuery"
+                               placeholder="输入任务标题或描述进行搜索..."
+                               class="filter-input">
+                    </div>
+
+                    <div class="filter-group">
+                        <label>按象限筛选</label>
+                        <select v-model="filterQuadrant" class="filter-input">
+                            <option value="">所有象限</option>
+                            <option value="1">重要且紧急</option>
+                            <option value="2">重要不紧急</option>
+                            <option value="3">紧急不重要</option>
+                            <option value="4">不紧急不重要</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label>按状态筛选</label>
+                        <select v-model="filterStatus" class="filter-input">
+                            <option value="">全部任务</option>
+                            <option value="active">未完成</option>
+                            <option value="completed">已完成</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label>排序方式</label>
+                        <select v-model="sortBy" class="filter-input">
+                            <option value="due_date">截止日期</option>
+                            <option value="created">创建时间</option>
+                            <option value="title">任务名称</option>
+                            <option value="quadrant">象限分类</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <button @click="resetFilters" class="reset">
+                        <i class="fas fa-redo"></i> 重置筛选
+                    </button>
+                    <button @click="exportToCSV" class="export" v-if="filteredTasks.length > 0">
+                        <i class="fas fa-download"></i> 导出CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="tasks-list-area">
+                <div class="tasks-table-container" :class="{ active: viewMode === 'table' }">
+                    <div class="tasks-table-header">
+                        <div class="table-header-cell">完成</div>
+                        <div class="table-header-cell sortable" @click="toggleSort('title')">
+                            任务信息
+                            <span class="sort-indicator" v-if="sortBy === 'title'">
+                                {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                            </span>
+                        </div>
+                        <div class="table-header-cell sortable" @click="toggleSort('quadrant')">
+                            象限分类
+                            <span class="sort-indicator" v-if="sortBy === 'quadrant'">
+                                {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                            </span>
+                        </div>
+                        <div class="table-header-cell sortable" @click="toggleSort('due_date')">
+                            截止日期
+                            <span class="sort-indicator" v-if="sortBy === 'due_date'">
+                                {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                            </span>
+                        </div>
+                        <div class="table-header-cell">创建时间</div>
+                        <div class="table-header-cell">操作</div>
+                    </div>
+
+                    <div v-for="task in paginatedTasks"
+                         :key="task.id"
+                         class="task-table-row"
+                         :class="{
+                                completed: task.completed,
+                                'quadrant-1': task.quadrant === '1',
+                                'quadrant-2': task.quadrant === '2',
+                                'quadrant-3': task.quadrant === '3',
+                                'quadrant-4': task.quadrant === '4'
+                             }"
+                         :data-quadrant-label="getQuadrantName(task.quadrant)">
+
+                        <div class="task-table-cell task-table-checkbox">
+                            <input type="checkbox"
+                                   :checked="task.completed"
+                                   @change="toggleTaskCompletion(task)"
+                                   :disabled="isTaskLoading(task.id)"
+                                   class="task-checkbox">
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-title">{{ task.title }}</div>
+                            <div v-if="task.content" class="task-table-content">
+                                {{ task.content }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <span class="task-table-quadrant" :class="'quadrant-' + task.quadrant">
+                                <i :class="getQuadrantIcon(task.quadrant)"></i>
+                                {{ getQuadrantName(task.quadrant) }}
+                            </span>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-due-date" :class="{ overdue: isOverdue(task.due_date) }">
+                                <i class="far fa-calendar"></i>
+                                {{ task.due_date ? formatDate(task.due_date) : '无截止' }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-created">
+                                <i class="far fa-clock"></i>
+                                {{ formatDate(task.created_at) }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-actions">
+                                <button @click="editTask(task)" class="action-btn edit" title="编辑任务">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteTask(task.id)" class="action-btn delete" title="删除任务">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tasks-grid-container" :class="{ active: viewMode === 'grid' }">
+                    <div v-for="task in paginatedTasks"
+                         :key="task.id"
+                         class="task-card"
+                         :class="{
+                                completed: task.completed,
+                                'quadrant-1': task.quadrant === '1',
+                                'quadrant-2': task.quadrant === '2',
+                                'quadrant-3': task.quadrant === '3',
+                                'quadrant-4': task.quadrant === '4'
+                             }">
+
+                        <div class="task-card-header">
+                            <div class="task-card-checkbox">
+                                <input type="checkbox"
+                                       :checked="task.completed"
+                                       @change="toggleTaskCompletion(task)"
+                                       :disabled="isTaskLoading(task.id)"
+                                       class="task-checkbox">
+                            </div>
+
+                            <span class="task-card-quadrant" :class="'quadrant-' + task.quadrant">
+                                <i :class="getQuadrantIcon(task.quadrant)"></i>
+                                {{ getQuadrantName(task.quadrant) }}
+                            </span>
+                        </div>
+
+                        <div class="task-card-title">{{ task.title }}</div>
+
+                        <div v-if="task.content" class="task-card-content">
+                            {{ task.content }}
+                        </div>
+
+                        <div class="task-card-footer">
+                            <div class="task-card-dates">
+                                <div class="task-card-date" :class="{ overdue: isOverdue(task.due_date) }">
+                                    <i class="far fa-calendar"></i>
+                                    <span>{{ task.due_date ? formatDate(task.due_date) : '无截止' }}</span>
+                                </div>
+                                <div class="task-card-date">
+                                    <i class="far fa-clock"></i>
+                                    <span>创建于 {{ formatDate(task.created_at) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="task-card-actions">
+                                <button @click="editTask(task)" class="action-btn edit" title="编辑任务">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteTask(task.id)" class="action-btn delete" title="删除任务">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pagination-wrapper">
+                    <div class="pagination-container">
+                        <div class="pagination">
+                            <button @click="goToPage(1)"
+                                    :disabled="currentPage === 1"
+                                    class="pagination-btn"
+                                    title="第一页">
+                                <i class="fas fa-angle-double-left"></i>
+                            </button>
+
+                            <button @click="goToPage(currentPage - 1)"
+                                    :disabled="currentPage === 1"
+                                    class="pagination-btn"
+                                    title="上一页">
+                                <i class="fas fa-angle-left"></i>
+                            </button>
+
+                            <div class="pagination-numbers">
+                                <template v-for="page in visiblePages">
+                                    <button v-if="page !== '...'"
+                                            :key="page"
+                                            @click="goToPage(page)"
+                                            :class="['pagination-btn', { active: page === currentPage }]">
+                                        {{ page }}
+                                    </button>
+                                    <span v-else :key="'ellipsis-' + page" class="pagination-ellipsis">
+                                        ...
+                                    </span>
+                                </template>
+                            </div>
+
+                            <button @click="goToPage(currentPage + 1)"
+                                    :disabled="currentPage === pageCount"
+                                    class="pagination-btn"
+                                    title="下一页">
+                                <i class="fas fa-angle-right"></i>
+                            </button>
+
+                            <button @click="goToPage(pageCount)"
+                                    :disabled="currentPage === pageCount"
+                                    class="pagination-btn"
+                                    title="最后一页">
+                                <i class="fas fa-angle-double-right"></i>
+                            </button>
+                        </div>
+
+                        <div class="pagination-info">
+                            <span class="pagination-stats">
+                                显示 {{ startIndex + 1 }}-{{ endIndex }} 条，共 {{ filteredTasks.length }} 条任务
+                            </span>
+
+                            <div class="page-size-selector">
+                                <label for="pageSizeSelect">每页：</label>
+                                <select id="pageSizeSelect"
+                                        v-model="pageSize"
+                                        @change="resetToFirstPage"
+                                        class="page-size-select">
+                                    <option value="5">5 条</option>
+                                    <option value="10">10 条</option>
+                                    <option value="20">20 条</option>
+                                    <option value="50">50 条</option>
+                                    <option value="100">100 条</option>
+                                </select>
+                            </div>
+
+                            <div class="page-jump">
+                                <span>跳转到：</span>
+                                <input type="number"
+                                       :min="1"
+                                       :max="pageCount"
+                                       v-model.number="jumpPage"
+                                       @keyup.enter="goToPage(jumpPage)"
+                                       class="page-jump-input">
+                                <button @click="goToPage(jumpPage)" class="btn-secondary btn-small">
+                                    跳转
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="filteredTasks.length === 0" class="empty-state">
+                    <div class="empty-state-icon">
+                        <i class="fas fa-calendar-week"></i>
+                    </div>
+                    <h3>暂无7天内任务</h3>
+                    <p v-if="searchQuery || filterQuadrant || filterStatus">
+                        没有找到匹配的任务，请尝试调整筛选条件
+                    </p>
+                    <p v-else>
+                        未来7天还没有任务，点击右下角的"+"按钮开始添加任务吧！
+                    </p>
+                    <button @click="showTaskModal = true" class="btn-primary">
+                        <i class="fas fa-plus"></i> 创建第一个任务
+                    </button>
+                </div>
+            </div>
+
+            <button @click="showTaskModal = true" class="add-task-fab">
+                <i class="fas fa-plus"></i>
+            </button>
+
+            <app-footer>
+            </app-footer>
+        </div>
+    </div>
+
+    <div v-if="showTaskModal" class="modal-overlay" v-cloak>
+        <div class="modal">
+            <div class="modal-header">
+                <h3>{{ editingTask ? '编辑任务' : '添加新任务' }}</h3>
+                <button @click="closeTaskModal" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>任务标题 <span class="required">*</span></label>
+                    <input type="text" v-model="taskForm.title" placeholder="输入任务标题" ref="taskTitleInput">
+                </div>
+                <div class="form-group">
+                    <label>任务描述</label>
+                    <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述（可选）"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>所属象限 <span class="required">*</span></label>
+                        <div class="quadrant-selector">
+                            <div v-for="q in quadrants" :key="q.id"
+                                 class="quadrant-option"
+                                 :class="{ selected: taskForm.quadrant === q.id }"
+                                 @click="taskForm.quadrant = q.id">
+                                <div class="quadrant-icon" :class="'quadrant-' + q.id">
+                                    <i :class="q.icon"></i>
+                                </div>
+                                <span>{{ q.name }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>截止日期</label>
+                        <input type="date" v-model="taskForm.due_date">
+                    </div>
+                </div>
+
+                <div class="form-group" v-if="editingTask">
+                    <label class="checkbox-label">
+                        <input type="checkbox" v-model="taskForm.completed">
+                        <span class="checkbox-custom"></span>
+                        标记为已完成
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="closeTaskModal" class="btn-secondary">取消</button>
+                <button @click="saveTask" class="btn-primary">
+                    {{ editingTask ? '更新任务' : '添加任务' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<script src="{{ url_for('static', filename='js/footer.js') }}"></script>
+
+<script>
+new Vue({
+    el: '#taskWeekApp',
+    data: {
+        isAuthenticated: false,
+        currentUser: authInfo.user,
+        token: null,
+
+        weekTasks: [],
+        loadingTasks: {},
+
+        viewMode: 'table',
+
+        searchQuery: '',
+        filterQuadrant: '',
+        filterStatus: '',
+        sortBy: 'due_date',
+        sortOrder: 'asc',
+
+        showTaskModal: false,
+        editingTask: null,
+        taskForm: {
+            id: null,
+            title: '',
+            content: '',
+            quadrant: '1',
+            due_date: '',
+            completed: false
+        },
+
+        quadrants: [
+            {id: '1', name: '重要且紧急', icon: 'fas fa-exclamation-triangle'},
+            {id: '2', name: '重要不紧急', icon: 'fas fa-star'},
+            {id: '3', name: '紧急不重要', icon: 'fas fa-clock'},
+            {id: '4', name: '不紧急不重要', icon: 'fas fa-coffee'}
+        ],
+
+        currentPage: 1,
+        pageSize: 10,
+        jumpPage: 1
+    },
+    computed: {
+        filteredTasks() {
+            let tasks = this.weekTasks.slice();
+
+            if (this.searchQuery) {
+                const query = this.searchQuery.toLowerCase();
+                tasks = tasks.filter(task =>
+                    task.title.toLowerCase().includes(query) ||
+                    (task.content && task.content.toLowerCase().includes(query))
+                );
+            }
+
+            if (this.filterQuadrant) {
+                tasks = tasks.filter(task => task.quadrant === this.filterQuadrant);
+            }
+
+            if (this.filterStatus === 'completed') {
+                tasks = tasks.filter(task => task.completed);
+            } else if (this.filterStatus === 'active') {
+                tasks = tasks.filter(task => !task.completed);
+            }
+
+            tasks.sort((a, b) => {
+                let valueA, valueB;
+
+                switch (this.sortBy) {
+                    case 'due_date':
+                        valueA = a.due_date ? new Date(a.due_date) : new Date(0);
+                        valueB = b.due_date ? new Date(b.due_date) : new Date(0);
+                        break;
+                    case 'title':
+                        valueA = a.title.toLowerCase();
+                        valueB = b.title.toLowerCase();
+                        break;
+                    case 'quadrant':
+                        valueA = a.quadrant;
+                        valueB = b.quadrant;
+                        break;
+                    case 'created':
+                    default:
+                        valueA = new Date(a.created_at);
+                        valueB = new Date(b.created_at);
+                        break;
+                }
+
+                if (this.sortOrder === 'asc') {
+                    return valueA > valueB ? 1 : valueA < valueB ? -1 : 0;
+                } else {
+                    return valueA < valueB ? 1 : valueA > valueB ? -1 : 0;
+                }
+            });
+
+            return tasks;
+        },
+
+        completedCount() {
+            return this.weekTasks.filter(task => task.completed).length;
+        },
+
+        pendingCount() {
+            return this.weekTasks.filter(task => !task.completed).length;
+        },
+
+        completionRate() {
+            return this.weekTasks.length > 0 ? Math.round((this.completedCount / this.weekTasks.length) * 100) : 0;
+        },
+
+        pageCount() {
+            return Math.ceil(this.filteredTasks.length / this.pageSize);
+        },
+
+        paginatedTasks() {
+            const start = (this.currentPage - 1) * this.pageSize;
+            const end = start + this.pageSize;
+            return this.filteredTasks.slice(start, end);
+        },
+
+        startIndex() {
+            return (this.currentPage - 1) * this.pageSize;
+        },
+
+        endIndex() {
+            const end = this.currentPage * this.pageSize;
+            return end > this.filteredTasks.length ? this.filteredTasks.length : end;
+        },
+
+        visiblePages() {
+            const pages = [];
+            const totalPages = this.pageCount;
+            const current = this.currentPage;
+            const range = 2;
+
+            pages.push(1);
+
+            let start = Math.max(2, current - range);
+            let end = Math.min(totalPages - 1, current + range);
+
+            if (start > 2) {
+                pages.push('...');
+            }
+
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+
+            if (end < totalPages - 1) {
+                pages.push('...');
+            }
+
+            if (totalPages > 1) {
+                pages.push(totalPages);
+            }
+
+            return pages;
+        }
+    },
+    created() {
+        axios.defaults.headers.common['Authorization'] = `Bearer ${Auth.getToken()}`;
+        axios.defaults.baseURL = '/';
+        this.isAuthenticated = true;
+        this.loadWeekTasks();
+    },
+    mounted() {
+        this.showTaskModal = false;
+
+        this.$watch(() => this.showTaskModal, (val) => {
+            if (val) {
+                this.$nextTick(() => {
+                    const input = this.$refs.taskTitleInput;
+                    if (input) input.focus();
+                });
+            }
+        });
+
+        const savedViewMode = localStorage.getItem('weekTaskViewMode');
+        if (savedViewMode) this.viewMode = savedViewMode;
+    },
+    watch: {
+        viewMode(newVal) {
+            localStorage.setItem('weekTaskViewMode', newVal);
+        },
+        currentPage(newPage) {
+            this.jumpPage = newPage;
+        },
+        searchQuery() {
+            this.resetToFirstPage();
+        },
+        filterQuadrant() {
+            this.resetToFirstPage();
+        },
+        filterStatus() {
+            this.resetToFirstPage();
+        },
+        sortBy() {
+            this.resetToFirstPage();
+        },
+        sortOrder() {
+            this.resetToFirstPage();
+        }
+    },
+    methods: {
+        logout() {
+            Auth.logout();
+        },
+
+        async loadWeekTasks() {
+            try {
+                const response = await axios.get('/tasks/listtask/week');
+                if (response.data.code === 0) {
+                    this.weekTasks = response.data.data.tasks;
+                } else {
+                    window.showNotification('加载7天内任务失败: ' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('加载7天内任务失败:', error);
+                window.showNotification('加载7天内任务失败', 'error');
+            }
+        },
+
+        async toggleTaskCompletion(task) {
+            this.$set(this.loadingTasks, task.id, true);
+
+            try {
+                const updatedTask = {
+                    ...task,
+                    completed: !task.completed
+                };
+
+                await axios.put(`/tasks/updatetask/${task.id}`, updatedTask);
+
+                const index = this.weekTasks.findIndex(t => t.id === task.id);
+                if (index !== -1) {
+                    this.$set(this.weekTasks, index, updatedTask);
+                }
+
+                const status = updatedTask.completed ? '已完成' : '未完成';
+                window.showNotification(`任务"${task.title}"已标记为${status}`, 'success');
+
+            } catch (error) {
+                console.error('更新任务状态失败:', error);
+                window.showNotification('更新任务状态失败', 'error');
+                await this.loadWeekTasks();
+            } finally {
+                this.$set(this.loadingTasks, task.id, false);
+            }
+        },
+
+        editTask(task) {
+            this.editingTask = task;
+            this.taskForm = {
+                id: task.id,
+                title: task.title,
+                content: task.content || '',
+                quadrant: task.quadrant,
+                due_date: this.formatDate(task.due_date) || '',
+                completed: task.completed
+            };
+            this.showTaskModal = true;
+        },
+
+        async deleteTask(taskId) {
+            if (!confirm('确定要删除这个任务吗？')) return;
+
+            try {
+                await axios.delete(`/tasks/deletetask/${taskId}`);
+                await this.loadWeekTasks();
+                window.showNotification('任务删除成功', 'success');
+            } catch (error) {
+                console.error('删除任务失败:', error);
+                window.showNotification('删除任务失败', 'error');
+            }
+        },
+
+        async saveTask() {
+            try {
+                if (!this.taskForm.title.trim()) {
+                    window.showNotification('请输入任务标题', 'warning');
+                    return;
+                }
+
+                if (this.editingTask) {
+                    await axios.put(`/tasks/updatetask/${this.taskForm.id}`, this.taskForm);
+                    window.showNotification('任务更新成功', 'success');
+                } else {
+                    await axios.post('/tasks/inserttask', this.taskForm);
+                    window.showNotification('任务添加成功', 'success');
+                }
+
+                await this.loadWeekTasks();
+                this.closeTaskModal();
+
+            } catch (error) {
+                console.error('保存任务失败:', error);
+                window.showNotification('保存任务失败: ' + (error.response?.data?.message || '未知错误'), 'error');
+            }
+        },
+
+        closeTaskModal() {
+            this.showTaskModal = false;
+            this.editingTask = null;
+            this.taskForm = {
+                id: null,
+                title: '',
+                content: '',
+                quadrant: '1',
+                due_date: '',
+                completed: false
+            };
+        },
+
+        getQuadrantName(quadrant) {
+            const quadrantNames = {
+                '1': '重要且紧急',
+                '2': '重要不紧急',
+                '3': '紧急不重要',
+                '4': '不紧急不重要'
+            };
+            return quadrantNames[quadrant] || '';
+        },
+
+        getQuadrantIcon(quadrant) {
+            const quadrantIcons = {
+                '1': 'fas fa-exclamation-triangle',
+                '2': 'fas fa-star',
+                '3': 'fas fa-clock',
+                '4': 'fas fa-coffee'
+            };
+            return quadrantIcons[quadrant] || 'fas fa-question-circle';
+        },
+
+        formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        },
+
+        isOverdue(dueDate) {
+            if (!dueDate) return false;
+            const today = new Date();
+            const due = new Date(dueDate);
+            return due < today && due.toDateString() !== today.toDateString();
+        },
+
+        isTaskLoading(taskId) {
+            return this.loadingTasks[taskId] || false;
+        },
+
+        goToPage(page) {
+            if (page >= 1 && page <= this.pageCount && page !== this.currentPage) {
+                this.currentPage = page;
+                this.scrollToTop();
+            }
+        },
+
+        resetToFirstPage() {
+            this.currentPage = 1;
+            this.pageSize = parseInt(this.pageSize) || 10;
+            this.jumpPage = 1;
+        },
+
+        scrollToTop() {
+            window.scrollTo({
+                top: document.querySelector('.tasks-list-area').offsetTop - 100,
+                behavior: 'smooth'
+            });
+        },
+
+        toggleSort(field) {
+            if (this.sortBy === field) {
+                this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
+            } else {
+                this.sortBy = field;
+                this.sortOrder = 'asc';
+            }
+        },
+
+        resetFilters() {
+            this.searchQuery = '';
+            this.filterQuadrant = '';
+            this.filterStatus = '';
+            this.sortBy = 'due_date';
+            this.sortOrder = 'asc';
+            this.resetToFirstPage();
+        },
+
+        exportToCSV() {
+            const data = this.filteredTasks.map(task => ({
+                任务名称: task.title,
+                任务描述: task.content || '',
+                所属象限: this.getQuadrantName(task.quadrant),
+                截止日期: task.due_date ? this.formatDate(task.due_date) : '无',
+                完成状态: task.completed ? '已完成' : '未完成',
+                创建时间: this.formatDate(task.created_at)
+            }));
+
+            if (data.length === 0) {
+                window.showNotification('没有数据可以导出', 'info');
+                return;
+            }
+
+            const headers = Object.keys(data[0]);
+            const csvRows = [
+                headers.join(','),
+                ...data.map(row => headers.map(header => `"${row[header]}"`).join(','))
+            ];
+
+            const csvString = csvRows.join('\n');
+            const blob = new Blob(['\ufeff' + csvString], {type: 'text/csv;charset=utf-8;'});
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+
+            link.setAttribute('href', url);
+            link.setAttribute('download', `7天内任务_${new Date().toISOString().slice(0, 10)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            window.showNotification(`已导出 ${data.length} 条任务`, 'success');
+        }
+    }
+});
+</script>
+</body>
+</html>

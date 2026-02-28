@@ -1,0 +1,1770 @@
+"""
+
+
+动态模块路由
+
+
+"""
+
+
+
+
+
+import datetime
+
+
+import os
+
+
+import uuid
+
+
+import json
+
+
+from flask import Blueprint, request, jsonify, render_template, current_app
+
+
+from werkzeug.utils import secure_filename
+
+
+from config.database import BaseMySql
+
+
+from common.auth.decorators import token_required
+
+
+from modules.web.mood.mood_services import MoodService
+
+
+
+
+
+bp = Blueprint('mood', __name__, url_prefix='/mood', template_folder='templates')
+
+
+mood_service = MoodService()
+
+
+db = BaseMySql()
+
+
+
+
+
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp'}
+
+
+
+
+
+FORBIDDEN_WORDS = [
+
+
+    '傻逼', '操你妈', '妈的', '死全家', '杀全家', '去死', '操你', '他妈',
+
+
+    '傻B', 'SB', '傻b', '草泥马', '法轮', '法轮功', '邪教',
+
+
+    '毒品', '冰毒', '海洛因', '大麻', '摇头丸', 'K粉', '麻古',
+
+
+    '赌博', '赌球', '博彩', '六合彩', '时时彩', '百家乐', '轮盘',
+
+
+    '色情', '黄色', '裸聊', '性交', '做爱', '卖淫', '嫖娼',
+
+
+    '诈骗', '骗钱', '钓鱼', '黑客', '木马', '病毒', '盗号',
+
+
+    '恐怖', '爆炸', '炸弹', '砍杀', '血腥', '暴力', '杀人',
+
+
+    '自杀', '自残', '跳楼', '割腕', '上吊', '服毒',
+
+
+    '卖枪', '买枪', '枪支', '弹药', '炸药', '雷管'
+
+
+]
+
+
+
+
+
+
+
+
+def check_forbidden_words(content):
+
+
+    """检查内容是否包含违禁词"""
+
+
+    if not content:
+
+
+        return False, None
+
+
+    
+
+
+    content_lower = content.lower()
+
+
+    for word in FORBIDDEN_WORDS:
+
+
+        if word.lower() in content_lower:
+
+
+            return True, word
+
+
+    return False, None
+
+
+
+
+
+
+
+
+def allowed_file(filename):
+
+
+    """检查文件类型是否允许"""
+
+
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+
+
+
+
+
+
+def save_image(file):
+
+
+    """保存图片到服务器"""
+
+
+    if file and allowed_file(file.filename):
+
+
+        filename = secure_filename(file.filename)
+
+
+        ext = filename.rsplit('.', 1)[1].lower()
+
+
+        unique_filename = f"{uuid.uuid4().hex}.{ext}"
+
+
+
+
+
+        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'images')
+
+
+        os.makedirs(upload_folder, exist_ok=True)
+
+
+
+
+
+        filepath = os.path.join(upload_folder, unique_filename)
+
+
+        file.save(filepath)
+
+
+
+
+
+        return f"/static/uploads/images/{unique_filename}"
+
+
+    return None
+
+
+
+
+
+
+
+
+def increment_view_count(mood_id, user_id):
+
+
+    """增加动态浏览次数"""
+
+
+    try:
+
+
+        last_id = db.insert('mood_views', {
+
+
+            'mood_id': mood_id,
+
+
+            'user_id': user_id,
+
+
+            'created_at': datetime.datetime.now()
+
+
+        }, ignore_duplicate=True)
+
+
+        
+
+
+        if last_id > 0:
+
+
+            db.increment('mood', 'views', where='id = %s', where_params=(mood_id,))
+
+
+            return True
+
+
+        return False
+
+
+    except Exception as e:
+
+
+        print(f"增加浏览次数失败: {str(e)}")
+
+
+        return False
+
+
+
+
+
+
+
+
+def build_mood_data(mood, current_user_id):
+
+
+    """构建动态数据"""
+
+
+    images = []
+
+
+    if mood.get('images'):
+
+
+        try:
+
+
+            images = json.loads(mood['images'])
+
+
+        except json.JSONDecodeError:
+
+
+            try:
+
+
+                images = eval(mood['images']) if mood['images'] else []
+
+
+            except:
+
+
+                images = []
+
+
+    elif isinstance(mood.get('images'), list):
+
+
+        images = mood['images']
+
+
+    else:
+
+
+        images = []
+
+
+
+
+
+    comments = db.select_join(
+
+
+        table='mood_comments mc',
+
+
+        joins=[{'table': 'users u', 'on': 'mc.user_id = u.id', 'type': 'LEFT'}],
+
+
+        fields='mc.*, u.username, u.avatar',
+
+
+        where='mc.mood_id = %s',
+
+
+        where_params=(mood['id'],),
+
+
+        order_by='mc.created_at ASC',
+
+
+        limit=10
+
+
+    )
+
+
+
+
+
+    return {
+
+
+        'id': mood['id'],
+
+
+        'content': mood['content'],
+
+
+        'images': images,
+
+
+        'location': mood.get('location', ''),
+
+
+        'visibility': mood.get('visibility', 'public'),
+
+
+        'created_at': mood['created_at'].isoformat() if mood.get('created_at') and hasattr(mood['created_at'], 'isoformat') else mood.get('created_at'),
+
+
+        'updated_at': mood['updated_at'].isoformat() if mood.get('updated_at') and hasattr(mood['updated_at'], 'isoformat') else mood.get('updated_at'),
+
+
+        'user_id': mood['user_id'],
+
+
+        'username': mood['username'],
+
+
+        'avatar': mood['avatar'],
+
+
+        'email': mood['email'],
+
+
+        'likes': mood.get('likes', 0) or 0,
+
+
+        'is_liked': bool(mood.get('is_liked', 0)),
+
+
+        'comments_count': mood.get('comments', 0) or 0,
+
+
+        'views': mood.get('views', 0) or 0,
+
+
+        'comments': comments
+
+
+    }
+
+
+
+
+
+
+
+
+@bp.route('/index')
+
+
+def index():
+
+
+    """首页"""
+
+
+    return render_template('moodlist.html')
+
+
+
+
+
+
+
+
+@bp.route('/listmood', methods=['GET'])
+
+
+@token_required
+
+
+def get_mood(current_user):
+
+
+    """获取心情列表（支持分页）"""
+
+
+    try:
+
+
+        userid = request.args.get('userid', type=int)
+
+
+        current_user_id = current_user['id']
+
+
+
+
+
+        page = request.args.get('page', 1, type=int)
+
+
+        page_size = request.args.get('pageSize', 10, type=int)
+
+
+        offset = (page - 1) * page_size
+
+
+
+
+
+        if userid:
+
+
+            query = '''
+
+
+                    SELECT m.*,
+
+
+                           u.username,
+
+
+                           u.avatar,
+
+
+                           u.email,
+
+
+                           EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+
+
+                    FROM mood m
+
+
+                             LEFT JOIN users u ON m.user_id = u.id
+
+
+                    WHERE m.user_id = %s
+
+
+                      AND (
+
+
+                          %s = %s
+
+
+                          OR (
+
+
+                              EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+
+
+                              AND m.visibility IN ('public', 'friends')
+
+
+                          )
+
+
+                          OR (
+
+
+                              NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+
+
+                              AND m.visibility = 'public'
+
+
+                          )
+
+
+                      )
+
+
+                    ORDER BY m.created_at DESC
+
+
+                        LIMIT %s
+
+
+                        OFFSET %s
+
+
+                    '''
+
+
+
+
+
+            moods = db.query(query, (
+
+
+                current_user_id,
+
+
+                userid,
+
+
+                current_user_id,
+
+
+                userid,
+
+
+                current_user_id,
+
+
+                userid,
+
+
+                current_user_id,
+
+
+                userid,
+
+
+                page_size + 1,
+
+
+                offset
+
+
+            ))
+
+
+        else:
+
+
+            query = '''
+
+
+                    SELECT m.*,
+
+
+                           u.username,
+
+
+                           u.avatar,
+
+
+                           u.email,
+
+
+                           EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+
+
+                    FROM mood m
+
+
+                             LEFT JOIN users u ON m.user_id = u.id
+
+
+                    WHERE (
+
+
+                          m.user_id = %s
+
+
+                          OR (
+
+
+                              EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+
+
+                              AND m.visibility IN ('public', 'friends')
+
+
+                          )
+
+
+                          OR (
+
+
+                              NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = m.user_id AND status = 'accepted')
+
+
+                              AND m.visibility = 'public'
+
+
+                          )
+
+
+                      )
+
+
+                    ORDER BY m.created_at DESC
+
+
+                        LIMIT %s
+
+
+                        OFFSET %s
+
+
+                    '''
+
+
+
+
+
+            moods = db.query(query, (
+
+
+                current_user_id,
+
+
+                current_user_id,
+
+
+                current_user_id,
+
+
+                current_user_id,
+
+
+                page_size + 1,
+
+
+                offset
+
+
+            ))
+
+
+
+
+
+        has_more = len(moods) > page_size
+
+
+        if has_more:
+
+
+            moods = moods[:page_size]
+
+
+
+
+
+        for mood in moods:
+
+
+            increment_view_count(mood['id'], current_user_id)
+
+
+
+
+
+        result = [build_mood_data(mood, current_user_id) for mood in moods]
+
+
+
+
+
+        return jsonify({
+
+
+            'code': 0,
+
+
+            'message': 'success',
+
+
+            'data': {
+
+
+                'moods': result,
+
+
+                'has_more': has_more
+
+
+            }
+
+
+        })
+
+
+    except Exception as e:
+
+
+        return jsonify({
+
+
+            'code': 500,
+
+
+            'message': f'获取心情列表失败: {str(e)}',
+
+
+            'data': {'moods': [], 'has_more': False}
+
+
+        }), 500
+
+
+
+
+
+
+
+
+@bp.route('/visit', methods=['GET'])
+
+
+@token_required
+
+
+def get_visit_mood(current_user):
+
+
+    """访问其他用户主页的心情"""
+
+
+    try:
+
+
+        visited_user_id = request.args.get('userid', current_user['id'], type=int)
+
+
+        current_user_id = current_user['id']
+
+
+
+
+
+        page = request.args.get('page', 1, type=int)
+
+
+        page_size = request.args.get('pageSize', 10, type=int)
+
+
+        offset = (page - 1) * page_size
+
+
+
+
+
+        query = '''
+
+
+                SELECT m.*,
+
+
+                       u.username,
+
+
+                       u.avatar,
+
+
+                       u.email,
+
+
+                       EXISTS(SELECT 1 FROM mood_likes WHERE mood_id = m.id AND user_id = %s) as is_liked
+
+
+                FROM mood m
+
+
+                         LEFT JOIN users u ON m.user_id = u.id
+
+
+                WHERE m.user_id = %s
+
+
+                  AND (
+
+
+                      %s = %s
+
+
+                      OR (
+
+
+                          EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+
+
+                          AND m.visibility IN ('public', 'friends')
+
+
+                      )
+
+
+                      OR (
+
+
+                          NOT EXISTS(SELECT 1 FROM user_friends WHERE user_id = %s AND friend_id = %s AND status = 'accepted')
+
+
+                          AND m.visibility = 'public'
+
+
+                      )
+
+
+                  )
+
+
+                ORDER BY m.created_at DESC
+
+
+                    LIMIT %s
+
+
+                OFFSET %s
+
+
+                '''
+
+
+
+
+
+        moods = db.query(query, (
+
+
+            current_user_id,
+
+
+            visited_user_id,
+
+
+            current_user_id,
+
+
+            visited_user_id,
+
+
+            current_user_id,
+
+
+            visited_user_id,
+
+
+            current_user_id,
+
+
+            visited_user_id,
+
+
+            page_size + 1,
+
+
+            offset
+
+
+        ))
+
+
+
+
+
+        has_more = len(moods) > page_size
+
+
+        if has_more:
+
+
+            moods = moods[:page_size]
+
+
+
+
+
+        for mood in moods:
+
+
+            increment_view_count(mood['id'], current_user_id)
+
+
+
+
+
+        result = [build_mood_data(mood, current_user_id) for mood in moods]
+
+
+
+
+
+        return jsonify({
+
+
+            'code': 0,
+
+
+            'message': 'success',
+
+
+            'data': {
+
+
+                'moods': result,
+
+
+                'has_more': has_more
+
+
+            }
+
+
+        })
+
+
+    except Exception as e:
+
+
+        return jsonify({
+
+
+            'code': 500,
+
+
+            'message': f'获取心情列表失败: {str(e)}',
+
+
+            'data': {'moods': [], 'has_more': False}
+
+
+        }), 500
+
+
+
+
+
+
+
+
+@bp.route('/insertmood', methods=['POST'])
+
+
+@token_required
+
+
+def create_mood(current_user):
+
+
+    """创建心情"""
+
+
+    try:
+
+
+        user_id = current_user['id']
+
+
+
+
+
+        content = request.form.get('content', '').strip()
+
+
+        location = request.form.get('location', '')
+
+
+        visibility = request.form.get('visibility', 'public')
+
+
+
+
+
+        if not content:
+
+
+            return jsonify({
+
+
+                'code': 400,
+
+
+                'message': '心情内容不能为空',
+
+
+                'data': None
+
+
+            }), 400
+
+
+
+
+
+        has_forbidden, forbidden_word = check_forbidden_words(content)
+
+
+        if has_forbidden:
+
+
+            return jsonify({
+
+
+                'code': 400,
+
+
+                'message': f'内容包含违禁词"{forbidden_word}"，请修改后重新提交',
+
+
+                'data': None
+
+
+            }), 400
+
+
+
+
+
+        image_urls = []
+
+
+
+
+
+        files = []
+
+
+        for file_key in request.files:
+
+
+            file_list = request.files.getlist(file_key)
+
+
+            files.extend(file_list)
+
+
+
+
+
+        if not files and 'images' in request.files:
+
+
+            files = request.files.getlist('images')
+
+
+
+
+
+        for file in files:
+
+
+            if file and file.filename:
+
+
+                image_url = save_image(file)
+
+
+                if image_url:
+
+
+                    image_urls.append(image_url)
+
+
+
+
+
+        uploaded_images = request.form.get('uploaded_images', '')
+
+
+        if uploaded_images:
+
+
+            try:
+
+
+                uploaded_list = json.loads(uploaded_images)
+
+
+                if isinstance(uploaded_list, list):
+
+
+                    image_urls.extend(uploaded_list)
+
+
+            except:
+
+
+                pass
+
+
+
+
+
+        mood_data = {
+
+
+            'content': content,
+
+
+            'images': json.dumps(image_urls) if image_urls else None,
+
+
+            'location': location if location else None,
+
+
+            'visibility': visibility,
+
+
+            'user_id': user_id,
+
+
+            'likes': 0,
+
+
+            'comments': 0,
+
+
+            'created_at': datetime.datetime.now(),
+
+
+            'updated_at': datetime.datetime.now()
+
+
+        }
+
+
+
+
+
+        result = mood_service.create_mood(user_id, mood_data)
+
+
+
+
+
+        if result['code'] != 0:
+
+
+            return jsonify(result), 400
+
+
+
+
+
+        mood_id = result['data']['mood']['id']
+
+
+
+
+
+        try:
+
+
+            from modules.web.achievements.achievements_services import AchievementsService; achievements_service = AchievementsService(); record_mood_post_achievement = achievements_service.record_mood_post_achievement
+
+
+            record_mood_post_achievement(user_id)
+
+
+        except Exception as e:
+
+
+            print(f"记录发布动态成就失败: {str(e)}")
+
+
+
+
+
+        user_info = db.select_one('users', fields=['username', 'avatar', 'email'], where='id = %s', where_params=(user_id,))
+
+
+
+
+
+        if user_info:
+
+
+            result['data']['mood'].update(user_info)
+
+
+
+
+
+        result['data']['mood']['is_liked'] = False
+
+
+        result['data']['mood']['comments'] = []
+
+
+
+
+
+        if 'images' in result['data']['mood'] and result['data']['mood']['images']:
+
+
+            result['data']['mood']['images'] = json.loads(result['data']['mood']['images'])
+
+
+        else:
+
+
+            result['data']['mood']['images'] = []
+
+
+
+
+
+        return jsonify(result)
+
+
+
+
+
+    except Exception as e:
+
+
+        return jsonify({
+
+
+            'code': 500,
+
+
+            'message': f'发布失败: {str(e)}',
+
+
+            'data': None
+
+
+        }), 500
+
+
+
+
+
+
+
+
+@bp.route('/updatemood/<int:mood_id>', methods=['PUT'])
+
+
+@token_required
+
+
+def update_mood(current_user, mood_id):
+
+
+    """更新心情"""
+
+
+    try:
+
+
+        user_id = current_user['id']
+
+
+
+
+
+        mood = db.select_one('mood', where='id = %s AND user_id = %s', where_params=(mood_id, user_id))
+
+
+        if not mood:
+
+
+            return jsonify({
+
+
+                'code': 404,
+
+
+                'message': '心情不存在',
+
+
+                'data': None
+
+
+            }), 404
+
+
+
+
+
+        data = request.get_json()
+
+
+
+
+
+        new_content = data.get('content', mood['content'])
+
+
+        has_forbidden, forbidden_word = check_forbidden_words(new_content)
+
+
+        if has_forbidden:
+
+
+            return jsonify({
+
+
+                'code': 400,
+
+
+                'message': f'内容包含违禁词"{forbidden_word}"，请修改后重新提交',
+
+
+                'data': None
+
+
+            }), 400
+
+
+
+
+
+        update_data = {
+
+
+            'content': new_content,
+
+
+            'location': data.get('location', mood['location']),
+
+
+            'visibility': data.get('visibility', mood['visibility']),
+
+
+            'updated_at': datetime.datetime.now()
+
+
+        }
+
+
+
+
+
+        result = mood_service.update_mood(mood_id, user_id, update_data)
+
+
+        return jsonify(result)
+
+
+
+
+
+    except Exception as e:
+
+
+        return jsonify({
+
+
+            'code': 500,
+
+
+            'message': f'更新失败: {str(e)}',
+
+
+            'data': None
+
+
+        }), 500
+
+
+
+
+
+
+
+
+@bp.route('/deletemood/<int:mood_id>', methods=['DELETE'])
+
+
+@token_required
+
+
+def delete_mood(current_user, mood_id):
+
+
+    """删除心情"""
+
+
+    user_id = current_user['id']
+
+
+    result = mood_service.delete_mood(mood_id, user_id)
+
+
+    return jsonify(result)
+
+
+
+
+
+
+
+
+@bp.route('/insertlike/<int:mood_id>', methods=['POST'])
+
+
+@token_required
+
+
+def like_mood(current_user, mood_id):
+
+
+    """点赞心情"""
+
+
+    try:
+
+
+        user_id = current_user['id']
+
+
+
+
+
+        existing_like = db.select_one(
+
+
+            'mood_likes',
+
+
+            where='mood_id = %s AND user_id = %s',
+
+
+            where_params=(mood_id, user_id)
+
+
+        )
+
+
+
+
+
+        if existing_like:
+
+
+            db.delete_one('mood_likes', where='mood_id = %s AND user_id = %s', where_params=(mood_id, user_id))
+
+
+            db.increment('mood', 'likes', where='id = %s', where_params=(mood_id,), decrement=True)
+
+
+            return jsonify({'code': 0, 'message': '取消点赞', 'data': {'is_liked': False}})
+
+
+        else:
+
+
+            db.insert('mood_likes', {'mood_id': mood_id, 'user_id': user_id, 'created_at': datetime.datetime.now()})
+
+
+            db.increment('mood', 'likes', where='id = %s', where_params=(mood_id,))
+
+
+            return jsonify({'code': 0, 'message': '点赞成功', 'data': {'is_liked': True}})
+
+
+    except Exception as e:
+
+
+        return jsonify({'code': 500, 'message': f'操作失败: {str(e)}'}), 500
+
+
+
+
+
+
+
+
+@bp.route('/insertcomment/<int:mood_id>', methods=['POST'])
+
+
+@token_required
+
+
+def comment_mood(current_user, mood_id):
+
+
+    """评论心情"""
+
+
+    try:
+
+
+        user_id = current_user['id']
+
+
+        data = request.get_json()
+
+
+
+
+
+        content = data.get('content', '').strip()
+
+
+        if not content:
+
+
+            return jsonify({'code': 400, 'message': '评论内容不能为空'}), 400
+
+
+
+
+
+        has_forbidden, forbidden_word = check_forbidden_words(content)
+
+
+        if has_forbidden:
+
+
+            return jsonify({'code': 400, 'message': f'内容包含违禁词"{forbidden_word}"'}), 400
+
+
+
+
+
+        comment = {
+
+
+            'mood_id': mood_id,
+
+
+            'user_id': user_id,
+
+
+            'content': content,
+
+
+            'created_at': datetime.datetime.now()
+
+
+        }
+
+
+
+
+
+        comment_id = db.insert('mood_comments', comment)
+
+
+        db.increment('mood', 'comments', where='id = %s', where_params=(mood_id,))
+
+
+
+
+
+        user_info = db.select_one('users', fields=['username', 'avatar'], where='id = %s', where_params=(user_id,))
+
+
+        if user_info:
+
+
+            comment.update(user_info)
+
+
+        comment['id'] = comment_id
+
+
+
+
+
+        return jsonify({'code': 0, 'message': '评论成功', 'data': comment})
+
+
+    except Exception as e:
+
+
+        return jsonify({'code': 500, 'message': f'评论失败: {str(e)}'}), 500
+
+
+
+
+
+
+
+
+@bp.route('/listcomment/<int:mood_id>', methods=['GET'])
+
+
+def get_comments(mood_id):
+
+
+    """获取心情评论"""
+
+
+    try:
+
+
+        page = request.args.get('page', 1, type=int)
+
+
+        page_size = request.args.get('pageSize', 10, type=int)
+
+
+        offset = (page - 1) * page_size
+
+
+
+
+
+        comments = db.select_join(
+
+
+            table='mood_comments mc',
+
+
+            joins=[{'table': 'users u', 'on': 'mc.user_id = u.id', 'type': 'LEFT'}],
+
+
+            fields='mc.*, u.username, u.avatar',
+
+
+            where='mc.mood_id = %s',
+
+
+            where_params=(mood_id,),
+
+
+            order_by='mc.created_at DESC',
+
+
+            limit=page_size,
+
+
+            offset=offset
+
+
+        )
+
+
+
+
+
+        has_more = len(comments) > page_size
+
+
+        if has_more:
+
+
+            comments = comments[:page_size]
+
+
+
+
+
+        return jsonify({
+
+
+            'code': 0,
+
+
+            'message': 'success',
+
+
+            'data': {
+
+
+                'comments': comments,
+
+
+                'has_more': has_more
+
+
+            }
+
+
+        })
+
+
+    except Exception as e:
+
+
+        return jsonify({
+
+
+            'code': 500,
+
+
+            'message': f'获取评论失败: {str(e)}',
+
+
+            'data': {'comments': [], 'has_more': False}
+
+
+        }), 500
+
+
+
+
+
+
+
+
+@bp.route('/deletecomment/<int:comment_id>', methods=['DELETE'])
+
+
+@token_required
+
+
+def delete_comment(current_user, comment_id):
+
+
+    """删除评论"""
+
+
+    try:
+
+
+        user_id = current_user['id']
+
+
+
+
+
+        comment = db.select_one('mood_comments', where='id = %s AND user_id = %s', where_params=(comment_id, user_id))
+
+
+        if not comment:
+
+
+            return jsonify({'code': 404, 'message': '评论不存在'}), 404
+
+
+
+
+
+        db.delete_one('mood_comments', where='id = %s', where_params=(comment_id,))
+
+
+        db.increment('mood', 'comments', where='id = %s', where_params=(comment['mood_id'],), decrement=True)
+
+
+
+
+
+        return jsonify({'code': 0, 'message': '删除成功'})
+
+
+    except Exception as e:
+
+
+        return jsonify({'code': 500, 'message': f'删除失败: {str(e)}'}), 500
+
+

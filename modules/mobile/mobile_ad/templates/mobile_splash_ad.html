@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>开屏广告</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #000;
+            overflow: hidden;
+        }
+
+        #splashAdApp {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .splash-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: #000;
+        }
+
+        .ad-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .splash-slider {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .splash-slide {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .splash-slide.active {
+            opacity: 1;
+        }
+
+        .splash-slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .skip-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .skip-button:hover {
+            background: rgba(0, 0, 0, 0.7);
+        }
+
+        .skip-button:active {
+            transform: scale(0.95);
+        }
+
+        .countdown {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        .countdown span {
+            color: #4CAF50;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .ad-link {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+        }
+
+        .loading i {
+            margin-right: 10px;
+            font-size: 24px;
+        }
+
+        .no-ad {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+            }
+            to {
+                opacity: 0;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .fade-out {
+            animation: fadeOut 0.5s ease-out forwards;
+        }
+
+        @media (max-width: 480px) {
+            .skip-button {
+                padding: 8px 16px;
+                font-size: 13px;
+            }
+
+            .countdown {
+                padding: 8px 16px;
+                font-size: 13px;
+            }
+
+            .countdown span {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% raw %}
+    <div id="splashAdApp" v-cloak>
+        <div class="splash-container" :class="{ 'fade-in': showAd, 'fade-out': !showAd }">
+            <div v-if="loading" class="loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                加载中...
+            </div>
+            
+            <div v-else-if="ad" class="ad-content">
+                <a :href="ad.link_url || 'javascript:void(0)'" 
+                   class="ad-link"
+                   @click="handleAdClick"
+                   target="_blank">
+                </a>
+                
+                <img :src="ad.image_url" 
+                     :alt="ad.title" 
+                     class="ad-image"
+                     @load="onImageLoad">
+                
+                <div class="countdown" v-if="countdown > 0">
+                    跳过 <span>{{ countdown }}</span> 秒
+                </div>
+                
+                <button class="skip-button" 
+                        @click="handleSkip"
+                        v-if="countdown <= 0 || canSkip">
+                    跳过
+                </button>
+            </div>
+            
+            <div v-else-if="defaultImages && defaultImages.length > 0" class="splash-slider">
+                <div v-for="(image, index) in defaultImages" 
+                     :key="index"
+                     class="splash-slide"
+                     :class="{ 'active': currentSlide === index }">
+                    <a :href="image.link_url || 'javascript:void(0)'" 
+                       class="ad-link"
+                       @click="handleDefaultClick(image)">
+                    </a>
+                    <img :src="image.image_url" :alt="image.title">
+                </div>
+                
+                <div class="countdown" v-if="countdown > 0">
+                    跳过 <span>{{ countdown }}</span> 秒
+                </div>
+                
+                <button class="skip-button" 
+                        @click="handleSkip"
+                        v-if="countdown <= 0 || canSkip">
+                    跳过
+                </button>
+            </div>
+            
+            <div v-else class="no-ad">
+                <i class="fas fa-times-circle"></i>
+                暂无广告
+            </div>
+        </div>
+    </div>
+    {% endraw %}
+    <script src="/static/js/lib/vue.js"></script>
+    <script src="/static/js/lib/axios.min.js"></script>
+    <script>
+        const app = new Vue({
+            el: '#splashAdApp',
+            data: {
+                ad: null,
+                defaultImages: [],
+                loading: true,
+                showAd: false,
+                countdown: 5,
+                canSkip: false,
+                timer: null,
+                countdownTimer: null,
+                slideTimer: null,
+                currentSlide: 0,
+                userId: null
+            },
+            mounted() {
+                this.loadSplashAd();
+                this.userId = this.getUserId();
+            },
+            beforeDestroy() {
+                this.clearTimers();
+            },
+            methods: {
+                async loadSplashAd() {
+                    try {
+                        const params = { user_id: this.userId };
+                        const response = await axios.get('/mobile/ad/splash/data', { params });
+                        
+                        if (response.data.code === 0) {
+                            this.ad = response.data.data.ad;
+                            this.defaultImages = response.data.data.default_images || [];
+                            this.loading = false;
+                            
+                            if (this.ad) {
+                                this.showAd = true;
+                                this.startCountdown();
+                            } else if (this.defaultImages.length > 0) {
+                                this.showAd = true;
+                                this.startCountdown();
+                                this.startSlideShow();
+                            } else {
+                                this.redirectToHome();
+                            }
+                        }
+                    } catch (error) {
+                        console.error('加载开屏广告失败:', error);
+                        this.redirectToHome();
+                    }
+                },
+                startCountdown() {
+                    this.countdown = 5;
+                    this.canSkip = false;
+                    
+                    this.countdownTimer = setInterval(() => {
+                        this.countdown--;
+                        
+                        if (this.countdown <= 0) {
+                            this.canSkip = true;
+                            clearInterval(this.countdownTimer);
+                            this.autoRedirect();
+                        }
+                    }, 1000);
+                },
+                autoRedirect() {
+                    this.timer = setTimeout(() => {
+                        this.handleSkip();
+                    }, 1000);
+                },
+                startSlideShow() {
+                    if (this.defaultImages.length > 1) {
+                        this.slideTimer = setInterval(() => {
+                            this.currentSlide = (this.currentSlide + 1) % this.defaultImages.length;
+                        }, 2000);
+                    }
+                },
+                handleSkip() {
+                    this.clearTimers();
+                    this.showAd = false;
+                    
+                    setTimeout(() => {
+                        this.redirectToHome();
+                    }, 500);
+                },
+                handleAdClick() {
+                    if (this.ad) {
+                        this.recordClick();
+                    }
+                },
+                handleDefaultClick(image) {
+                    if (image.link_url) {
+                        window.location.href = image.link_url;
+                    }
+                },
+                async recordClick() {
+                    try {
+                        await axios.post('/mobile/ad/click', {
+                            ad_id: this.ad.id,
+                            user_id: this.userId
+                        });
+                    } catch (error) {
+                        console.error('记录广告点击失败:', error);
+                    }
+                },
+                onImageLoad() {
+                    this.loading = false;
+                },
+                clearTimers() {
+                    if (this.countdownTimer) {
+                        clearInterval(this.countdownTimer);
+                        this.countdownTimer = null;
+                    }
+                    if (this.timer) {
+                        clearTimeout(this.timer);
+                        this.timer = null;
+                    }
+                    if (this.slideTimer) {
+                        clearInterval(this.slideTimer);
+                        this.slideTimer = null;
+                    }
+                },
+                redirectToHome() {
+                    const redirectUrl = new URLSearchParams(window.location.search).get('redirect') || '/mobile/tasks';
+                    window.location.href = redirectUrl;
+                },
+                getUserId() {
+                    const token = localStorage.getItem('token');
+                    if (token) {
+                        try {
+                            const payload = JSON.parse(atob(token.split('.')[1]));
+                            return payload.user_id;
+                        } catch (e) {
+                            return null;
+                        }
+                    }
+                    return null;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

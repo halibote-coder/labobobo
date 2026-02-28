@@ -1,0 +1,87 @@
+﻿python.exe : test_forgot_password (tests.test_web_auth.TestWebAuth.tes
+t_forgot_password)
+所在位置 行:1 字符: 1
++ & e:\PythonProject\labobo\.venv\Scripts\python.exe tests\run_all_tes
+t ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~
+    + CategoryInfo          : NotSpecified: (test_forgot_pas...orgot_ 
+   password):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+测试忘记密码 ... FAIL
+test_login_invalid_credentials (tests.test_web_auth.TestWebAuth.test_l
+ogin_invalid_credentials)
+测试无效凭据登录 ... ok
+test_login_success (tests.test_web_auth.TestWebAuth.test_login_success
+)
+测试成功登录 ... ok
+test_register_success (tests.test_web_auth.TestWebAuth.test_register_s
+uccess)
+测试成功注册 ... ok
+test_reset_password (tests.test_web_auth.TestWebAuth.test_reset_passwo
+rd)
+测试重置密码 ... FAIL
+test_follow_user (tests.test_web_user.TestWebUser.test_follow_user)
+测试关注用户 ... FAIL
+test_get_followers (tests.test_web_user.TestWebUser.test_get_followers
+)
+测试获取粉丝列表 ... FAIL
+test_get_following (tests.test_web_user.TestWebUser.test_get_following
+)
+测试获取关注列表 ... FAIL
+test_get_profile (tests.test_web_user.TestWebUser.test_get_profile)
+测试获取用户资料 ... FAIL
+test_search_users (tests.test_web_user.TestWebUser.test_search_users)
+测试搜索用户 ... FAIL
+test_unfollow_user (tests.test_web_user.TestWebUser.test_unfollow_user
+)
+测试取消关注 ... FAIL
+test_update_profile (tests.test_web_user.TestWebUser.test_update_profi
+le)
+测试更新用户资料 ... FAIL
+test_create_task (tests.test_web_task.TestWebTask.test_create_task)
+测试创建任务 ... FAIL
+test_delete_task (tests.test_web_task.TestWebTask.test_delete_task)
+测试删除任务 ... FAIL
+test_get_task_by_id (tests.test_web_task.TestWebTask.test_get_task_by_
+id)
+测试根据ID获取任务 ... FAIL
+test_get_task_stats (tests.test_web_task.TestWebTask.test_get_task_sta
+ts)
+测试获取任务统计 ... ok
+test_get_tasks (tests.test_web_task.TestWebTask.test_get_tasks)
+测试获取任务列表 ... FAIL
+test_toggle_task_completion (tests.test_web_task.TestWebTask.test_togg
+le_task_completion)
+测试切换任务完成状态 ... FAIL
+test_update_task (tests.test_web_task.TestWebTask.test_update_task)
+测试更新任务 ... FAIL
+test_add_comment (tests.test_web_mood.TestWebMood.test_add_comment)
+测试添加评论 ... FAIL
+test_create_mood (tests.test_web_mood.TestWebMood.test_create_mood)
+测试创建动态 ... FAIL
+test_delete_mood (tests.test_web_mood.TestWebMood.test_delete_mood)
+测试删除动态 ... FAIL
+test_get_comments (tests.test_web_mood.TestWebMood.test_get_comments)
+测试获取评论列表 ... FAIL
+test_get_mood_by_id (tests.test_web_mood.TestWebMood.test_get_mood_by_
+id)
+测试根据ID获取动态 ... FAIL
+test_get_moods (tests.test_web_mood.TestWebMood.test_get_moods)
+测试获取动态列表 ... FAIL
+test_like_mood (tests.test_web_mood.TestWebMood.test_like_mood)
+测试点赞动态 ... FAIL
+test_update_mood (tests.test_web_mood.TestWebMood.test_update_mood)
+测试更新动态 ... FAIL
+test_create_category (tests.test_web_onenote.TestWebOneNote.test_creat
+e_category)
+测试创建分类 ... FAIL
+test_create_note (tests.test_web_onenote.TestWebOneNote.test_create_no
+te)
+测试创建笔记 ... FAIL
+test_delete_category (tests.test_web_onenote.TestWebOneNote.test_delet
+e_category)
+测试删除分类 ... FAIL
+test_delete_note (tests.test_web_onenote.TestWebOneNote.test_delete_no
+te)

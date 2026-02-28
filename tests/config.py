@@ -7,8 +7,18 @@ BASE_URL = "http://localhost:5000"
 TEST_USER = {
     "id": 5,
     "username": "hali",
-    "email": "test@example.com",
-    "password": "1234567"
+    "email": "hali@example.com",
+    "password": "1234567",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo1LCJleHAiOjE3NzIxNjg1Mjh9.6uplhtWi1Nr9BXl0_LFEZyAsUmsIMs2HZm_NE6EEjdU"
+}
+
+# 第二个测试用户信息
+TEST_USER_2 = {
+    "id": 1,
+    "username": "libo",
+    "email": "1@qq.com",
+    "password": "123456",
+    "token": ""
 }
 
 # 测试任务数据
@@ -37,4 +47,11 @@ TEST_CATEGORY = {
 TEST_NOTE = {
     "title": "测试笔记",
     "content": "测试笔记内容"
+}
+
+# 测试注册用户数据
+TEST_REGISTER_USER = {
+    "username": "testuser",
+    "email": "testuser@example.com",
+    "password": "Test123456"
 }
