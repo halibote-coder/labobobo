@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务统计 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/tasks.css">
+
+</head>
+<body>
+{% raw %}
+<div id="taskStatsApp" v-cloak>
+    <!-- 左边栏组件 -->
+    <app-sidebar>
+    </app-sidebar>
+
+    <!-- 任务统计主界面 -->
+    <div class="task-stats-page">
+        <div class="page-container">
+            <!-- 顶部导航栏 -->
+            <header class="list-header">
+                <div class="list-header-left">
+                    <h1><i class="fas fa-chart-pie"></i> 任务统计</h1>
+                </div>
+
+                <div class="list-header-right">
+                        <span class="user-info">
+                            <i class="fa-user">{{ currentUser.username }}</i>
+                        </span>
+                    <button @click="logout" class="btn-secondary">
+                        <i class="fas fa-sign-out-alt"></i> 退出
+                    </button>
+                </div>
+            </header>
+
+            <!-- 统计卡片 -->
+            <div class="list-stats-container">
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.total_tasks }}</h3>
+                        <p>当前任务数</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon completed">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.completed_tasks }}</h3>
+                        <p>已完成</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ Math.round(stats.completion_rate) }}%</h3>
+                        <p>完成率</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.overdue_tasks }}</h3>
+                        <p>已逾期</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 每日统计图表 -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h2>
+                        <i class="fas fa-calendar-day"></i> 每日任务完成情况
+                    </h2>
+                    <div class="chart-controls">
+                        <button 
+                            v-for="days in [7, 30, 90]" 
+                            :key="days"
+                            :class="{active: dailyDays === days}"
+                            @click="dailyDays = days; loadDailyStats()"
+                        >
+                            {{ days }}天
+                        </button>
+                        <button 
+                            class="test-btn"
+                            @click="testDailyStats()"
+                            title="测试模式：加载模拟数据"
+                        >
+                            测试
+                        </button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas ref="dailyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 每月统计图表 -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h2>
+                        <i class="fas fa-calendar-alt"></i> 每月任务完成情况
+                    </h2>
+                    <div class="chart-controls">
+                        <button 
+                            v-for="months in [6, 12, 24]" 
+                            :key="months"
+                            :class="{active: monthlyMonths === months}"
+                            @click="monthlyMonths = months; loadMonthlyStats()"
+                        >
+                            {{ months }}个月
+                        </button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas ref="monthlyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 每年统计图表 -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h2>
+                        <i class="fas fa-calendar"></i> 每年任务完成情况
+                    </h2>
+                    <div class="chart-controls">
+                        <button 
+                            v-for="years in [3, 5, 10]" 
+                            :key="years"
+                            :class="{active: yearlyYears === years}"
+                            @click="yearlyYears = years; loadYearlyStats()"
+                        >
+                            {{ years }}年
+                        </button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas ref="yearlyChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.task-stats-page {
+    min-height: 100vh;
+    background-color: #f8f9fa;
+}
+
+.dark-mode .task-stats-page {
+    background-color: #1a1a2e;
+}
+
+.chart-section {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+    padding: 20px;
+}
+
+.dark-mode .chart-section {
+    background: #16213e;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.dark-mode .chart-header {
+    border-bottom: 1px solid #0f3460;
+}
+
+.chart-header h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+    display: flex;
+    align-items: center;
+}
+
+.dark-mode .chart-header h2 {
+    color: #e0e0e0;
+}
+
+.chart-header h2 i {
+    margin-right: 10px;
+    color: #667eea;
+}
+
+.chart-controls {
+    display: flex;
+    gap: 10px;
+}
+
+.chart-controls button {
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    color: #333;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.3s ease;
+}
+
+.dark-mode .chart-controls button {
+    border: 1px solid #0f3460;
+    background: #1a1a2e;
+    color: #e0e0e0;
+}
+
+.chart-controls button:hover {
+    background: #f0f0f0;
+}
+
+.dark-mode .chart-controls button:hover {
+    background: #0f3460;
+}
+
+.chart-controls button.active {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.chart-container {
+    height: 300px;
+    position: relative;
+}
+
+@media (max-width: 768px) {
+    .list-stats-container {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+    }
+
+    .chart-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .chart-controls {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .chart-controls button {
+        flex: 1;
+        text-align: center;
+    }
+
+    .chart-container {
+        height: 250px;
+    }
+}
+
+@media (max-width: 480px) {
+    .list-stats-container {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-container {
+        height: 200px;
+    }
+}
+</style>
+{% endraw %}
+<!-- 脚本引用 -->
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- 引用公共侧边栏 脚本 -->
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<!-- 引用公共底部 脚本 -->
+<script src="{{ url_for('static', filename='js/footer.js') }}"></script>
+<!-- 引入认证检查脚本 -->
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<!-- 引入消息提醒脚本 -->
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+
+<!-- 任务统计应用脚本 -->
+<script>
+// 任务统计应用
+console.log('=== 任务统计页面脚本开始 ===');
+console.log('authInfo:', authInfo);
+console.log('Auth对象:', window.Auth);
+
+// 确保认证信息正确
+if (!authInfo) {
+    console.error('认证信息不存在，尝试重新获取...');
+    authInfo = Auth.check();
+    console.log('重新获取的认证信息:', authInfo);
+}
+
+new Vue({
+    el: '#taskStatsApp',
+    data: {
+        // 认证相关
+        isAuthenticated: !!authInfo,
+        authMode: 'login',
+        authError: '',
+        currentUser: authInfo ? authInfo.user : { username: '游客' },
+        token: authInfo ? authInfo.token : null,
+
+        // 统计数据
+        stats: {
+            total_tasks: 0,
+            completed_tasks: 0,
+            completion_rate: 0,
+            overdue_tasks: 0
+        },
+
+        // 图表数据
+        dailyStats: [],
+        monthlyStats: [],
+        yearlyStats: [],
+
+        // 图表控制
+        dailyDays: 30,
+        monthlyMonths: 12,
+        yearlyYears: 5,
+
+        // 图表实例
+        dailyChart: null,
+        monthlyChart: null,
+        yearlyChart: null,
+
+        // 加载状态
+        loading: {
+            stats: false,
+            daily: false,
+            monthly: false,
+            yearly: false
+        }
+    },
+    mounted() {
+            console.log('=== 任务统计页面加载 ===');
+            console.log('认证信息:', authInfo);
+            console.log('是否已认证:', this.isAuthenticated);
+            
+            if (this.isAuthenticated) {
+                console.log('开始加载统计数据...');
+                console.log('当前用户ID:', this.currentUser.id);
+                
+                // 延迟加载，确保认证信息完全加载
+                setTimeout(() => {
+                    this.loadStats();
+                    this.loadDailyStats();
+                    this.loadMonthlyStats();
+                    this.loadYearlyStats();
+                }, 1000);
+            } else {
+                console.log('未认证，显示登录提示');
+                // 尝试重新获取认证信息
+                setTimeout(() => {
+                    const newAuthInfo = Auth.check();
+                    if (newAuthInfo) {
+                        console.log('重新获取认证信息成功:', newAuthInfo);
+                        this.isAuthenticated = true;
+                        this.currentUser = newAuthInfo.user;
+                        this.token = newAuthInfo.token;
+                        this.loadStats();
+                        this.loadDailyStats();
+                        this.loadMonthlyStats();
+                        this.loadYearlyStats();
+                    }
+                }, 1000);
+            }
+        },
+    methods: {
+        // 加载基本统计数据
+        async loadStats() {
+            try {
+                this.loading.stats = true;
+                const response = await axios.get('/tasks/listtask/stats');
+                if (response.data.code === 0) {
+                    this.stats = response.data.data;
+                } else {
+                    window.showNotification('加载统计数据失败: ' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('加载统计数据失败:', error);
+                if (window.showNotification) {
+                    window.showNotification('加载统计数据失败', 'error');
+                }
+            } finally {
+                this.loading.stats = false;
+            }
+        },
+
+        // 加载每日统计数据
+        async loadDailyStats() {
+            try {
+                this.loading.daily = true;
+                console.log('=== 开始加载每日统计数据 ===');
+                console.log('参数: days=', this.dailyDays);
+                console.log('当前用户:', this.currentUser);
+                console.log('认证信息:', {
+                    token: this.token,
+                    userId: this.currentUser.id,
+                    username: this.currentUser.username
+                });
+                
+                // 添加时间戳以避免缓存
+                const timestamp = new Date().getTime();
+                const url = `/tasks/listtask/stats/daily?days=${this.dailyDays}&t=${timestamp}`;
+                console.log('请求URL:', url);
+                
+                const response = await axios.get(url);
+                console.log('=== 每日统计数据响应 ===');
+                console.log('响应状态:', response.status);
+                console.log('响应头:', response.headers);
+                console.log('响应数据:', response.data);
+                console.log('响应数据类型:', typeof response.data);
+                console.log('响应数据长度:', Array.isArray(response.data) ? response.data.length : 'N/A');
+                
+                if (Array.isArray(response.data)) {
+                    console.log('响应数据详情:', response.data);
+                    if (response.data.length > 0) {
+                        console.log('第一条数据:', response.data[0]);
+                    }
+                }
+                
+                if (response.data.code === 0) {
+                    this.dailyStats = response.data.data;
+                    console.log('设置每日统计数据:', this.dailyStats);
+                } else {
+                    console.error('加载每日统计数据失败:', response.data.message);
+                    if (window.showNotification) {
+                        window.showNotification('加载每日统计数据失败: ' + response.data.message, 'error');
+                    }
+                }
+                
+                this.updateDailyChart();
+                console.log('每日统计图表更新完成');
+                
+            } catch (error) {
+                console.error('=== 加载每日统计数据失败 ===');
+                console.error('错误对象:', error);
+                console.error('错误消息:', error.message);
+                console.error('错误堆栈:', error.stack);
+                if (error.response) {
+                    console.error('响应状态:', error.response.status);
+                    console.error('响应数据:', error.response.data);
+                    console.error('响应头:', error.response.headers);
+                } else if (error.request) {
+                    console.error('请求已发送但没有收到响应:', error.request);
+                } else {
+                    console.error('请求配置出错:', error.message);
+                }
+                if (window.showNotification) {
+                    window.showNotification('加载每日统计数据失败', 'error');
+                }
+            } finally {
+                this.loading.daily = false;
+                console.log('每日统计数据加载完成');
+            }
+        },
+        
+        // 测试每日统计数据（加载模拟数据）
+        async testDailyStats() {
+            try {
+                this.loading.daily = true;
+                console.log('=== 开始加载测试每日统计数据 ===');
+                console.log('参数: days=', this.dailyDays);
+                
+                // 添加时间戳以避免缓存
+                const timestamp = new Date().getTime();
+                const url = `/tasks/listtask/stats/daily?days=${this.dailyDays}&test=true&t=${timestamp}`;
+                console.log('请求URL:', url);
+                
+                const response = await axios.get(url);
+                console.log('=== 测试每日统计数据响应 ===');
+                console.log('响应状态:', response.status);
+                console.log('响应数据:', response.data);
+                
+                if (response.data.code === 0) {
+                    this.dailyStats = response.data.data;
+                    console.log('设置测试每日统计数据:', this.dailyStats);
+                } else {
+                    console.error('加载测试每日统计数据失败:', response.data.message);
+                    if (window.showNotification) {
+                        window.showNotification('加载测试数据失败: ' + response.data.message, 'error');
+                    }
+                }
+                
+                this.updateDailyChart();
+                console.log('测试每日统计图表更新完成');
+                
+                if (window.showNotification) {
+                    window.showNotification('加载测试数据成功', 'success');
+                }
+                
+            } catch (error) {
+                console.error('=== 加载测试每日统计数据失败 ===');
+                console.error('错误对象:', error);
+                if (window.showNotification) {
+                    window.showNotification('加载测试数据失败', 'error');
+                }
+            } finally {
+                this.loading.daily = false;
+                console.log('测试每日统计数据加载完成');
+            }
+        },
+
+        // 加载每月统计数据
+        async loadMonthlyStats() {
+            try {
+                this.loading.monthly = true;
+                const response = await axios.get(`/tasks/listtask/stats/monthly?months=${this.monthlyMonths}`);
+                if (response.data.code === 0) {
+                    this.monthlyStats = response.data.data;
+                    this.updateMonthlyChart();
+                } else {
+                    window.showNotification('加载每月统计数据失败: ' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('加载每月统计数据失败:', error);
+                if (window.showNotification) {
+                    window.showNotification('加载每月统计数据失败', 'error');
+                }
+            } finally {
+                this.loading.monthly = false;
+            }
+        },
+
+        // 加载每年统计数据
+        async loadYearlyStats() {
+            try {
+                this.loading.yearly = true;
+                const response = await axios.get(`/tasks/listtask/stats/yearly?years=${this.yearlyYears}`);
+                if (response.data.code === 0) {
+                    this.yearlyStats = response.data.data;
+                    this.updateYearlyChart();
+                } else {
+                    window.showNotification('加载每年统计数据失败: ' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('加载每年统计数据失败:', error);
+                if (window.showNotification) {
+                    window.showNotification('加载每年统计数据失败', 'error');
+                }
+            } finally {
+                this.loading.yearly = false;
+            }
+        },
+
+        // 更新每日图表
+        updateDailyChart() {
+            const ctx = this.$refs.dailyChart.getContext('2d');
+            
+            if (this.dailyChart) {
+                this.dailyChart.destroy();
+            }
+
+            const labels = this.dailyStats.map(item => item.date);
+            const data = this.dailyStats.map(item => item.completed_tasks);
+
+            this.dailyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '完成任务数',
+                        data: data,
+                        backgroundColor: '#667eea',
+                        borderColor: '#667eea',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        },
+
+        // 更新每月图表
+        updateMonthlyChart() {
+            const ctx = this.$refs.monthlyChart.getContext('2d');
+            
+            if (this.monthlyChart) {
+                this.monthlyChart.destroy();
+            }
+
+            const labels = this.monthlyStats.map(item => item.month);
+            const data = this.monthlyStats.map(item => item.completed_tasks);
+
+            this.monthlyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '完成任务数',
+                        data: data,
+                        backgroundColor: '#764ba2',
+                        borderColor: '#764ba2',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        },
+
+        // 更新每年图表
+        updateYearlyChart() {
+            const ctx = this.$refs.yearlyChart.getContext('2d');
+            
+            if (this.yearlyChart) {
+                this.yearlyChart.destroy();
+            }
+
+            const labels = this.yearlyStats.map(item => item.year);
+            const data = this.yearlyStats.map(item => item.completed_tasks);
+
+            this.yearlyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '完成任务数',
+                        data: data,
+                        backgroundColor: '#f093fb',
+                        borderColor: '#f093fb',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        },
+
+        // 退出登录
+        logout() {
+            if (window.showNotification) {
+                window.showNotification('退出登录成功', 'success');
+            }
+            setTimeout(() => {
+                window.location.href = '/auth/logout';
+            }, 1000);
+        }
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f4f4f4;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .method {
+            display: inline-block;
+            padding: 2px 8px;
+            margin-right: 5px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .method-GET {
+            background-color: #61affe;
+            color: white;
+        }
+        .method-POST {
+            background-color: #49cc90;
+            color: white;
+        }
+        .method-PUT {
+            background-color: #fca130;
+            color: white;
+        }
+        .method-DELETE {
+            background-color: #f93e3e;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1>{{ title }}</h1>
+    <p>以下是所有可访问的路由：</p>
+    <table>
+        <thead>
+            <tr>
+                <th>路径</th>
+                <th>方法</th>
+                <th>端点</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for route in routes %}
+            <tr>
+                <td><code>{{ route.path }}</code></td>
+                <td>
+                    {% for method in route.methods %}
+                    <span class="method method-{{ method }}">{{ method }}</span>
+                    {% endfor %}
+                </td>
+                <td>{{ route.endpoint }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# 微信登录配置
+from config.settings import WECHAT_APPID, WECHAT_APPSECRET, WECHAT_REDIRECT_URI
+
+__all__ = ['WECHAT_APPID', 'WECHAT_APPSECRET', 'WECHAT_REDIRECT_URI']

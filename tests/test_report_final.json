@@ -1,0 +1,495 @@
+{
+  "timestamp": "2026-02-27 13:56:45",
+  "duration": 421.69,
+  "test_type": "full",
+  "modules": {
+    "web": [
+      "web_auth",
+      "web_user",
+      "web_task",
+      "web_mood",
+      "web_onenote",
+      "web_friends",
+      "web_messages"
+    ],
+    "mobile": [
+      "mobile_auth",
+      "mobile_user",
+      "mobile_tasks",
+      "mobile_mood",
+      "mobile_friends",
+      "mobile_messages"
+    ],
+    "admin": [
+      "admin_auth",
+      "admin_dashboard",
+      "admin_tasks",
+      "admin_moods",
+      "admin_users"
+    ]
+  },
+  "results": {
+    "total": 105,
+    "passed": 14,
+    "failed": 91,
+    "errors": 0,
+    "skipped": 0,
+    "details": [
+      {
+        "test": "test_forgot_password (tests.test_web_auth.TestWebAuth.test_forgot_password)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_auth.py\", line 77, in test_forgot_password\n    self.assertEqual(response.status_code, 200)\nAssertionError: 405 != 200\n"
+      },
+      {
+        "test": "test_reset_password (tests.test_web_auth.TestWebAuth.test_reset_password)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_auth.py\", line 89, in test_reset_password\n    self.assertEqual(response.status_code, 200)\nAssertionError: 405 != 200\n"
+      },
+      {
+        "test": "test_follow_user (tests.test_web_user.TestWebUser.test_follow_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 50, in test_follow_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_followers (tests.test_web_user.TestWebUser.test_get_followers)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 67, in test_get_followers\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_following (tests.test_web_user.TestWebUser.test_get_following)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 75, in test_get_following\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_profile (tests.test_web_user.TestWebUser.test_get_profile)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 28, in test_get_profile\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_search_users (tests.test_web_user.TestWebUser.test_search_users)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 83, in test_search_users\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_unfollow_user (tests.test_web_user.TestWebUser.test_unfollow_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 59, in test_unfollow_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_profile (tests.test_web_user.TestWebUser.test_update_profile)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_user.py\", line 41, in test_update_profile\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_complete_task (tests.test_web_task.TestWebTask.test_complete_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 120, in test_complete_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_create_task (tests.test_web_task.TestWebTask.test_create_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 62, in test_create_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_task (tests.test_web_task.TestWebTask.test_delete_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 110, in test_delete_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_completed_tasks (tests.test_web_task.TestWebTask.test_get_completed_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 170, in test_get_completed_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_overdue_tasks (tests.test_web_task.TestWebTask.test_get_overdue_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 160, in test_get_overdue_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_task_stats (tests.test_web_task.TestWebTask.test_get_task_stats)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 130, in test_get_task_stats\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_tasks (tests.test_web_task.TestWebTask.test_get_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 75, in test_get_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_today_tasks (tests.test_web_task.TestWebTask.test_get_today_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 140, in test_get_today_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_week_tasks (tests.test_web_task.TestWebTask.test_get_week_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 150, in test_get_week_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_task (tests.test_web_task.TestWebTask.test_update_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_task.py\", line 100, in test_update_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_add_comment (tests.test_web_mood.TestWebMood.test_add_comment)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 132, in test_add_comment\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_create_mood (tests.test_web_mood.TestWebMood.test_create_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 60, in test_create_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_mood (tests.test_web_mood.TestWebMood.test_delete_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 108, in test_delete_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_mood_by_id (tests.test_web_mood.TestWebMood.test_get_mood_by_id)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 83, in test_get_mood_by_id\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_moods (tests.test_web_mood.TestWebMood.test_get_moods)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 73, in test_get_moods\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_like_mood (tests.test_web_mood.TestWebMood.test_like_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 118, in test_like_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_mood (tests.test_web_mood.TestWebMood.test_update_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_mood.py\", line 98, in test_update_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_create_category (tests.test_web_onenote.TestWebOneNote.test_create_category)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 54, in test_create_category\n    self.assertEqual(response.status_code, 201)\nAssertionError: 405 != 201\n"
+      },
+      {
+        "test": "test_create_note (tests.test_web_onenote.TestWebOneNote.test_create_note)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 99, in test_create_note\n    self.assertEqual(response.status_code, 201)\nAssertionError: 404 != 201\n"
+      },
+      {
+        "test": "test_delete_category (tests.test_web_onenote.TestWebOneNote.test_delete_category)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 85, in test_delete_category\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_delete_note (tests.test_web_onenote.TestWebOneNote.test_delete_note)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 131, in test_delete_note\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_categories (tests.test_web_onenote.TestWebOneNote.test_get_categories)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 65, in test_get_categories\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_notes (tests.test_web_onenote.TestWebOneNote.test_get_notes)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 110, in test_get_notes\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_update_category (tests.test_web_onenote.TestWebOneNote.test_update_category)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 77, in test_update_category\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_update_note (tests.test_web_onenote.TestWebOneNote.test_update_note)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_onenote.py\", line 123, in test_update_note\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_accept_friend_request (tests.test_web_friends.TestWebFriends.test_accept_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 82, in test_accept_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_friend (tests.test_web_friends.TestWebFriends.test_delete_friend)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 106, in test_delete_friend\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_friend_requests (tests.test_web_friends.TestWebFriends.test_get_friend_requests)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 68, in test_get_friend_requests\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_friends (tests.test_web_friends.TestWebFriends.test_get_friends)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 43, in test_get_friends\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_reject_friend_request (tests.test_web_friends.TestWebFriends.test_reject_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 96, in test_reject_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_send_friend_request (tests.test_web_friends.TestWebFriends.test_send_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_friends.py\", line 58, in test_send_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_message (tests.test_web_messages.TestWebMessages.test_delete_message)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 89, in test_delete_message\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_inbox (tests.test_web_messages.TestWebMessages.test_get_inbox)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 43, in test_get_inbox\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_sent (tests.test_web_messages.TestWebMessages.test_get_sent)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 53, in test_get_sent\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_unread_count (tests.test_web_messages.TestWebMessages.test_get_unread_count)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 99, in test_get_unread_count\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_mark_as_read (tests.test_web_messages.TestWebMessages.test_mark_as_read)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 79, in test_mark_as_read\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_send_message (tests.test_web_messages.TestWebMessages.test_send_message)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_web_messages.py\", line 69, in test_send_message\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_forgot_password (tests.test_mobile_auth.TestMobileAuth.test_forgot_password)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_auth.py\", line 77, in test_forgot_password\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_reset_password (tests.test_mobile_auth.TestMobileAuth.test_reset_password)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_auth.py\", line 89, in test_reset_password\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_follow_user (tests.test_mobile_user.TestMobileUser.test_follow_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 50, in test_follow_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_followers (tests.test_mobile_user.TestMobileUser.test_get_followers)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 67, in test_get_followers\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_following (tests.test_mobile_user.TestMobileUser.test_get_following)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 75, in test_get_following\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_profile (tests.test_mobile_user.TestMobileUser.test_get_profile)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 28, in test_get_profile\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_search_users (tests.test_mobile_user.TestMobileUser.test_search_users)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 83, in test_search_users\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_unfollow_user (tests.test_mobile_user.TestMobileUser.test_unfollow_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 59, in test_unfollow_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_profile (tests.test_mobile_user.TestMobileUser.test_update_profile)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_user.py\", line 41, in test_update_profile\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_create_task (tests.test_mobile_tasks.TestMobileTasks.test_create_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 62, in test_create_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_delete_task (tests.test_mobile_tasks.TestMobileTasks.test_delete_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 110, in test_delete_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_update_task (tests.test_mobile_tasks.TestMobileTasks.test_update_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_tasks.py\", line 100, in test_update_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_add_comment (tests.test_mobile_mood.TestMobileMood.test_add_comment)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 105, in test_add_comment\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_create_mood (tests.test_mobile_mood.TestMobileMood.test_create_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 46, in test_create_mood\n    self.assertEqual(response.status_code, 201)\nAssertionError: 404 != 201\n"
+      },
+      {
+        "test": "test_delete_mood (tests.test_mobile_mood.TestMobileMood.test_delete_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 85, in test_delete_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_get_comments (tests.test_mobile_mood.TestMobileMood.test_get_comments)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 113, in test_get_comments\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_mood_by_id (tests.test_mobile_mood.TestMobileMood.test_get_mood_by_id)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 65, in test_get_mood_by_id\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_get_moods (tests.test_mobile_mood.TestMobileMood.test_get_moods)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 57, in test_get_moods\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_like_mood (tests.test_mobile_mood.TestMobileMood.test_like_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 93, in test_like_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_update_mood (tests.test_mobile_mood.TestMobileMood.test_update_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_mood.py\", line 77, in test_update_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_accept_friend_request (tests.test_mobile_friends.TestMobileFriends.test_accept_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 57, in test_accept_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_delete_friend (tests.test_mobile_friends.TestMobileFriends.test_delete_friend)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 73, in test_delete_friend\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_get_friend_requests (tests.test_mobile_friends.TestMobileFriends.test_get_friend_requests)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 49, in test_get_friend_requests\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_get_friends (tests.test_mobile_friends.TestMobileFriends.test_get_friends)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 28, in test_get_friends\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_reject_friend_request (tests.test_mobile_friends.TestMobileFriends.test_reject_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 65, in test_reject_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_send_friend_request (tests.test_mobile_friends.TestMobileFriends.test_send_friend_request)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_friends.py\", line 41, in test_send_friend_request\n    self.assertEqual(response.status_code, 200)\nAssertionError: 400 != 200\n"
+      },
+      {
+        "test": "test_delete_message (tests.test_mobile_messages.TestMobileMessages.test_delete_message)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_messages.py\", line 81, in test_delete_message\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_mark_as_read (tests.test_mobile_messages.TestMobileMessages.test_mark_as_read)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_messages.py\", line 73, in test_mark_as_read\n    self.assertEqual(response.status_code, 200)\nAssertionError: 404 != 200\n"
+      },
+      {
+        "test": "test_send_message (tests.test_mobile_messages.TestMobileMessages.test_send_message)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_mobile_messages.py\", line 62, in test_send_message\n    self.assertEqual(response.status_code, 201)\nAssertionError: 404 != 201\n"
+      },
+      {
+        "test": "test_admin_dashboard (tests.test_admin_auth.TestAdminAuth.test_admin_dashboard)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_auth.py\", line 44, in test_admin_dashboard\n    self.assertIn(response.status_code, [200, 302, 401])\nAssertionError: 500 not found in [200, 302, 401]\n"
+      },
+      {
+        "test": "test_admin_login (tests.test_admin_auth.TestAdminAuth.test_admin_login)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_auth.py\", line 32, in test_admin_login\n    self.assertEqual(response.status_code, 200)\nAssertionError: 500 != 200\n"
+      },
+      {
+        "test": "test_get_dashboard (tests.test_admin_dashboard.TestAdminDashboard.test_get_dashboard)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_dashboard.py\", line 36, in test_get_dashboard\n    self.assertIn(response.status_code, [200, 302, 401])\nAssertionError: 500 not found in [200, 302, 401]\n"
+      },
+      {
+        "test": "test_delete_task (tests.test_admin_tasks.TestAdminTasks.test_delete_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_tasks.py\", line 79, in test_delete_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_all_tasks (tests.test_admin_tasks.TestAdminTasks.test_get_all_tasks)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_tasks.py\", line 43, in test_get_all_tasks\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_task_by_id (tests.test_admin_tasks.TestAdminTasks.test_get_task_by_id)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_tasks.py\", line 53, in test_get_task_by_id\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_task (tests.test_admin_tasks.TestAdminTasks.test_update_task)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_tasks.py\", line 69, in test_update_task\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_mood (tests.test_admin_moods.TestAdminMoods.test_delete_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_moods.py\", line 78, in test_delete_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_all_moods (tests.test_admin_moods.TestAdminMoods.test_get_all_moods)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_moods.py\", line 43, in test_get_all_moods\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_mood_by_id (tests.test_admin_moods.TestAdminMoods.test_get_mood_by_id)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_moods.py\", line 53, in test_get_mood_by_id\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_mood (tests.test_admin_moods.TestAdminMoods.test_update_mood)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_moods.py\", line 68, in test_update_mood\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_delete_user (tests.test_admin_users.TestAdminUsers.test_delete_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_users.py\", line 79, in test_delete_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_all_users (tests.test_admin_users.TestAdminUsers.test_get_all_users)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_users.py\", line 43, in test_get_all_users\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_get_user_by_id (tests.test_admin_users.TestAdminUsers.test_get_user_by_id)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_users.py\", line 53, in test_get_user_by_id\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_search_users (tests.test_admin_users.TestAdminUsers.test_search_users)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_users.py\", line 89, in test_search_users\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      },
+      {
+        "test": "test_update_user (tests.test_admin_users.TestAdminUsers.test_update_user)",
+        "status": "failed",
+        "traceback": "Traceback (most recent call last):\n  File \"E:\\PythonProject\\labobo\\tests\\test_admin_users.py\", line 69, in test_update_user\n    self.assertEqual(response.status_code, 200)\nAssertionError: 401 != 200\n"
+      }
+    ]
+  }
+}

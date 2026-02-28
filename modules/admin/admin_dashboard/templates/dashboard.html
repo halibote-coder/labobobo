@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仪表盘 - 后台管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/admin.css') }}">
+</head>
+<body>
+  {% raw %}
+    <div id="admindashboardApp">
+        <admin-sidebar :sidebar-open="sidebarOpen" :current-user="currentUser"></admin-sidebar>
+
+        <div class="main-content">
+            <div class="topbar">
+                <div class="page-title">仪表盘</div>
+                <div class="topbar-actions">
+                    <button class="btn-icon" @click="logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon tasks">
+                            <i class="fas fa-tasks"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3>任务总数</h3>
+                            <div class="value">{{ stats.tasks ? stats.tasks.total : 0 }}</div>
+                            <div class="trend" v-if="stats.tasks && stats.tasks.completed">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>已完成 {{ stats.tasks.completed }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon moods">
+                            <i class="fas fa-heart"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3>心情总数</h3>
+                            <div class="value">{{ stats.moods ? stats.moods.total : 0 }}</div>
+                            <div class="trend">
+                                <i class="fas fa-chart-line"></i>
+                                <span>活跃动态</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon users">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3>用户总数</h3>
+                            <div class="value">{{ stats.users ? stats.users.total : 0 }}</div>
+                            <div class="trend" v-if="stats.users && stats.users.active">
+                                <i class="fas fa-user-check"></i>
+                                <span>活跃 {{ stats.users.active }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-section">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <div class="chart-title">数据概览</div>
+                        </div>
+                        <div class="chart-container">
+                            <div class="empty-state">
+                                <i class="fas fa-chart-bar empty-icon"></i>
+                                <div class="empty-text">图表功能开发中...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <div class="chart-title">活动趋势</div>
+                        </div>
+                        <div class="chart-container">
+                            <div class="empty-state">
+                                <i class="fas fa-chart-line empty-icon"></i>
+                                <div class="empty-text">图表功能开发中...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recent-activity">
+                    <div class="activity-header">
+                        <div class="activity-title">最近活动</div>
+                    </div>
+                    <div class="activity-list" v-if="activities.length > 0">
+                        <div class="activity-item" v-for="activity in activities" :key="activity.id">
+                            <div class="activity-icon" :class="activity.type">
+                                <i :class="activity.icon"></i>
+                            </div>
+                            <div class="activity-info">
+                                <h4>{{ activity.title }}</h4>
+                                <p>{{ activity.description }}</p>
+                            </div>
+                            <div class="activity-time">{{ formatTime(activity.time) }}</div>
+                        </div>
+                    </div>
+                    <div class="activity-list" v-else>
+                        <div class="empty-state" style="padding: 40px 20px;">
+                            <i class="fas fa-history empty-icon"></i>
+                            <div class="empty-text">暂无最近活动</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+  {% endraw %}
+    <script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin/admin_sidebar.js') }}"></script>
+    <script>
+      
+        axios.interceptors.request.use(config => {
+            const token = localStorage.getItem('admin_token');
+            if (token) {
+                config.headers.Authorization = 'Bearer ' + token;
+            }
+            return config;
+        }, error => {
+            return Promise.reject(error);
+        });
+
+        const app = new Vue({
+            el: '#admindashboardApp',
+            data: {
+                sidebarOpen: false,
+                currentUser: {},
+                stats: {
+                    tasks: null,
+                    moods: null,
+                    users: null
+                },
+                activities: []
+            },
+            mounted() {
+                this.loadCurrentUser();
+                this.loadStats();
+                this.loadActivities();
+            },
+            methods: {
+                loadCurrentUser() {
+                    const token = localStorage.getItem('admin_token');
+                    if (!token) {
+                        window.location.href = '/admin/auth/login';
+                        return;
+                    }
+                    axios.get('/admin/auth/check', {
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
+                    }).then(response => {
+                        if (response.data.code === 0) {
+                            this.currentUser = response.data.data;
+                        } else {
+                            window.location.href = '/admin/auth/login';
+                        }
+                    }).catch(error => {
+                        console.error('获取用户信息失败:', error);
+                        window.location.href = '/admin/auth/login';
+                    });
+                },
+                async loadStats() {
+                    try {
+                        const response = await axios.get('/admin/api/stats');
+                        if (response.data.code === 0) {
+                            this.stats = response.data.data;
+                        }
+                    } catch (error) {
+                        console.error('获取统计数据失败:', error);
+                    }
+                },
+                async loadActivities() {
+                    try {
+                        const response = await axios.get('/admin/api/activities');
+                        if (response.data.code === 0) {
+                            this.activities = response.data.data.activities || [];
+                        }
+                    } catch (error) {
+                        console.error('获取活动记录失败:', error);
+                    }
+                },
+                formatTime(timeString) {
+                    if (!timeString) return '-';
+                    const date = new Date(timeString);
+                    const now = new Date();
+                    const diff = now - date;
+                    
+                    if (diff < 60000) {
+                        return '刚刚';
+                    } else if (diff < 3600000) {
+                        return Math.floor(diff / 60000) + '分钟前';
+                    } else if (diff < 86400000) {
+                        return Math.floor(diff / 3600000) + '小时前';
+                    } else if (diff < 2592000000) {
+                        return Math.floor(diff / 86400000) + '天前';
+                    } else {
+                        return date.toLocaleString('zh-CN', {
+                            year: 'numeric',
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                    }
+                },
+                logout() {
+                    localStorage.removeItem('admin_token');
+                    localStorage.removeItem('admin_user');
+                    axios.post('/admin/auth/logout').then(response => {
+                        window.location.href = '/admin/auth/login';
+                    }).catch(error => {
+                        console.error('登出失败:', error);
+                        window.location.href = '/admin/auth/login';
+                    });
+                }
+            }
+        });
+      
+    </script>
+</body>
+</html>

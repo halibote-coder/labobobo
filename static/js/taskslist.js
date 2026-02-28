@@ -271,7 +271,7 @@ new Vue({
         // 任务管理
         async loadTasks() {
             try {
-                const response = await axios.get('/tasks/list');
+                const response = await axios.get('/tasks/listtask');
                 if (response.data.code === 0) {
                     this.tasks = response.data.data.tasks;
                 } else {
@@ -292,7 +292,7 @@ new Vue({
                     completed: !task.completed
                 };
 
-                await axios.put(`/tasks/onetask/${task.id}`, updatedTask);
+                await axios.put(`/tasks/updatetask/${task.id}`, updatedTask);
 
                 const index = this.tasks.findIndex(t => t.id === task.id);
                 if (index !== -1) {
@@ -313,7 +313,7 @@ new Vue({
         },
         async loadStats() {
             try {
-                const response = await axios.get('/tasks/list/stats');
+                const response = await axios.get('/tasks/listtask/stats');
                 if (response.data.code === 0) {
                     this.stats = response.data.data;
                 } else {
@@ -340,7 +340,7 @@ new Vue({
             if (!confirm('确定要删除这个任务吗？')) return;
 
             try {
-                await axios.delete(`/tasks/list/delete/${taskId}`);
+                await axios.delete(`/tasks/deletetask/${taskId}`);
                 await this.loadTasks();
                 await this.loadStats();
                 window.showNotification('任务删除成功', 'success');
@@ -358,10 +358,10 @@ new Vue({
                 }
 
                 if (this.editingTask) {
-                    await axios.put(`/tasks/list/${this.taskForm.id}`, this.taskForm);
+                    await axios.put(`/tasks/updatetask/${this.taskForm.id}`, this.taskForm);
                     window.showNotification('任务更新成功', 'success');
                 } else {
-                    await axios.post('/tasks/list', this.taskForm);
+                    await axios.post('/tasks/inserttask', this.taskForm);
                     window.showNotification('任务添加成功', 'success');
                 }
 
@@ -532,7 +532,7 @@ new Vue({
             const promises = incompleteTasks.map(id => {
                 const task = this.tasks.find(t => t.id === id);
                 if (!task) return Promise.resolve();
-                return axios.put(`/tasks/${id}`, {...task, completed: true});
+                return axios.put(`/tasks/updatetask/${id}`, {...task, completed: true});
             });
 
             Promise.all(promises)
