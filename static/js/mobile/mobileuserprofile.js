@@ -32,7 +32,7 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mobile/auth/auth';
+            window.location.href = '/auth/signup';
             return;
         }
 
@@ -399,7 +399,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/mobile/auth/auth';
+                window.location.href = '/auth/signup';
             }
         }
     }

@@ -1,408 +1,214 @@
 """
-
-
 移动端认证模块路由
-
-
 """
-
-
-
-
-
 import datetime
-
-
 import os
-
-
 import random
-
-
 import string
-
-
 from functools import wraps
-
-
 import requests
-
-
 import json
-
-
-
-
-
 import jwt
-
-
 from flask import Blueprint, request, jsonify, render_template
-
-
 from flask_bcrypt import Bcrypt
-
-
-
-
-
 from config.database import BaseMySql
-
-
-from config import WECHAT_APPID, WECHAT_APPSECRET, WECHAT_REDIRECT_URI
-
-
+from config import WECHAT_APPID, WECHAT_APPSECRET, WECHAT_REDIRECT_URI, JWT_SECRET
 from common.email.sender import email_sender
-
-
 from modules.mobile.mobile_auth.mobile_auth_services import MobileAuthService
 
-
-
-
-
 bp = Blueprint('mobile_auth', __name__, url_prefix='/mobile/auth', template_folder='templates')
-
-
 bcrypt = Bcrypt()
-
-
 db = BaseMySql()
-
-
 mobile_auth_service = MobileAuthService()
 
 
-
-
-
-
-
-
 def generate_token(length=32):
-
-
     return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
 
 
-
-
-
-
-
-
 def get_token_expiry():
-
-
     return datetime.datetime.utcnow() + datetime.timedelta(hours=24)
 
 
-
-
-
-
-
-
 def token_required(f):
-
-
     @wraps(f)
-
-
     def decorated(*args, **kwargs):
-
-
         token = None
 
-
         if 'Authorization' in request.headers:
-
-
             auth_header = request.headers['Authorization']
-
-
             if auth_header.startswith('Bearer '):
-
-
-                token = auth_header.split(" ")[1]
-
-
-
-
+                token = auth_header.split(' ')[1]
 
         if not token:
+            return jsonify({'code': 401, 'message': 'Token is missing'}), 401
 
-
-            return jsonify({'code': 401, 'message': 'Token is missing!'}), 401
-
-
-
-
-
-        current_user = mobile_auth_service.verify_token(token)
-
-
-        if not current_user:
-
-
-            return jsonify({'code': 401, 'message': 'Token is invalid!'}), 401
-
-
-
-
+        try:
+            data = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
+            current_user = mobile_auth_service.get_user(data['user_id'])
+            if not current_user:
+                return jsonify({'code': 401, 'message': 'Invalid token'}), 401
+        except:
+            return jsonify({'code': 401, 'message': 'Token is invalid'}), 401
 
         return f(current_user, *args, **kwargs)
-
-
-
-
 
     return decorated
 
 
+@bp.route('/register', methods=['POST'])
+def register():
+    """用户注册"""
+    try:
+        data = request.get_json()
 
+        username = data.get('username')
+        email = data.get('email')
+        password = data.get('password')
 
+        if not all([username, email, password]):
+            return jsonify({'code': 400, 'message': '用户名、邮箱和密码不能为空'}), 400
 
-
-
-
-@bp.route('/auth')
-
-
-def signup():
-
-
-    return render_template('mobile_auth.html')
-
-
-
-
-
-
+        result = mobile_auth_service.register(username, email, password)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'注册失败: {str(e)}'}), 500
 
 
 @bp.route('/login', methods=['POST'])
-
-
 def login():
-
-
-    data = request.get_json()
-
-
-
-
-
-    if not data or not data.get('username') or not data.get('password'):
-
-
-        return jsonify({'code': 400, 'message': 'Missing credentials!'}), 400
-
-
-    
-
-
-    username = data['username']
-
-
-    password = data['password']
-
-
-    
-
-
-    result = mobile_auth_service.login(username, password)
-
-
-    
-
-
-    if result['code'] != 0:
-
-
-        return jsonify(result), 401
-
-
-    
-
-
+    """用户登录"""
     try:
+        data = request.get_json()
 
+        username = data.get('username')
+        password = data.get('password')
 
-        from modules.web.achievements.achievements_services import AchievementsService; achievements_service = AchievementsService(); record_login_achievement = achievements_service.record_login_achievement
+        if not all([username, password]):
+            return jsonify({'code': 400, 'message': '用户名和密码不能为空'}), 400
 
-
-        record_login_achievement(result['data']['user']['id'])
-
-
+        result = mobile_auth_service.login(username, password)
+        return jsonify(result)
     except Exception as e:
+        return jsonify({'code': 500, 'message': f'登录失败: {str(e)}'}), 500
 
 
-        print(f"记录登录成就失败: {str(e)}")
-
-
-    
-
-
-    return jsonify(result), 200
-
-
-
-
-
-
-
-
-@bp.route('/register', methods=['POST'])
-
-
-def register():
-
-
-    data = request.get_json()
-
-
-
-
-
-    if not data or not data.get('username') or not data.get('email') or not data.get('password'):
-
-
-        return jsonify({'code': 400, 'message': 'Missing required fields!'}), 400
-
-
-
-
-
-    username = data['username']
-
-
-    email = data['email']
-
-
-    password = data['password']
-
-
-    
-
-
-    result = mobile_auth_service.register(username, email, password)
-
-
-    
-
-
-    if result['code'] != 0:
-
-
-        return jsonify(result), 400
-
-
-    
-
-
-    user_id = result['data']['user_id']
-
-
-    
-
-
+@bp.route('/logout', methods=['POST'])
+@token_required
+def logout(current_user):
+    """用户登出"""
     try:
-
-
-        verification_token = generate_token()
-
-
-        email_sender.send_verification_email(email, verification_token)
-
-
-        print(f"邮箱验证邮件已发送至: {email}")
-
-
+        return jsonify({'code': 0, 'message': '登出成功'})
     except Exception as e:
+        return jsonify({'code': 500, 'message': f'登出失败: {str(e)}'}), 500
 
 
-        print(f"发送验证邮件失败: {str(e)}")
+@bp.route('/forgot-password', methods=['POST'])
+def forgot_password():
+    """忘记密码"""
+    try:
+        data = request.get_json()
+
+        email = data.get('email')
+
+        if not email:
+            return jsonify({'code': 400, 'message': '邮箱不能为空'}), 400
+
+        result = mobile_auth_service.forgot_password(email)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'发送重置邮件失败: {str(e)}'}), 500
 
 
+@bp.route('/reset-password', methods=['POST'])
+def reset_password():
+    """重置密码"""
+    try:
+        data = request.get_json()
+
+        token = data.get('token')
+        new_password = data.get('new_password')
+
+        if not all([token, new_password]):
+            return jsonify({'code': 400, 'message': 'Token和新密码不能为空'}), 400
+
+        result = mobile_auth_service.reset_password(token, new_password)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'重置密码失败: {str(e)}'}), 500
 
 
+@bp.route('/change-password', methods=['POST'])
+@token_required
+def change_password(current_user):
+    """修改密码"""
+    try:
+        user_id = current_user['id']
+        data = request.get_json()
 
-    return jsonify(result), 201
+        old_password = data.get('old_password')
+        new_password = data.get('new_password')
+
+        if not all([old_password, new_password]):
+            return jsonify({'code': 400, 'message': '旧密码和新密码不能为空'}), 400
+
+        result = mobile_auth_service.change_password(user_id, old_password, new_password)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'修改密码失败: {str(e)}'}), 500
 
 
-
-
-
-
-
-
-@bp.route('/wechat/login', methods=['POST'])
-
-
+@bp.route('/wechat/login', methods=['GET'])
 def wechat_login():
-
-
-    if not WECHAT_APPID:
-
-
-        return jsonify({'code': 500, 'message': '微信APPID未配置'}), 500
-
-
-
-
-
-    data = request.get_json()
-
-
-    code = data.get('code')
-
-
-
-
-
-    if not code:
-
-
-        return jsonify({'code': 400, 'message': '获取code失败'}), 400
-
-
-
-
-
-    result = mobile_auth_service.wechat_login(code)
-
-
-    
-
-
-    if result['code'] != 0:
-
-
-        return jsonify(result), 400
-
-
-    
-
-
+    """微信登录"""
     try:
+        code = request.args.get('code')
 
+        if not code:
+            return jsonify({'code': 400, 'message': '授权码不能为空'}), 400
 
-        from modules.web.achievements.achievements_services import AchievementsService; achievements_service = AchievementsService(); record_login_achievement = achievements_service.record_login_achievement
-
-
-        record_login_achievement(result['data']['user']['id'])
-
-
+        result = mobile_auth_service.wechat_login(code)
+        return jsonify(result)
     except Exception as e:
+        return jsonify({'code': 500, 'message': f'微信登录失败: {str(e)}'}), 500
 
 
-        print(f"记录登录成就失败: {str(e)}")
+@bp.route('/refresh', methods=['POST'])
+@token_required
+def refresh_token(current_user):
+    """刷新Token"""
+    try:
+        user_id = current_user['id']
+        result = mobile_auth_service.refresh_token(user_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'刷新Token失败: {str(e)}'}), 500
 
 
-    
+@bp.route('/verify-email', methods=['POST'])
+def verify_email():
+    """验证邮箱"""
+    try:
+        data = request.get_json()
+
+        token = data.get('token')
+
+        if not token:
+            return jsonify({'code': 400, 'message': 'Token不能为空'}), 400
+
+        result = mobile_auth_service.verify_email(token)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'验证邮箱失败: {str(e)}'}), 500
 
 
-    return jsonify(result), 200
-
-
+@bp.route('/send-verification', methods=['POST'])
+@token_required
+def send_verification_email(current_user):
+    """发送验证邮件"""
+    try:
+        user_id = current_user['id']
+        result = mobile_auth_service.send_verification_email(user_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'发送验证邮件失败: {str(e)}'}), 500

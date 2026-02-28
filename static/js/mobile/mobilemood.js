@@ -88,7 +88,7 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mobile/auth/auth';
+            window.location.href = '/auth/signup';
             return;
         }
         this.loadMoods();
@@ -606,31 +606,32 @@ new Vue({
         },
 
         async deleteComment(moodId, commentId) {
-            window.confirmDialog('确定要删除这条评论吗？', async () => {
-                try {
-                    const response = await fetch(`/mobile/mood/deletecomment/${commentId}`, {
-                        method: 'DELETE',
-                        headers: {
-                            'Authorization': `Bearer ${this.token}`
-                        }
-                    });
-
-                    const result = await response.json();
-                    if (result.code === 0) {
-                        const mood = this.moods.find(m => m.id === moodId) || this.profileMoods.find(m => m.id === moodId);
-                        if (mood) {
-                            mood.comments = mood.comments.filter(c => c.id !== commentId);
-                            mood.comments_count = Math.max(0, (mood.comments_count || 0) - 1);
-                        }
-                        window.showNotification('删除成功', 'success');
-                    } else {
-                        window.showNotification(result.message || '删除失败', 'error');
+            const confirmed = await window.confirmDialog('确定要删除这条评论吗？');
+            if (!confirmed) return;
+            
+            try {
+                const response = await fetch(`/mobile/mood/deletecomment/${commentId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
                     }
-                } catch (error) {
-                    console.error('删除评论失败:', error);
-                    window.showNotification('删除失败', 'error');
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    const mood = this.moods.find(m => m.id === moodId) || this.profileMoods.find(m => m.id === moodId);
+                    if (mood) {
+                        mood.comments = mood.comments.filter(c => c.id !== commentId);
+                        mood.comments_count = Math.max(0, (mood.comments_count || 0) - 1);
+                    }
+                    window.showNotification('删除成功', 'success');
+                } else {
+                    window.showNotification(result.message || '删除失败', 'error');
                 }
-            });
+            } catch (error) {
+                console.error('删除评论失败:', error);
+                window.showNotification('删除失败', 'error');
+            }
         },
 
         replyComment(mood, comment) {
@@ -664,33 +665,34 @@ new Vue({
         },
 
         async deleteMood(mood) {
-            window.confirmDialog('确定要删除这条动态吗？', async () => {
-                mood.isDeleting = true;
-                try {
-                    const response = await fetch(`/mobile/mood/deletemood/${mood.id}`, {
-                        method: 'DELETE',
-                        headers: {
-                            'Authorization': `Bearer ${this.token}`
-                        }
-                    });
-
-                    const result = await response.json();
-                    if (result.code === 0) {
-                        setTimeout(() => {
-                            this.moods = this.moods.filter(m => m.id !== mood.id);
-                            this.profileMoods = this.profileMoods.filter(m => m.id !== mood.id);
-                            window.showNotification('删除成功', 'success');
-                        }, 300);
-                    } else {
-                        mood.isDeleting = false;
-                        window.showNotification(result.message || '删除失败', 'error');
+            const confirmed = await window.confirmDialog('确定要删除这条动态吗？');
+            if (!confirmed) return;
+            
+            mood.isDeleting = true;
+            try {
+                const response = await fetch(`/mobile/mood/deletemood/${mood.id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${this.token}`
                     }
-                } catch (error) {
-                    console.error('删除动态失败:', error);
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    setTimeout(() => {
+                        this.moods = this.moods.filter(m => m.id !== mood.id);
+                        this.profileMoods = this.profileMoods.filter(m => m.id !== mood.id);
+                        window.showNotification('删除成功', 'success');
+                    }, 300);
+                } else {
                     mood.isDeleting = false;
-                    window.showNotification('删除失败', 'error');
+                    window.showNotification(result.message || '删除失败', 'error');
                 }
-            });
+            } catch (error) {
+                console.error('删除动态失败:', error);
+                mood.isDeleting = false;
+                window.showNotification('删除失败', 'error');
+            }
         },
 
         async handleImageUpload(event) {
@@ -843,7 +845,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/mobile/auth/auth';
+                window.location.href = '/auth/signup';
             }
         },
 

@@ -21,7 +21,7 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mobile/auth/auth';
+            window.location.href = '/auth/signup';
             return;
         }
         this.loadFriendRequests();

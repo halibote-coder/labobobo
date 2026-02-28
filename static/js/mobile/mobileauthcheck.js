@@ -10,7 +10,7 @@ function checkAuth() {
 
     if (!token || !user) {
         // 未登录，重定向到手机端登录页面
-        window.location.href = '/mobile/auth/auth';
+        window.location.href = '/auth/signup';
         return null;
     }
 
@@ -28,7 +28,7 @@ function checkAuth() {
         // 清除无效的登录信息
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        window.location.href = '/mobile/auth/auth';
+        window.location.href = '/auth/signup';
         return null;
     }
 }
@@ -69,7 +69,7 @@ function logout(redirectToAuth = true) {
 
     // 如果需要，重定向到手机端登录页面
     if (redirectToAuth) {
-        window.location.href = '/mobile/auth/auth';
+        window.location.href = '/auth/signup';
     }
 }
 

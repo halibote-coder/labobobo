@@ -1,176 +1,59 @@
 """
-
 任务模块路由
-
 """
-
-
-
-
-
 import datetime
-
-
 import logging
-
-
 from flask import Blueprint, request, jsonify, render_template, g
-
-
 from config.database import BaseMySql
-
-
 from common.auth.decorators import token_required
-
-
 from modules.web.task.task_services import TaskService
 
-
-
-
-
 bp = Blueprint('tasks', __name__, url_prefix='/tasks', template_folder='templates')
-
-
 api_bp = Blueprint('tasks_api', __name__, url_prefix='/api')
-
-
 task_service = TaskService()
-
-
 logger = logging.getLogger(__name__)
 
 
-
-
-
-
-
-
 @bp.route('/index')
-
-
 def index():
-
-
     """首页"""
-
-
     return render_template('taskslist.html')
 
 
-
-
-
-
-
-
 @bp.route('/stats')
-
-
 def stats():
-
-
     """任务统计页面"""
-
-
     return render_template('taskstats.html')
 
 
-
-
-
-
-
-
 @bp.route('/today')
-
-
 def today():
-
-
     """今日任务页面"""
-
-
     return render_template('taskstoday.html')
 
 
-
-
-
-
-
-
 @bp.route('/week')
-
-
 def week():
-
-
     """7天内任务页面"""
-
-
     return render_template('tasksweek.html')
 
 
-
-
-
-
-
-
 @bp.route('/overdue')
-
-
 def overdue():
-
-
     """已逾期任务页面"""
-
-
     return render_template('tasksoverdue.html')
 
 
-
-
-
-
-
-
 @bp.route('/completed')
-
-
 def completed():
-
-
     """已完成任务页面"""
-
-
     return render_template('taskscompleted.html')
 
 
-
-
-
-
-
-
 @bp.route('/calendar')
-
-
 def calendar():
-
-
     """日历页面"""
-
-
     return render_template('calendar.html')
-
-
-
-
-
-
 
 
 @bp.route('/listtask', methods=['GET'])
@@ -332,5 +215,3 @@ def get_calendar_tasks(current_user):
 
     result = task_service.get_calendar_tasks(current_user['id'], year, month)
     return jsonify(result)
-
-

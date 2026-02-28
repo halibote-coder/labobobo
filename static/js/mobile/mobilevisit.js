@@ -29,7 +29,7 @@ new Vue({
     },
     mounted() {
         if (!this.currentUser || !this.token) {
-            window.location.href = '/mobile_auth/auth';
+            window.location.href = '/auth/signup';
             return;
         }
 

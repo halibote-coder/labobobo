@@ -40,7 +40,7 @@ class TestMobileTasks(unittest.TestCase):
         for task_id in self.created_task_ids:
             try:
                 requests.delete(
-                    f"{self.base_url}/mobile/tasks/{task_id}",
+                    f"{self.base_url}/mobile/tasks/deletetask/{task_id}",
                     headers=self.headers
                 )
             except:
@@ -55,7 +55,7 @@ class TestMobileTasks(unittest.TestCase):
             "due_date": "2024-12-31"
         }
         response = requests.post(
-            f"{self.base_url}/mobile/tasks/create",
+            f"{self.base_url}/mobile/tasks/inserttask",
             headers=self.headers,
             json=task_data
         )
@@ -69,7 +69,7 @@ class TestMobileTasks(unittest.TestCase):
     def test_get_tasks(self):
         """测试获取任务列表"""
         response = requests.get(
-            f"{self.base_url}/mobile/tasks/list",
+            f"{self.base_url}/mobile/tasks/listtask",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -79,7 +79,7 @@ class TestMobileTasks(unittest.TestCase):
     def test_get_task_stats(self):
         """测试获取任务统计"""
         response = requests.get(
-            f"{self.base_url}/mobile/tasks/list/stats",
+            f"{self.base_url}/mobile/tasks/listtask/stats",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -93,7 +93,7 @@ class TestMobileTasks(unittest.TestCase):
             "description": "更新后的内容"
         }
         response = requests.put(
-            f"{self.base_url}/mobile/tasks/1",
+            f"{self.base_url}/mobile/tasks/updatetask/1",
             headers=self.headers,
             json=update_data
         )
@@ -104,7 +104,7 @@ class TestMobileTasks(unittest.TestCase):
     def test_delete_task(self):
         """测试删除任务"""
         response = requests.delete(
-            f"{self.base_url}/mobile/tasks/1",
+            f"{self.base_url}/mobile/tasks/deletetask/1",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
