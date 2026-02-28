@@ -165,7 +165,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/mobile_auth/auth';
+                window.location.href = '/auth/signup';
             }
         }
     }

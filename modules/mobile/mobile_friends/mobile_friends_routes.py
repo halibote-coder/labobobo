@@ -1,43 +1,21 @@
 """
-
 移动端好友模块路由
-
 """
-
-
-
 import datetime
-
 from flask import Blueprint, request, jsonify, render_template
-
 from config.database import BaseMySql
-
-from modules.mobile.mobile_auth.mobile_auth_routes import token_required
-
+from common.auth.decorators import token_required
 from modules.mobile.mobile_friends.mobile_friends_services import MobileFriendsService
 
-
-
 bp = Blueprint('mobile_friends', __name__, url_prefix='/mobile/friends', template_folder='templates')
-
 mobile_friends_service = MobileFriendsService()
-
 db = BaseMySql()
 
 
-
-
-
 @bp.route('/index')
-
 def index():
-
     """手机端好友首页"""
-
     return render_template('mobile_friends.html')
-
-
-
 
 
 @bp.route('/listfriend', methods=['GET'])
@@ -47,11 +25,18 @@ def get_friend_list(current_user):
         user_id = current_user['id']
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('pageSize', 20, type=int)
-        
+
         result = mobile_friends_service.get_friend_list(user_id, page, page_size)
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
+
+
+@bp.route('/list', methods=['GET'])
+@token_required
+def get_friend_list_alias(current_user):
+    """获取好友列表（别名路由）"""
+    return get_friend_list(current_user)
 
 
 @bp.route('/insertfriendrequest', methods=['POST'])
@@ -71,15 +56,15 @@ def insertfriendrequest(current_user):
             return jsonify({'code': 400, 'message': '好友ID不能为空'}), 400
 
         result = mobile_friends_service.send_friend_request(user_id, friend_id, message)
-        
+
         if result['code'] != 0:
             return jsonify(result), 400
-        
+
         if result.get('data') is None or result['data'].get('request_id') is None:
             return jsonify({'code': 500, 'message': '请求ID获取失败'}), 500
-        
+
         request_id = result['data']['request_id']
-        
+
         sender = db.select_one('users', fields=['username', 'avatar'], where='id = %s', where_params=(user_id,))
         sender_name = sender.get('username', '用户')
         message_content = f'{sender_name} 请求添加您为好友'
@@ -132,7 +117,7 @@ def get_friend_requests(current_user):
         user_id = current_user['id']
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('pageSize', 20, type=int)
-        
+
         result = mobile_friends_service.get_friend_requests(user_id, page, page_size)
         return jsonify(result)
     except Exception as e:
@@ -155,10 +140,10 @@ def handle_friend_request(current_user, request_id):
             return jsonify({'code': 400, 'message': '操作类型无效'}), 400
 
         result = mobile_friends_service.handle_friend_request(user_id, request_id, action)
-        
+
         if result['code'] != 0:
             return jsonify(result), 400
-        
+
         if action == 'accept':
             friend_request = db.select_one('user_friends', where='id = %s', where_params=(request_id,))
             sender = db.select_one('users', fields=['username'], where='id = %s', where_params=(friend_request['user_id'],))
@@ -179,4 +164,3 @@ def handle_friend_request(current_user, request_id):
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'处理失败: {str(e)}'}), 500
-

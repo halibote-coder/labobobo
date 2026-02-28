@@ -14,6 +14,21 @@ class TestMobileMessages(unittest.TestCase):
     def setUp(self):
         """测试前准备"""
         self.base_url = BASE_URL
+        
+        # 先登录获取token
+        login_data = {
+            "username": TEST_USER['username'],
+            "password": TEST_USER['password']
+        }
+        response = requests.post(
+            f"{self.base_url}/mobile/auth/login",
+            json=login_data
+        )
+        if response.status_code == 200:
+            data = response.json()
+            if data.get('code') == 0 and 'data' in data and 'token' in data['data']:
+                TEST_USER['token'] = data['data']['token']
+        
         self.headers = {
             "Authorization": f"Bearer {TEST_USER.get('token', '')}",
             "Content-Type": "application/json"
@@ -25,7 +40,7 @@ class TestMobileMessages(unittest.TestCase):
         for message_id in self.created_message_ids:
             try:
                 requests.delete(
-                    f"{self.base_url}/mobile/messages/{message_id}",
+                    f"{self.base_url}/mobile/messages/deletemessage/{message_id}",
                     headers=self.headers
                 )
             except:
@@ -34,7 +49,7 @@ class TestMobileMessages(unittest.TestCase):
     def test_get_inbox(self):
         """测试获取收件箱"""
         response = requests.get(
-            f"{self.base_url}/mobile/messages/inbox",
+            f"{self.base_url}/mobile/messages/listmessage",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -42,7 +57,7 @@ class TestMobileMessages(unittest.TestCase):
     def test_get_sent(self):
         """测试获取发件箱"""
         response = requests.get(
-            f"{self.base_url}/mobile/messages/sent",
+            f"{self.base_url}/mobile/messages/listmessage/sent",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -55,7 +70,7 @@ class TestMobileMessages(unittest.TestCase):
             "subject": "测试主题"
         }
         response = requests.post(
-            f"{self.base_url}/mobile/messages",
+            f"{self.base_url}/mobile/messages/insertmessage",
             headers=self.headers,
             json=message_data
         )
@@ -67,7 +82,7 @@ class TestMobileMessages(unittest.TestCase):
     def test_mark_as_read(self):
         """测试标记消息为已读"""
         response = requests.put(
-            f"{self.base_url}/mobile/messages/1/read",
+            f"{self.base_url}/mobile/messages/updatemessage/1",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -75,7 +90,7 @@ class TestMobileMessages(unittest.TestCase):
     def test_delete_message(self):
         """测试删除消息"""
         response = requests.delete(
-            f"{self.base_url}/mobile/messages/1",
+            f"{self.base_url}/mobile/messages/deletemessage/1",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)
@@ -83,7 +98,7 @@ class TestMobileMessages(unittest.TestCase):
     def test_get_unread_count(self):
         """测试获取未读消息数量"""
         response = requests.get(
-            f"{self.base_url}/mobile/messages/unread",
+            f"{self.base_url}/mobile/messages/listmessage/unread",
             headers=self.headers
         )
         self.assertEqual(response.status_code, 200)

@@ -1,240 +1,200 @@
 """
-
-
 移动端用户模块业务逻辑服务
-
-
 """
-
-
-
-
-
 import datetime
-
-
 import os
-
-
 import uuid
-
-
 from werkzeug.utils import secure_filename
-
-
 from config.database import BaseMySql
-
-
 from modules.mobile.mobile_user.mobile_user_models import MobileUserModel
 
 
-
-
-
-
-
-
 class MobileUserService:
-
-
     """移动端用户业务逻辑服务"""
 
-
-    
-
-
     def __init__(self):
-
-
         self.mobile_user_model = MobileUserModel()
-
-
         self.db = BaseMySql()
 
-
-    
-
-
     def format_response(self, data=None, message='success', has_more=False):
-
-
         """格式化响应"""
-
-
         return {
-
-
             'code': 0,
-
-
             'message': message,
-
-
             'data': data,
-
-
             'has_more': has_more
-
-
         }
-
-
-    
-
 
     def format_error(self, code, message):
-
-
         """格式化错误响应"""
-
-
         return {
-
-
             'code': code,
-
-
             'message': message,
-
-
             'data': None
-
-
         }
 
-
-    
-
-
     def get_profile(self, user_id):
-
-
         """获取用户资料"""
-
-
         user = self.mobile_user_model.get_user(user_id)
 
-
-        
-
-
         if not user:
-
-
             return self.format_error(404, '用户不存在')
 
+        user_data = {
+            'id': user['id'],
+            'username': user['username'],
+            'email': user['email'],
+            'phone': user.get('phone', ''),
+            'avatar': user.get('avatar', ''),
+            'bio': user.get('bio', ''),
+            'gender': user.get('gender', 0),
+            'birthday': user.get('birthday', ''),
+            'location': user.get('location', ''),
+            'created_at': user['created_at'].strftime('%Y-%m-%d %H:%M:%S') if user.get('created_at') else ''
+        }
 
-        
+        return self.format_response(data={'user': user_data})
 
-
-        stats = self.mobile_user_model.get_user_stats(user_id)
-
-
-        
-
-
-        profile_data = dict(user)
-
-
-        profile_data['moods_count'] = stats.get('moods_count', 0) if stats else 0
-
-
-        profile_data['followers_count'] = stats.get('followers_count', 0) if stats else 0
-
-
-        profile_data['following_count'] = stats.get('following_count', 0) if stats else 0
-
-
-        
-
-
-        return self.format_response(data=profile_data)
-
-
-    
-
-
-    def update_profile(self, user_id, update_data):
-
-
+    def update_profile(self, user_id, data):
         """更新用户资料"""
+        update_data = {}
 
+        if 'username' in data:
+            update_data['username'] = data['username']
+        if 'email' in data:
+            update_data['email'] = data['email']
+        if 'phone' in data:
+            update_data['phone'] = data['phone']
+        if 'bio' in data:
+            update_data['bio'] = data['bio']
+        if 'gender' in data:
+            update_data['gender'] = data['gender']
+        if 'birthday' in data:
+            update_data['birthday'] = data['birthday']
+        if 'location' in data:
+            update_data['location'] = data['location']
+
+        if not update_data:
+            return self.format_error(400, '没有要更新的字段')
 
         self.mobile_user_model.update_user(user_id, update_data)
 
+        return self.format_response(message='更新用户资料成功')
 
-        return self.format_response(message='资料更新成功')
+    def update_avatar(self, user_id, avatar_url):
+        """更新头像"""
+        self.mobile_user_model.update_user(user_id, {'avatar': avatar_url})
 
+        return self.format_response(message='头像更新成功', data={'avatar': avatar_url})
 
-    
+    def get_stats(self, user_id):
+        """获取用户统计信息"""
+        stats = self.mobile_user_model.get_user_stats(user_id)
 
+        return self.format_response(data={
+            'moods_count': stats.get('moods_count', 0),
+            'following_count': stats.get('following_count', 0),
+            'followers_count': stats.get('followers_count', 0)
+        })
+
+    def get_settings(self, user_id):
+        """获取用户设置"""
+        settings = self.mobile_user_model.get_settings(user_id)
+
+        return self.format_response(data={'settings': settings})
+
+    def update_settings(self, user_id, data):
+        """更新用户设置"""
+        update_data = {}
+
+        if 'privacy_level' in data:
+            update_data['privacy_level'] = data['privacy_level']
+        if 'notification_enabled' in data:
+            update_data['notification_enabled'] = data['notification_enabled']
+        if 'theme' in data:
+            update_data['theme'] = data['theme']
+
+        if not update_data:
+            return self.format_error(400, '没有要更新的字段')
+
+        self.mobile_user_model.update_settings(user_id, update_data)
+
+        return self.format_response(message='更新设置成功')
 
     def follow_user(self, user_id, following_id):
-
-
         """关注用户"""
-
-
         if user_id == following_id:
-
-
             return self.format_error(400, '不能关注自己')
 
+        existing_follow = self.mobile_user_model.check_follow(user_id, following_id)
 
-        
+        if existing_follow:
+            return self.format_error(400, '已经关注该用户')
 
-
-        existing = self.mobile_user_model.check_follow(user_id, following_id)
-
-
-        if existing:
-
-
-            return self.format_error(400, '已经关注过该用户')
-
-
-        
-
-
-        self.mobile_user_model.follow_user(user_id, following_id)
-
+        self.mobile_user_model.create_follow(user_id, following_id)
 
         return self.format_response(message='关注成功')
 
-
-    
-
-
     def unfollow_user(self, user_id, following_id):
-
-
         """取消关注"""
+        follow = self.mobile_user_model.check_follow(user_id, following_id)
 
+        if not follow:
+            return self.format_error(404, '未关注该用户')
 
-        if user_id == following_id:
-
-
-            return self.format_error(400, '不能取消关注自己')
-
-
-        
-
-
-        existing = self.mobile_user_model.check_follow(user_id, following_id)
-
-
-        if not existing:
-
-
-            return self.format_error(400, '未关注该用户')
-
-
-        
-
-
-        self.mobile_user_model.unfollow_user(user_id, following_id)
-
+        self.mobile_user_model.delete_follow(user_id, following_id)
 
         return self.format_response(message='取消关注成功')
 
+    def get_followers(self, user_id, page=1, page_size=20):
+        """获取粉丝列表"""
+        followers = self.mobile_user_model.get_followers(user_id, page, page_size)
 
+        return self.format_response(data={
+            'followers': followers,
+            'has_more': len(followers) == page_size
+        })
+
+    def get_following(self, user_id, page=1, page_size=20):
+        """获取关注列表"""
+        following = self.mobile_user_model.get_following(user_id, page, page_size)
+
+        return self.format_response(data={
+            'following': following,
+            'has_more': len(following) == page_size
+        })
+
+    def get_notifications(self, user_id, page=1, page_size=20):
+        """获取通知列表"""
+        notifications = self.mobile_user_model.get_notifications(user_id, page, page_size)
+
+        return self.format_response(data={
+            'notifications': notifications,
+            'has_more': len(notifications) == page_size
+        })
+
+    def mark_notification_read(self, user_id, notification_id):
+        """标记通知为已读"""
+        notification = self.mobile_user_model.get_notification(notification_id, user_id)
+
+        if not notification:
+            return self.format_error(404, '通知不存在')
+
+        self.mobile_user_model.mark_notification_read(notification_id)
+
+        return self.format_response(message='标记成功')
+
+    def mark_all_notifications_read(self, user_id):
+        """标记所有通知为已读"""
+        self.mobile_user_model.mark_all_notifications_read(user_id)
+
+        return self.format_response(message='标记成功')
+
+    def search_users(self, user_id, keyword, page=1, page_size=20):
+        """搜索用户"""
+        users = self.mobile_user_model.search_users(keyword, page, page_size)
+
+        return self.format_response(data={
+            'users': users,
+            'has_more': len(users) == page_size
+        })

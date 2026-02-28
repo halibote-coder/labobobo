@@ -315,7 +315,14 @@ new Vue({
             try {
                 const response = await axios.get('/tasks/listtask/stats');
                 if (response.data.code === 0) {
-                    this.stats = response.data.data;
+                    const statsData = response.data.data.stats || response.data.data;
+                    this.stats = {
+                        total_tasks: statsData.total || 0,
+                        completed_tasks: statsData.completed || 0,
+                        completion_rate: statsData.total > 0 ? Math.round((statsData.completed / statsData.total) * 100) : 0,
+                        overdue_tasks: statsData.overdue || 0,
+                        quadrant_stats: {}
+                    };
                 } else {
                     console.error('加载统计数据失败:', response.data.message);
                 }
