@@ -56,6 +56,12 @@ def token_required(f):
     return decorated
 
 
+@bp.route('/signup', methods=['GET'])
+def signup():
+    """注册页面"""
+    return render_template('mobile_auth.html')
+
+
 @bp.route('/register', methods=['POST'])
 def register():
     """用户注册"""

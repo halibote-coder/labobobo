@@ -3,7 +3,7 @@
 -- http://www.phpmyadmin.net
 --
 -- ä¸»æœº: localhost
--- ç”Ÿæˆæ—¥æœŸ: 2026 å¹?02 æœ?25 æ—?08:57
+-- ç”Ÿæˆæ—¥æœŸ: 2026 ï¿½?02 ï¿½?25 ï¿½?08:57
 -- æœåŠ¡å™¨ç‰ˆæœ¬: 5.5.53
 -- PHP ç‰ˆæœ¬: 5.6.27
 
@@ -310,6 +310,7 @@ CREATE TABLE IF NOT EXISTS `mood_comments` (
   `mood_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
   `content` text NOT NULL,
+  `reply_to` int(11) DEFAULT NULL,
   `likes` int(11) NOT NULL DEFAULT '0',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -650,21 +651,21 @@ INSERT INTO `note_category` (`id`, `title`, `icon`, `user_id`, `created_at`, `up
 
 CREATE TABLE IF NOT EXISTS `shop_addresses` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `user_id` int(11) NOT NULL COMMENT 'ÓÃ»§ID',
-  `consignee` varchar(50) NOT NULL COMMENT 'ÊÕ»õÈË',
-  `phone` varchar(20) NOT NULL COMMENT 'ÊÖ»úºÅ',
-  `province` varchar(50) NOT NULL COMMENT 'Ê¡·İ',
-  `city` varchar(50) NOT NULL COMMENT '³ÇÊĞ',
-  `district` varchar(50) NOT NULL COMMENT 'ÇøÏØ',
-  `detail_address` varchar(200) NOT NULL COMMENT 'ÏêÏ¸µØÖ·',
-  `is_default` tinyint(4) DEFAULT '0' COMMENT 'ÊÇ·ñÄ¬ÈÏµØÖ·',
+  `user_id` int(11) NOT NULL COMMENT 'ï¿½Ã»ï¿½ID',
+  `consignee` varchar(50) NOT NULL COMMENT 'ï¿½Õ»ï¿½ï¿½ï¿½',
+  `phone` varchar(20) NOT NULL COMMENT 'ï¿½Ö»ï¿½ï¿½ï¿½',
+  `province` varchar(50) NOT NULL COMMENT 'Ê¡ï¿½ï¿½',
+  `city` varchar(50) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `district` varchar(50) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `detail_address` varchar(200) NOT NULL COMMENT 'ï¿½ï¿½Ï¸ï¿½ï¿½Ö·',
+  `is_default` tinyint(4) DEFAULT '0' COMMENT 'ï¿½Ç·ï¿½Ä¬ï¿½Ïµï¿½Ö·',
   `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_is_default` (`is_default`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ÓÃ»§µØÖ·±í' AUTO_INCREMENT=3 ;
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½Ã»ï¿½ï¿½ï¿½Ö·ï¿½ï¿½' AUTO_INCREMENT=3 ;
 
 --
 -- è½¬å­˜è¡¨ä¸­çš„æ•°æ® `shop_addresses`
@@ -682,17 +683,17 @@ INSERT INTO `shop_addresses` (`id`, `user_id`, `consignee`, `phone`, `province`,
 
 CREATE TABLE IF NOT EXISTS `shop_carts` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `user_id` int(11) NOT NULL COMMENT 'ÓÃ»§ID',
-  `product_id` int(11) NOT NULL COMMENT 'ÉÌÆ·ID',
-  `sku_id` int(11) DEFAULT NULL COMMENT '¹æ¸ñID',
-  `quantity` int(11) NOT NULL DEFAULT '1' COMMENT 'ÊıÁ¿',
-  `selected` tinyint(4) DEFAULT '1' COMMENT 'ÊÇ·ñÑ¡ÖĞ',
+  `user_id` int(11) NOT NULL COMMENT 'ï¿½Ã»ï¿½ID',
+  `product_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½Æ·ID',
+  `sku_id` int(11) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½ID',
+  `quantity` int(11) NOT NULL DEFAULT '1' COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `selected` tinyint(4) DEFAULT '1' COMMENT 'ï¿½Ç·ï¿½Ñ¡ï¿½ï¿½',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_product_sku` (`user_id`,`product_id`,`sku_id`),
   KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='¹ºÎï³µ±í' AUTO_INCREMENT=6 ;
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½ï¿½ï³µï¿½ï¿½' AUTO_INCREMENT=6 ;
 
 --
 -- è½¬å­˜è¡¨ä¸­çš„æ•°æ® `shop_carts`
@@ -713,18 +714,18 @@ INSERT INTO `shop_carts` (`id`, `user_id`, `product_id`, `sku_id`, `quantity`, `
 
 CREATE TABLE IF NOT EXISTS `shop_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `name` varchar(100) NOT NULL COMMENT '·ÖÀàÃû³Æ',
-  `parent_id` int(11) DEFAULT '0' COMMENT '¸¸¼¶·ÖÀàID',
-  `sort_order` int(11) DEFAULT '0' COMMENT 'ÅÅĞò',
-  `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬£º0-½ûÓÃ£¬1-ÆôÓÃ',
-  `image` varchar(255) DEFAULT NULL COMMENT '·ÖÀàÍ¼Æ¬',
-  `description` text COMMENT '·ÖÀàÃèÊö',
+  `name` varchar(100) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
+  `parent_id` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ID',
+  `sort_order` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬ï¿½ï¿½0-ï¿½ï¿½ï¿½Ã£ï¿½1-ï¿½ï¿½ï¿½ï¿½',
+  `image` varchar(255) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½Í¼Æ¬',
+  `description` text COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   KEY `idx_parent_id` (`parent_id`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ÉÌÆ··ÖÀà±í' AUTO_INCREMENT=8 ;
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½' AUTO_INCREMENT=8 ;
 
 --
 -- è½¬å­˜è¡¨ä¸­çš„æ•°æ® `shop_categories`
@@ -747,28 +748,28 @@ INSERT INTO `shop_categories` (`id`, `name`, `parent_id`, `sort_order`, `status`
 
 CREATE TABLE IF NOT EXISTS `shop_orders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `order_no` varchar(50) NOT NULL COMMENT '¶©µ¥ºÅ',
-  `user_id` int(11) NOT NULL COMMENT 'ÓÃ»§ID',
-  `total_amount` decimal(10,2) NOT NULL COMMENT '¶©µ¥×Ü½ğ¶î',
-  `pay_amount` decimal(10,2) NOT NULL COMMENT 'Êµ¸¶½ğ¶î',
-  `address_id` int(11) NOT NULL COMMENT 'ÊÕ»õµØÖ·ID',
-  `consignee` varchar(50) NOT NULL COMMENT 'ÊÕ»õÈË',
-  `phone` varchar(20) NOT NULL COMMENT 'ÊÖ»úºÅ',
-  `address` text NOT NULL COMMENT 'ÊÕ»õµØÖ·',
-  `status` tinyint(4) DEFAULT '0' COMMENT '¶©µ¥×´Ì¬£º0-´ıÖ§¸¶£¬1-ÒÑÖ§¸¶£¬2-ÒÑ·¢»õ£¬3-ÒÑÍê³É£¬4-ÒÑÈ¡Ïû',
-  `pay_status` tinyint(4) DEFAULT '0' COMMENT 'Ö§¸¶×´Ì¬£º0-Î´Ö§¸¶£¬1-ÒÑÖ§¸¶',
-  `pay_time` timestamp NULL DEFAULT NULL COMMENT 'Ö§¸¶Ê±¼ä',
-  `pay_type` varchar(20) DEFAULT NULL COMMENT 'Ö§¸¶·½Ê½',
-  `remark` varchar(500) DEFAULT NULL COMMENT '¶©µ¥±¸×¢',
+  `order_no` varchar(50) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
+  `user_id` int(11) NOT NULL COMMENT 'ï¿½Ã»ï¿½ID',
+  `total_amount` decimal(10,2) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½Ü½ï¿½ï¿½',
+  `pay_amount` decimal(10,2) NOT NULL COMMENT 'Êµï¿½ï¿½ï¿½ï¿½ï¿½',
+  `address_id` int(11) NOT NULL COMMENT 'ï¿½Õ»ï¿½ï¿½ï¿½Ö·ID',
+  `consignee` varchar(50) NOT NULL COMMENT 'ï¿½Õ»ï¿½ï¿½ï¿½',
+  `phone` varchar(20) NOT NULL COMMENT 'ï¿½Ö»ï¿½ï¿½ï¿½',
+  `address` text NOT NULL COMMENT 'ï¿½Õ»ï¿½ï¿½ï¿½Ö·',
+  `status` tinyint(4) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½×´Ì¬ï¿½ï¿½0-ï¿½ï¿½Ö§ï¿½ï¿½ï¿½ï¿½1-ï¿½ï¿½Ö§ï¿½ï¿½ï¿½ï¿½2-ï¿½Ñ·ï¿½ï¿½ï¿½ï¿½ï¿½3-ï¿½ï¿½ï¿½ï¿½É£ï¿½4-ï¿½ï¿½È¡ï¿½ï¿½',
+  `pay_status` tinyint(4) DEFAULT '0' COMMENT 'Ö§ï¿½ï¿½×´Ì¬ï¿½ï¿½0-Î´Ö§ï¿½ï¿½ï¿½ï¿½1-ï¿½ï¿½Ö§ï¿½ï¿½',
+  `pay_time` timestamp NULL DEFAULT NULL COMMENT 'Ö§ï¿½ï¿½Ê±ï¿½ï¿½',
+  `pay_type` varchar(20) DEFAULT NULL COMMENT 'Ö§ï¿½ï¿½ï¿½ï¿½Ê½',
+  `remark` varchar(500) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¢',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   UNIQUE KEY `order_no` (`order_no`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_order_no` (`order_no`),
   KEY `idx_status` (`status`),
   KEY `idx_created_at` (`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='¶©µ¥±í' AUTO_INCREMENT=1 ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½' AUTO_INCREMENT=1 ;
 
 -- --------------------------------------------------------
 
@@ -778,20 +779,20 @@ CREATE TABLE IF NOT EXISTS `shop_orders` (
 
 CREATE TABLE IF NOT EXISTS `shop_order_items` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `order_id` int(11) NOT NULL COMMENT '¶©µ¥ID',
-  `product_id` int(11) NOT NULL COMMENT 'ÉÌÆ·ID',
-  `sku_id` int(11) DEFAULT NULL COMMENT '¹æ¸ñID',
-  `product_name` varchar(200) NOT NULL COMMENT 'ÉÌÆ·Ãû³Æ',
-  `product_image` varchar(255) NOT NULL COMMENT 'ÉÌÆ·Í¼Æ¬',
-  `price` decimal(10,2) NOT NULL COMMENT 'µ¥¼Û',
-  `quantity` int(11) NOT NULL COMMENT 'ÊıÁ¿',
-  `total_price` decimal(10,2) NOT NULL COMMENT '×Ü¼Û',
-  `attributes` text COMMENT '¹æ¸ñÊôĞÔ',
+  `order_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ID',
+  `product_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½Æ·ID',
+  `sku_id` int(11) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½ID',
+  `product_name` varchar(200) NOT NULL COMMENT 'ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½',
+  `product_image` varchar(255) NOT NULL COMMENT 'ï¿½ï¿½Æ·Í¼Æ¬',
+  `price` decimal(10,2) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `quantity` int(11) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `total_price` decimal(10,2) NOT NULL COMMENT 'ï¿½Ü¼ï¿½',
+  `attributes` text COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_order_id` (`order_id`),
   KEY `idx_product_id` (`product_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='¶©µ¥ÉÌÆ·±í' AUTO_INCREMENT=1 ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ·ï¿½ï¿½' AUTO_INCREMENT=1 ;
 
 -- --------------------------------------------------------
 
@@ -801,21 +802,21 @@ CREATE TABLE IF NOT EXISTS `shop_order_items` (
 
 CREATE TABLE IF NOT EXISTS `shop_payments` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `order_id` int(11) NOT NULL COMMENT '¶©µ¥ID',
-  `payment_no` varchar(50) NOT NULL COMMENT 'Ö§¸¶Á÷Ë®ºÅ',
-  `amount` decimal(10,2) NOT NULL COMMENT 'Ö§¸¶½ğ¶î',
-  `pay_type` varchar(20) NOT NULL COMMENT 'Ö§¸¶·½Ê½',
-  `status` tinyint(4) DEFAULT '0' COMMENT 'Ö§¸¶×´Ì¬£º0-´ıÖ§¸¶£¬1-Ö§¸¶³É¹¦£¬2-Ö§¸¶Ê§°Ü',
-  `pay_time` timestamp NULL DEFAULT NULL COMMENT 'Ö§¸¶Ê±¼ä',
-  `transaction_id` varchar(100) DEFAULT NULL COMMENT 'µÚÈı·½½»Ò×ºÅ',
+  `order_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ID',
+  `payment_no` varchar(50) NOT NULL COMMENT 'Ö§ï¿½ï¿½ï¿½ï¿½Ë®ï¿½ï¿½',
+  `amount` decimal(10,2) NOT NULL COMMENT 'Ö§ï¿½ï¿½ï¿½ï¿½ï¿½',
+  `pay_type` varchar(20) NOT NULL COMMENT 'Ö§ï¿½ï¿½ï¿½ï¿½Ê½',
+  `status` tinyint(4) DEFAULT '0' COMMENT 'Ö§ï¿½ï¿½×´Ì¬ï¿½ï¿½0-ï¿½ï¿½Ö§ï¿½ï¿½ï¿½ï¿½1-Ö§ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½2-Ö§ï¿½ï¿½Ê§ï¿½ï¿½',
+  `pay_time` timestamp NULL DEFAULT NULL COMMENT 'Ö§ï¿½ï¿½Ê±ï¿½ï¿½',
+  `transaction_id` varchar(100) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×ºï¿½',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   UNIQUE KEY `payment_no` (`payment_no`),
   KEY `idx_order_id` (`order_id`),
   KEY `idx_payment_no` (`payment_no`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Ö§¸¶¼ÇÂ¼±í' AUTO_INCREMENT=1 ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Ö§ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½' AUTO_INCREMENT=1 ;
 
 -- --------------------------------------------------------
 
@@ -825,28 +826,28 @@ CREATE TABLE IF NOT EXISTS `shop_payments` (
 
 CREATE TABLE IF NOT EXISTS `shop_products` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `name` varchar(200) NOT NULL COMMENT 'ÉÌÆ·Ãû³Æ',
-  `category_id` int(11) NOT NULL COMMENT '·ÖÀàID',
-  `price` decimal(10,2) NOT NULL COMMENT 'ÉÌÆ·¼Û¸ñ',
-  `original_price` decimal(10,2) DEFAULT NULL COMMENT 'Ô­¼Û',
-  `stock` int(11) DEFAULT '0' COMMENT '¿â´æÊıÁ¿',
-  `sales` int(11) DEFAULT '0' COMMENT 'ÏúÁ¿',
-  `main_image` varchar(255) NOT NULL COMMENT 'Ö÷Í¼',
-  `images` text COMMENT 'ÉÌÆ·Í¼Æ¬ÁĞ±í(JSON¸ñÊ½)',
-  `description` text COMMENT 'ÉÌÆ·ÃèÊö',
-  `detail` text COMMENT 'ÉÌÆ·ÏêÇé',
-  `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬£º0-ÏÂ¼Ü£¬1-ÉÏ¼Ü',
-  `is_hot` tinyint(4) DEFAULT '0' COMMENT 'ÊÇ·ñÈÈÏú',
-  `is_recommend` tinyint(4) DEFAULT '0' COMMENT 'ÊÇ·ñÍÆ¼ö',
-  `sort_order` int(11) DEFAULT '0' COMMENT 'ÅÅĞò',
+  `name` varchar(200) NOT NULL COMMENT 'ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½',
+  `category_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½ï¿½ï¿½ID',
+  `price` decimal(10,2) NOT NULL COMMENT 'ï¿½ï¿½Æ·ï¿½Û¸ï¿½',
+  `original_price` decimal(10,2) DEFAULT NULL COMMENT 'Ô­ï¿½ï¿½',
+  `stock` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
+  `sales` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½',
+  `main_image` varchar(255) NOT NULL COMMENT 'ï¿½ï¿½Í¼',
+  `images` text COMMENT 'ï¿½ï¿½Æ·Í¼Æ¬ï¿½Ğ±ï¿½(JSONï¿½ï¿½Ê½)',
+  `description` text COMMENT 'ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½',
+  `detail` text COMMENT 'ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½',
+  `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬ï¿½ï¿½0-ï¿½Â¼Ü£ï¿½1-ï¿½Ï¼ï¿½',
+  `is_hot` tinyint(4) DEFAULT '0' COMMENT 'ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ï¿½',
+  `is_recommend` tinyint(4) DEFAULT '0' COMMENT 'ï¿½Ç·ï¿½ï¿½Æ¼ï¿½',
+  `sort_order` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½ï¿½',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   KEY `idx_category_id` (`category_id`),
   KEY `idx_status` (`status`),
   KEY `idx_is_hot` (`is_hot`),
   KEY `idx_is_recommend` (`is_recommend`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ÉÌÆ·±í' AUTO_INCREMENT=6 ;
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½Æ·ï¿½ï¿½' AUTO_INCREMENT=6 ;
 
 --
 -- è½¬å­˜è¡¨ä¸­çš„æ•°æ® `shop_products`
@@ -867,19 +868,19 @@ INSERT INTO `shop_products` (`id`, `name`, `category_id`, `price`, `original_pri
 
 CREATE TABLE IF NOT EXISTS `shop_product_skus` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `product_id` int(11) NOT NULL COMMENT 'ÉÌÆ·ID',
-  `sku_code` varchar(100) DEFAULT NULL COMMENT 'SKU±àÂë',
-  `attributes` text COMMENT '¹æ¸ñÊôĞÔ(JSON¸ñÊ½)',
-  `price` decimal(10,2) NOT NULL COMMENT '¼Û¸ñ',
-  `stock` int(11) DEFAULT '0' COMMENT '¿â´æ',
-  `image` varchar(255) DEFAULT NULL COMMENT '¹æ¸ñÍ¼Æ¬',
+  `product_id` int(11) NOT NULL COMMENT 'ï¿½ï¿½Æ·ID',
+  `sku_code` varchar(100) DEFAULT NULL COMMENT 'SKUï¿½ï¿½ï¿½ï¿½',
+  `attributes` text COMMENT 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(JSONï¿½ï¿½Ê½)',
+  `price` decimal(10,2) NOT NULL COMMENT 'ï¿½Û¸ï¿½',
+  `stock` int(11) DEFAULT '0' COMMENT 'ï¿½ï¿½ï¿½',
+  `image` varchar(255) DEFAULT NULL COMMENT 'ï¿½ï¿½ï¿½Í¼Æ¬',
   `status` tinyint(4) DEFAULT '1' COMMENT '×´Ì¬',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '¸üĞÂÊ±¼ä',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_product_sku` (`product_id`,`sku_code`),
   KEY `idx_product_id` (`product_id`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ÉÌÆ·¹æ¸ñ±í' AUTO_INCREMENT=6 ;
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COMMENT='ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½' AUTO_INCREMENT=6 ;
 
 --
 -- è½¬å­˜è¡¨ä¸­çš„æ•°æ® `shop_product_skus`

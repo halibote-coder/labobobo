@@ -406,7 +406,7 @@
 }
 
 .mood-images.grid-5 {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
 }
 
 .mood-images.grid-6 {
@@ -414,7 +414,7 @@
 }
 
 .mood-images.grid-7 {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
 }
 
 .mood-images.grid-8 {

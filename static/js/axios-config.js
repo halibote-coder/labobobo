@@ -22,7 +22,7 @@ axios.interceptors.response.use(
 
             const isMobile = window.location.pathname.startsWith('/mobile');
             if (isMobile) {
-                window.location.href = '/auth/signup';
+                window.location.href = '/mobile/auth/signup';
             } else {
                 window.location.href = '/auth/signup';
             }

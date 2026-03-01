@@ -217,7 +217,12 @@ def follow_user(current_user, following_id):
 @token_required
 def insertfollow(current_user, following_id):
     """关注用户"""
-    return follow_user(current_user, following_id)
+    try:
+        user_id = current_user['id']
+        result = mobile_user_service.follow_user(user_id, following_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'关注用户失败: {str(e)}'}), 500
 
 
 @bp.route('/follow/<int:following_id>', methods=['DELETE'])
@@ -236,7 +241,12 @@ def unfollow_user(current_user, following_id):
 @token_required
 def deletefollow(current_user, following_id):
     """取消关注"""
-    return unfollow_user(current_user, following_id)
+    try:
+        user_id = current_user['id']
+        result = mobile_user_service.unfollow_user(user_id, following_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'取消关注失败: {str(e)}'}), 500
 
 
 @bp.route('/followers', methods=['GET'])
@@ -325,7 +335,8 @@ def search_users(current_user):
 
 
 @bp.route('/listuser/<int:user_id>', methods=['GET'])
-def get_user_profile(user_id):
+@token_required
+def get_user_profile(current_user, user_id):
     """获取指定用户的资料"""
     try:
         user = db.select_one(
@@ -338,17 +349,33 @@ def get_user_profile(user_id):
         if not user:
             return jsonify({'code': 404, 'message': '用户不存在'}), 404
 
-        stats = db.select_with_subquery(
-            table='users',
-            fields='1',
-            subqueries=[
-                {'query': 'SELECT COUNT(*) FROM mood WHERE user_id = %s' % user_id, 'alias': 'moods_count'},
-                {'query': 'SELECT COUNT(*) FROM user_follows WHERE user_id = %s' % user_id, 'alias': 'following_count'},
-                {'query': 'SELECT COUNT(*) FROM user_follows WHERE following_id = %s' % user_id, 'alias': 'followers_count'},
-                {'query': 'SELECT COUNT(*) FROM user_friends WHERE (user_id = %s OR friend_id = %s) AND status = "accepted"' % (user_id, user_id), 'alias': 'friends_count'}
-            ]
+        moods_count = db.count('mood', where='user_id = %s', where_params=(user_id,))
+        following_count = db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+        followers_count = db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+        friends_count = db.count(
+            'user_friends',
+            where='(user_id = %s OR friend_id = %s) AND status = %s',
+            where_params=(user_id, user_id, 'accepted')
         )
-        stats = stats[0] if stats else {}
+
+        # 检查当前用户是否关注了该用户
+        current_user_id = current_user['id']
+        is_following = False
+        if current_user_id != user_id:
+            existing_follow = db.select_one(
+                'user_follows',
+                where='user_id = %s AND following_id = %s',
+                where_params=(current_user_id, user_id)
+            )
+            is_following = existing_follow is not None
+
+        stats = {
+            'moods_count': moods_count,
+            'following_count': following_count,
+            'followers_count': followers_count,
+            'friends_count': friends_count,
+            'is_following': is_following
+        }
 
         profile_data = dict(user)
         profile_data.update(stats)

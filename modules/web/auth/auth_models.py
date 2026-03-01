@@ -151,7 +151,7 @@ class AuthModel(BaseModel):
         return self.update({
 
 
-            'is_verified': True,
+            'email_verified': 1,
 
 
             'verification_token': None

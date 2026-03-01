@@ -99,7 +99,7 @@ class AuthService(BaseService):
             'verification_token': verification_token,
 
 
-            'is_verified': False,
+            'email_verified': 0,
 
 
             'created_at': datetime.datetime.now(),
@@ -160,17 +160,6 @@ class AuthService(BaseService):
 
 
             return self.format_error(401, 'Invalid credentials')
-
-
-
-
-
-        if not user.get('is_verified', False):
-
-
-            return self.format_error(401, 'Email not verified')
-
-
 
 
 
@@ -312,7 +301,7 @@ class AuthService(BaseService):
                 'wechat_openid': openid,
 
 
-                'is_verified': True,
+                'email_verified': 1,
 
 
                 'created_at': datetime.datetime.now(),

@@ -20,12 +20,15 @@ class MobileUserModel:
 
     def get_user_stats(self, user_id):
         """获取用户统计信息"""
-        return self.db.select_one(
-            'users',
-            fields='(SELECT COUNT(*) FROM mood WHERE user_id = %s) as moods_count, (SELECT COUNT(*) FROM user_follows WHERE user_id = %s) as following_count, (SELECT COUNT(*) FROM user_follows WHERE following_id = %s) as followers_count',
-            where='id = %s',
-            where_params=(user_id, user_id, user_id, user_id)
-        )
+        moods_count = self.db.count('mood', where='user_id = %s', where_params=(user_id,))
+        following_count = self.db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+        followers_count = self.db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+
+        return {
+            'moods_count': moods_count,
+            'following_count': following_count,
+            'followers_count': followers_count
+        }
 
     def check_follow(self, user_id, following_id):
         """检查是否关注"""
@@ -37,9 +40,11 @@ class MobileUserModel:
 
     def create_follow(self, user_id, following_id):
         """创建关注关系"""
+        from datetime import datetime
         follow_data = {
             'user_id': user_id,
-            'following_id': following_id
+            'following_id': following_id,
+            'created_at': datetime.now()
         }
         return self.db.insert('user_follows', follow_data)
 

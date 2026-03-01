@@ -10,7 +10,7 @@ function checkAuth() {
 
     if (!token || !user) {
         // 未登录，重定向到手机端登录页面
-        window.location.href = '/auth/signup';
+        window.location.href = '/mobile/auth/signup';
         return null;
     }
 
@@ -69,7 +69,7 @@ function logout(redirectToAuth = true) {
 
     // 如果需要，重定向到手机端登录页面
     if (redirectToAuth) {
-        window.location.href = '/auth/signup';
+        window.location.href = '/mobile/auth/signup';
     }
 }
 
@@ -111,10 +111,5 @@ window.Auth = {
     init: initAuthCheck
 };
 
-// 页面加载时检查认证
-const authInfo = Auth.check();
-if (!authInfo) {
-    // 如果未认证，mobileauthcheck.js会自动重定向到登录页面
-    // 所以这里的代码不会执行
-    // 不抛出错误，让页面继续加载
-}
+// 页面加载时检查认证并导出authInfo
+window.authInfo = Auth.check();

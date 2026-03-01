@@ -5,6 +5,7 @@ import datetime
 import os
 import uuid
 import re
+import json
 from werkzeug.utils import secure_filename
 from config.database import BaseMySql
 from modules.mobile.mobile_mood.mobile_mood_models import MobileMoodModel
@@ -59,6 +60,15 @@ class MobileMoodService:
                 if hasattr(mood['created_at'], 'strftime'):
                     mood['created_at'] = mood['created_at'].strftime('%Y-%m-%d %H:%M:%S')
 
+            # 将 images 字符串解析为数组
+            if mood.get('images'):
+                try:
+                    mood['images'] = json.loads(mood['images'])
+                except (json.JSONDecodeError, TypeError):
+                    mood['images'] = []
+            else:
+                mood['images'] = []
+
         has_more = len(moods) == page_size and (page * page_size) < total
 
         return self.format_response(data={
@@ -87,6 +97,15 @@ class MobileMoodService:
             if hasattr(mood['created_at'], 'strftime'):
                 mood['created_at'] = mood['created_at'].strftime('%Y-%m-%d %H:%M:%S')
 
+        # 将 images 字符串解析为数组
+        if mood.get('images'):
+            try:
+                mood['images'] = json.loads(mood['images'])
+            except (json.JSONDecodeError, TypeError):
+                mood['images'] = []
+        else:
+            mood['images'] = []
+
         return self.format_response(data=mood)
 
     def create_mood(self, user_id, content, location=None, visibility='public', images=None, image_url=None):
@@ -104,13 +123,34 @@ class MobileMoodService:
         }
 
         if images:
-            mood_data['images'] = images if isinstance(images, str) else str(images)
+            mood_data['images'] = images if isinstance(images, str) else json.dumps(images)
 
         if image_url:
             mood_data['images'] = image_url
 
         mood_id = self.mobile_mood_model.create_mood(mood_data)
-        return self.format_response(data={'mood_id': mood_id}, message='发布成功')
+
+        # 获取完整的动态数据返回给前端
+        mood = self.mobile_mood_model.get_mood(mood_id)
+        if mood:
+            likes_count = self.mobile_mood_model.get_likes_count(mood_id)
+            mood['likes_count'] = likes_count
+            mood['is_liked'] = False
+
+            if mood.get('created_at'):
+                if hasattr(mood['created_at'], 'strftime'):
+                    mood['created_at'] = mood['created_at'].strftime('%Y-%m-%d %H:%M:%S')
+
+            # 将 images 字符串解析为数组
+            if mood.get('images'):
+                try:
+                    mood['images'] = json.loads(mood['images'])
+                except (json.JSONDecodeError, TypeError):
+                    mood['images'] = []
+            else:
+                mood['images'] = []
+
+        return self.format_response(data=mood, message='发布成功')
 
     def update_mood(self, user_id, mood_id, content, location=None, visibility=None):
         """更新动态"""
@@ -201,9 +241,10 @@ class MobileMoodService:
             'mood_id': mood_id,
             'user_id': user_id,
             'content': content.strip(),
-            'reply_to': reply_to,
             'created_at': datetime.datetime.now()
         }
+        if reply_to is not None:
+            comment_data['reply_to'] = reply_to
 
         comment_id = self.mobile_mood_model.add_comment(comment_data)
         self.mobile_mood_model.increment_comments(mood_id)

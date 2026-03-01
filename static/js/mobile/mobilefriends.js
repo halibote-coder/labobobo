@@ -1,8 +1,8 @@
 new Vue({
     el: '#mobileFriendsApp',
     data: {
-        currentUser: authInfo ? authInfo.user : null,
-        token: authInfo ? authInfo.token : null,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         friends: [],
         friendRequests: [],

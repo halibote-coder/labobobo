@@ -1,8 +1,8 @@
 new Vue({
     el: '#mobileMessagesApp',
     data: {
-        currentUser: authInfo.user,
-        token: authInfo.token,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         currentTab: 'inbox',
         messages: [],

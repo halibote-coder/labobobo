@@ -2,8 +2,8 @@
 new Vue({
     el: '#mobileMoodApp',
     data: {
-        currentUser: authInfo.user,
-        token: authInfo.token,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         currentTab: 'all',
         visitedUserId: null,
@@ -729,7 +729,7 @@ new Vue({
 
                     const result = await response.json();
                     if (result.code === 0 && result.data && result.data.urls) {
-                        this.publishForm.images.push(...result.data.urls);
+                        this.publishForm.images = [...this.publishForm.images, ...result.data.urls];
                     } else {
                         window.showNotification('图片上传失败', 'error');
                     }
@@ -845,7 +845,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/auth/signup';
+                window.location.href = '/mobile/auth/signup';
             }
         },
 

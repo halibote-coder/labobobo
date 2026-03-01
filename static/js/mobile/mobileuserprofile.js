@@ -1,8 +1,8 @@
 new Vue({
     el: '#mobileUserProfileApp',
     data: {
-        currentUser: authInfo ? authInfo.user : null,
-        token: authInfo ? authInfo.token : null,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         userId: null,
         user: {},
@@ -399,7 +399,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/auth/signup';
+                window.location.href = '/mobile/auth/signup';
             }
         }
     }

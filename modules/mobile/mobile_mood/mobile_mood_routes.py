@@ -5,6 +5,7 @@ import datetime
 import os
 import uuid
 import re
+import json
 from flask import Blueprint, request, jsonify, render_template, current_app
 from werkzeug.utils import secure_filename
 from config.database import BaseMySql
@@ -28,13 +29,13 @@ def save_image(file):
         ext = filename.rsplit('.', 1)[1].lower()
         unique_filename = f"{uuid.uuid4().hex}.{ext}"
 
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'images')
+        upload_folder = os.path.join(current_app.root_path, 'uploads', 'images')
         os.makedirs(upload_folder, exist_ok=True)
 
         filepath = os.path.join(upload_folder, unique_filename)
         file.save(filepath)
 
-        return f"/static/uploads/images/{unique_filename}"
+        return f"/uploads/images/{unique_filename}"
 
     return None
 
@@ -265,7 +266,7 @@ def upload_images(current_user):
             'code': 0,
             'message': '上传成功',
             'data': {
-                'images': image_urls
+                'urls': image_urls
             }
         })
     except Exception as e:

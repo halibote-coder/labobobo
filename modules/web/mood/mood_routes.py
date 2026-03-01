@@ -94,9 +94,6 @@ FORBIDDEN_WORDS = [
 
 
 
-
-
-
 def check_forbidden_words(content):
 
 
@@ -169,7 +166,7 @@ def save_image(file):
 
 
 
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'images')
+        upload_folder = os.path.join(current_app.root_path, 'uploads', 'images')
 
 
         os.makedirs(upload_folder, exist_ok=True)
@@ -187,7 +184,7 @@ def save_image(file):
 
 
 
-        return f"/static/uploads/images/{unique_filename}"
+        return f"/uploads/images/{unique_filename}"
 
 
     return None

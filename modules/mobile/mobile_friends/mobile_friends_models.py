@@ -14,12 +14,12 @@ class MobileFriendsModel:
     def get_friend_list(self, user_id, page_size, offset):
         """获取好友列表"""
         query = '''
-                SELECT u.id, u.username, u.avatar, u.bio, u.location, u.is_verified, u.member_level, uf.status, uf.created_at as friend_since
+                SELECT u.id, u.username, u.avatar, u.bio, u.location, u.email_verified as is_verified, u.member_level, uf.status, uf.created_at as friend_since
                 FROM user_friends uf
                 JOIN users u ON uf.friend_id = u.id
                 WHERE uf.user_id = %s AND uf.status = %s
                 UNION
-                SELECT u.id, u.username, u.avatar, u.bio, u.location, u.is_verified, u.member_level, uf.status, uf.created_at as friend_since
+                SELECT u.id, u.username, u.avatar, u.bio, u.location, u.email_verified as is_verified, u.member_level, uf.status, uf.created_at as friend_since
                 FROM user_friends uf
                 JOIN users u ON uf.user_id = u.id
                 WHERE uf.friend_id = %s AND uf.status = %s
@@ -69,7 +69,7 @@ class MobileFriendsModel:
         return self.db.select_join(
             table='user_friends uf',
             joins=[{'table': 'users u', 'on': 'uf.user_id = u.id', 'type': 'INNER'}],
-            fields='uf.*, u.username, u.avatar, u.email, u.bio, u.is_verified, u.member_level',
+            fields='uf.*, u.username, u.avatar, u.email, u.bio, u.email_verified as is_verified, u.member_level',
             where='uf.friend_id = %s AND uf.status = %s',
             where_params=(user_id, 'pending'),
             order_by='uf.created_at DESC',

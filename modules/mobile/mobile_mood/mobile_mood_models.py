@@ -15,7 +15,7 @@ class MobileMoodModel:
         return self.db.select_join(
             table='mood m',
             joins=[{'table': 'users u', 'on': 'm.user_id = u.id', 'type': 'INNER'}],
-            fields='m.*, u.username, u.avatar, u.is_verified, u.member_level',
+            fields='m.*, u.username, u.avatar, u.email_verified as is_verified, u.member_level',
             order_by='m.created_at DESC',
             limit=page_size,
             offset=offset
@@ -30,7 +30,7 @@ class MobileMoodModel:
         return self.db.select_join_one(
             table='mood m',
             joins=[{'table': 'users u', 'on': 'm.user_id = u.id', 'type': 'INNER'}],
-            fields='m.*, u.username, u.avatar, u.is_verified, u.member_level',
+            fields='m.*, u.username, u.avatar, u.email_verified as is_verified, u.member_level',
             where='m.id = %s',
             where_params=(mood_id,)
         )
@@ -40,7 +40,7 @@ class MobileMoodModel:
         return self.db.select_join(
             table='mood m',
             joins=[{'table': 'users u', 'on': 'm.user_id = u.id', 'type': 'INNER'}],
-            fields='m.*, u.username, u.avatar, u.is_verified, u.member_level',
+            fields='m.*, u.username, u.avatar, u.email_verified as is_verified, u.member_level',
             where='m.user_id = %s',
             where_params=(user_id,),
             order_by='m.created_at DESC',

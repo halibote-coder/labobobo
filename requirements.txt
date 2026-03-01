@@ -1,4 +1,6 @@
 # 微服务项目依赖
+flask-bcrypt
+
 
 # Flask相关
 Flask==3.0.0

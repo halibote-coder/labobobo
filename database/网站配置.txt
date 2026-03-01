@@ -1,0 +1,46 @@
+<VirtualHost *:80>
+    ServerAdmin admin@mood
+    DocumentRoot "/www/wwwroot/mood"
+    ServerName 80.mood
+    ServerAlias mood.lewes.cn
+    IncludeOptional /www/server/panel/vhost/apache/extension/mood/*.conf;
+    #errorDocument 404 /404.html
+    ErrorLog "/www/wwwlogs/mood-error_log"
+    CustomLog "/www/wwwlogs/mood-access_log" combined
+
+  # 静态文件处理（放在 ProxyPass 之前）
+    Alias /static /www/wwwroot/mood/static
+    <Directory "/www/wwwroot/mood/static">
+        Options Indexes FollowSymLinks
+        Require all granted
+    </Directory>
+    
+    ProxyPass /static !
+    ProxyPass /css !
+    ProxyPass /js !
+    ProxyPass /images !
+    ProxyPass /uploads/avatars !
+    ProxyPass /uploads/images !    
+    ProxyPass /img !       
+
+    #DENY FILES
+     <Files ~ (\.user.ini|\.htaccess|\.git|\.svn|\.project|LICENSE|README.md|package.json|package-lock.json|\.env)$>
+       Order allow,deny
+       Deny from all
+    </Files>
+
+    #SSL
+    <IfModule alias_module>
+    Alias /.well-known/ /www/wwwroot/java_node_ssl/
+    </IfModule>
+
+    # HTTP反向代理相关配置开始 >>>
+    <IfModule mod_proxy.c>
+        ProxyRequests Off
+        SSLProxyEngine on
+        ProxyPreserveHost On
+        ProxyPass / http://127.0.0.1:5000/
+        ProxyPassReverse / http://127.0.0.1:5000/
+    </IfModule>
+    # HTTP反向代理相关配置结束 <<<
+</VirtualHost>

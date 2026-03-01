@@ -1,8 +1,8 @@
 new Vue({
     el: '#mobileVisitApp',
     data: {
-        currentUser: authInfo ? authInfo.user : null,
-        token: authInfo ? authInfo.token : null,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         userId: null,
         user: {},
@@ -85,19 +85,6 @@ new Vue({
                         newComment: ''
                     }));
                     this.hasMore = moodsResult.data.has_more;
-                    
-                    for (const mood of this.moods) {
-                        try {
-                            await fetch(`/mobile/mood/insertviews/${mood.id}`, {
-                                method: 'POST',
-                                headers: {
-                                    'Authorization': `Bearer ${this.token}`
-                                }
-                            });
-                        } catch (error) {
-                            console.error('增加浏览数失败:', error);
-                        }
-                    }
                 }
             } catch (error) {
                 console.error('加载用户信息失败:', error);

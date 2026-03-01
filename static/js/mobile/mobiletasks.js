@@ -1,8 +1,8 @@
 new Vue({
     el: '#mobileTaskApp',
     data: {
-        currentUser: authInfo.user,
-        token: authInfo.token,
+        currentUser: window.authInfo ? window.authInfo.user : null,
+        token: window.authInfo ? window.authInfo.token : null,
 
         tasks: [],
         loading: false,
@@ -796,7 +796,7 @@ new Vue({
             if (confirmed) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
-                window.location.href = '/auth/signup';
+                window.location.href = '/mobile/auth/signup';
             }
         }
     }
