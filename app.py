@@ -21,6 +21,10 @@ from modules.mobile.mobile_messages.mobile_messages_routes import bp as mobileme
 from modules.mobile.mobile_tasks.mobile_tasks_routes import bp as mobiletasks_bp
 from modules.mobile.mobile_mood.mobile_mood_routes import bp as mobilemood_bp
 from modules.mobile.mobile_ad.mobile_ad_routes import bp as mobile_ad_bp
+from modules.mobile.mobile_services.mobile_services_routes import bp as mobile_services_bp
+from modules.mobile.mobile_favorites.mobile_favorites_routes import bp as mobile_favorites_bp
+from modules.mobile.mobile_comments.mobile_comments_routes import bp as mobile_comments_bp
+from modules.mobile.mobile_browsing_history.mobile_browsing_history_routes import bp as mobile_browsing_history_bp
 
 from modules.admin.admin_auth.admin_auth_routes import bp as admin_auth_bp
 from modules.admin.admin_dashboard.admin_dashboard_routes import bp as admin_bp
@@ -81,6 +85,10 @@ def create_app():
     app.register_blueprint(employee_bp)
     app.register_blueprint(employee_admin_bp)
     app.register_blueprint(mobile_ad_bp)
+    app.register_blueprint(mobile_services_bp)
+    app.register_blueprint(mobile_favorites_bp)
+    app.register_blueprint(mobile_comments_bp)
+    app.register_blueprint(mobile_browsing_history_bp)
     app.register_blueprint(product_bp)
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)

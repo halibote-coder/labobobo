@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>浏览历史</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile_browsing_history.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileBrowsingHistoryApp" v-cloak>
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>浏览历史</h1>
+        </div>
+        <div class="header-right">
+            <button v-if="history.length > 0" @click="clearHistory" class="clear-btn">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="mobile-content">
+        <div v-if="loading" class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+
+        <div v-else-if="history.length === 0" class="empty-state">
+            <i class="fas fa-history"></i>
+            <p>暂无浏览历史</p>
+        </div>
+
+        <div v-else class="history-list">
+            <div v-for="item in history" :key="item.id" class="history-item">
+                <div class="history-content" @click="viewMood(item.mood_id)">
+                    <div class="history-header">
+                        <span class="history-username">{{ item.mood_username || '匿名' }}</span>
+                        <span class="history-time">{{ formatTime(item.created_at) }}</span>
+                    </div>
+                    <div class="history-text">{{ item.mood_content }}</div>
+                </div>
+                <button @click.stop="deleteHistory(item)" class="delete-btn">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div v-if="hasMore && !loadingMore" @click="loadMore" class="load-more-btn">
+            加载更多
+        </div>
+        <div v-if="loadingMore" class="loading-more">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>加载中...</span>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobilebrowsinghistory.js"></script>
+</body>
+</html>

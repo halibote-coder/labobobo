@@ -1,0 +1,1285 @@
+/* frontend/src/style.css - 优化后的三栏布局版本 */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    min-height: 100vh;
+    color: #1a202c;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* 三栏布局容器 */
+.three-column-layout {
+    display: flex;
+    height: 100vh;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+/* 左侧栏 - 分类管理 */
+.note-left-sidebar {
+    width: 220px;
+    background: linear-gradient(180deg, #eeeeee 0%, #eeeeee 100%);
+    color: #0a0e1a;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #4a5568;
+    transition: all 0.3s ease;
+    position: relative;
+    z-index: 10;
+    margin-left: 150px;
+}
+
+.sidebar-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid #4a5568;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sidebar-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+.sidebar-header h2 i {
+    color: #63b3ed;
+    font-size: 18px;
+}
+
+/* 分类列表样式 */
+.categories-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding: 0 4px;
+}
+
+.section-header h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.7;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #a0aec0;
+    font-weight: 600;
+}
+
+.section-header h3 i {
+    font-size: 13px;
+    color: #63b3ed;
+}
+
+.add-btn {
+    background: rgba(99, 179, 237, 0.1);
+    border: 1px solid rgba(99, 179, 237, 0.2);
+    color: #63b3ed;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 12px;
+}
+
+.add-btn:hover {
+    background: rgba(99, 179, 237, 0.2);
+    transform: rotate(90deg);
+    border-color: rgba(99, 179, 237, 0.3);
+}
+
+.add-btn:active {
+    transform: rotate(90deg) scale(0.95);
+}
+
+.category-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.category-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-left: 3px solid transparent;
+    margin-bottom: 2px;
+}
+
+.category-item:hover {
+    background: rgba(74, 85, 104, 0.5);
+    transform: translateX(2px);
+}
+
+.category-item.active {
+    background: linear-gradient(135deg, rgba(99, 179, 237, 0.2) 0%, rgba(66, 153, 225, 0.1) 100%);
+    border-left-color: #63b3ed;
+    color: #0a0e1a;
+    box-shadow: 0 2px 8px rgba(99, 179, 237, 0.15);
+}
+
+.category-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.category-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.category-stats {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 2px;
+    color: #a0aec0;
+}
+
+.category-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.category-item:hover .category-actions {
+    opacity: 1;
+}
+
+/* 中间栏 - 笔记列表 */
+.note-middle-column {
+    width: 990px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #e2e8f0;
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+    position: relative;
+    z-index: 5;
+}
+
+.notes-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    background: linear-gradient(135deg, #f8fafc 0%, #edf2f7 100%);
+}
+
+.notes-header h3 {
+    font-size: 15px;
+    color: #2d3748;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.notes-header h3 i {
+    color: #4a5568;
+    font-size: 16px;
+}
+
+/* 添加笔记输入框 */
+.add-note-container {
+    position: relative;
+    margin-bottom: 16px;
+}
+
+.add-note-input {
+    width: 100%;
+    padding: 10px 36px 10px 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 13px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color: white;
+    color: #2d3748;
+    outline: none;
+}
+
+.add-note-input:focus {
+    outline: none;
+    border-color: #4299e1;
+    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
+}
+
+.add-note-input:disabled {
+    background-color: #f7fafc;
+    cursor: not-allowed;
+    color: #a0aec0;
+}
+
+.add-note-icon {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #4299e1;
+    font-size: 12px;
+}
+
+.add-note-hint {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #a0aec0;
+}
+
+.notes-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.notes-count {
+    font-size: 12px;
+    color: #718096;
+    font-weight: 500;
+}
+
+.new-note-btn {
+    background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    line-height: 1;
+}
+
+.new-note-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(66, 153, 225, 0.3);
+}
+
+.new-note-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: linear-gradient(135deg, #a0aec0 0%, #718096 100%);
+}
+
+.new-note-btn i {
+    font-size: 11px;
+}
+
+/* 笔记列表 */
+.notes-list-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.note-item {
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid #e2e8f0;
+    position: relative;
+    overflow: hidden;
+}
+
+.note-item:hover {
+    background: #f8fafc;
+    border-color: #cbd5e0;
+    transform: translateX(4px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.note-item.active {
+    background: #f8fafc;
+    border-color: #4299e1;
+    box-shadow: 0 0 0 1px rgba(66, 153, 225, 0.2), 0 4px 12px rgba(66, 153, 225, 0.1);
+}
+
+.note-item.editing {
+    background: #f8fafc;
+    border-color: #4299e1;
+    box-shadow: 0 0 0 1px rgba(66, 153, 225, 0.2), 0 4px 12px rgba(66, 153, 225, 0.1);
+}
+
+.note-title-section {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    min-height: 60px;
+    position: relative;
+}
+
+.note-title-section i.fa-book {
+    color: #4a5568;
+    font-size: 12px;
+    min-width: 16px;
+    opacity: 0.7;
+    /* 添加垂直对齐调整 */
+    margin-top: 0;
+    line-height: 1;
+    align-self: flex-start;
+    margin-top: 0px; /* 微调对齐 */
+    padding-top: 10px;
+}
+
+.note-item.active .note-title-section i.fa-book {
+    color: #4299e1;
+    opacity: 1;
+}
+
+.note-title-display {
+    font-size: 13px;
+    font-weight: 600;
+    color: #2d3748;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.4;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding-right: 24px;
+    /* 优化垂直对齐 */
+    align-self: center;
+    padding-top: 8px;
+    margin-top: 0px; /* 微调对齐 */
+}
+
+.note-title-display:hover {
+    color: #4299e1;
+}
+
+.edit-icon-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    background: none;
+    border: none;
+    color: #a0aec0;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    opacity: 0;
+    transition: all 0.2s;
+    font-size: 11px;
+    z-index: 2;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.note-title-display:hover .edit-icon-btn {
+    opacity: 1;
+}
+
+.edit-icon-btn:hover {
+    background: #edf2f7;
+    color: #4299e1;
+}
+
+.note-title-input {
+    font-size: 13px;
+    font-weight: 600;
+    color: #2d3748;
+    border: 2px solid #4299e1;
+    border-radius: 6px;
+    padding: 6px 8px;
+    flex: 1;
+    outline: none;
+    background: white;
+    transition: all 0.2s;
+    font-family: inherit;
+    min-width: 0;
+}
+
+.note-title-input:focus {
+    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
+}
+
+.note-status {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+    color: white;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.note-date {
+    font-size: 11px;
+    color: #718096;
+    margin-left: 4px;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.note-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    margin-left: auto;
+}
+
+.note-item:hover .note-actions {
+    opacity: 1;
+}
+
+.note-action-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: #edf2f7;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #718096;
+    font-size: 11px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.note-action-btn:hover {
+    background: #4299e1;
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(66, 153, 225, 0.2);
+}
+
+/* 右侧栏 - 编辑器 */
+.note-right-column {
+    flex: 1;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.editor-content {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.content-toolbar {
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: center;
+}
+
+.formatting-toolbar {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.toolbar-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #4a5568;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.toolbar-btn:hover {
+    background: #edf2f7;
+    color: #2d3748;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.toolbar-btn.active {
+    background: #4299e1;
+    color: white;
+}
+
+.toolbar-btn i {
+    font-size: 12px;
+}
+
+/* 编辑器容器 */
+.editor-container {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+
+.note-editor {
+    width: 100%;
+    height: 100%;
+    min-height: 500px;
+    padding: 20px;
+    border: none;
+    outline: none;
+    font-size: 15px;
+    line-height: 1.8;
+    resize: none;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: transparent;
+    color: #2d3748;
+}
+
+.note-editor:focus {
+    outline: none;
+}
+
+.note-editor:disabled {
+    background: #f7fafc;
+    color: #a0aec0;
+    cursor: not-allowed;
+}
+
+/* 空状态 */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #a0aec0;
+}
+
+.empty-state i {
+    font-size: 48px;
+    margin-bottom: 16px;
+    color: #e2e8f0;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 8px;
+    color: #718096;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.empty-state p {
+    margin-bottom: 20px;
+    color: #a0aec0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* 主题切换按钮 */
+.theme-toggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+    color: white;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(66, 153, 225, 0.3);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 100;
+    font-size: 16px;
+}
+
+.theme-toggle:hover {
+    transform: scale(1.1) rotate(180deg);
+    box-shadow: 0 6px 20px rgba(66, 153, 225, 0.4);
+}
+
+/* 拖动分隔条 */
+.resizer {
+    width: 1px;
+    background: rgba(0, 0, 0, 0.1);
+    cursor: col-resize;
+    transition: background 0.3s;
+    position: relative;
+    z-index: 20;
+}
+
+.resizer:hover {
+    background: rgba(66, 153, 225, 0.3);
+    width: 3px;
+}
+
+.resizer:active {
+    background: rgba(66, 153, 225, 0.5);
+}
+
+/* 快捷操作菜单 */
+.quick-actions {
+    position: fixed;
+    bottom: 74px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 99;
+}
+
+.quick-action-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: white;
+    color: #4299e1;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 16px;
+}
+
+.quick-action-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    background: #4299e1;
+    color: white;
+}
+
+/* 深色主题 */
+.dark-theme {
+    background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+    color: #e2e8f0;
+}
+
+.dark-theme .note-left-sidebar {
+    background: linear-gradient(180deg, #1a202c 0%, #0f141c 100%);
+    border-right: 1px solid #4a5568;
+}
+
+.dark-theme .sidebar-header h2 {
+    color: #e2e8f0;
+}
+
+.dark-theme .sidebar-header h2 i {
+    color: #63b3ed;
+}
+
+.dark-theme .section-header h3 {
+    color: #a0aec0;
+}
+
+.dark-theme .add-btn {
+    background: rgba(99, 179, 237, 0.1);
+    border-color: rgba(99, 179, 237, 0.2);
+    color: #63b3ed;
+}
+
+.dark-theme .add-btn:hover {
+    background: rgba(99, 179, 237, 0.2);
+    border-color: rgba(99, 179, 237, 0.3);
+}
+
+.dark-theme .category-item:hover {
+    background: rgba(74, 85, 104, 0.5);
+}
+
+.dark-theme .category-item.active {
+    background: linear-gradient(135deg, rgba(99, 179, 237, 0.2) 0%, rgba(66, 153, 225, 0.1) 100%);
+    border-left-color: #63b3ed;
+    color: #e2e8f0;
+    box-shadow: 0 2px 8px rgba(99, 179, 237, 0.15);
+}
+
+.dark-theme .category-name {
+    color: inherit;
+}
+
+.dark-theme .note-middle-column {
+    background: #2d3748;
+    border-right: 1px solid #4a5568;
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.dark-theme .notes-header {
+    background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+    border-bottom: 1px solid #4a5568;
+}
+
+.dark-theme .notes-header h3 {
+    color: #e2e8f0;
+}
+
+.dark-theme .notes-header h3 i {
+    color: #a0aec0;
+}
+
+.dark-theme .add-note-input {
+    background-color: #4a5568;
+    border-color: #718096;
+    color: #e2e8f0;
+}
+
+.dark-theme .add-note-input:focus {
+    border-color: #63b3ed;
+    box-shadow: 0 0 0 3px rgba(99, 179, 237, 0.1);
+}
+
+.dark-theme .add-note-input:disabled {
+    background-color: #4a5568;
+    color: #a0aec0;
+}
+
+.dark-theme .add-note-icon {
+    color: #63b3ed;
+}
+
+.dark-theme .add-note-hint {
+    color: #a0aec0;
+}
+
+.dark-theme .notes-count {
+    color: #a0aec0;
+}
+
+.dark-theme .new-note-btn {
+    background: linear-gradient(135deg, #63b3ed 0%, #4299e1 100%);
+}
+
+.dark-theme .note-item {
+    background: #2d3748;
+    border: 1px solid #4a5568;
+}
+
+.dark-theme .note-item:hover {
+    background: #4a5568;
+    border-color: #718096;
+}
+
+.dark-theme .note-item.active {
+    background: #4a5568;
+    border-color: #63b3ed;
+    box-shadow: 0 0 0 1px rgba(99, 179, 237, 0.2), 0 4px 12px rgba(99, 179, 237, 0.1);
+}
+
+.dark-theme .note-item.editing {
+    background: #4a5568;
+    border-color: #63b3ed;
+    box-shadow: 0 0 0 1px rgba(99, 179, 237, 0.2), 0 4px 12px rgba(99, 179, 237, 0.1);
+}
+
+.dark-theme .note-title-section i.fa-book {
+    color: #a0aec0;
+}
+
+.dark-theme .note-item.active .note-title-section i.fa-book {
+    color: #63b3ed;
+}
+
+.dark-theme .note-title-display {
+    color: #e2e8f0;
+}
+
+.dark-theme .note-title-display:hover {
+    color: #63b3ed;
+}
+
+.dark-theme .edit-icon-btn:hover {
+    background: #4a5568;
+    color: #63b3ed;
+}
+
+.dark-theme .note-title-input {
+    background: #4a5568;
+    border-color: #63b3ed;
+    color: #e2e8f0;
+}
+
+.dark-theme .note-title-input:focus {
+    box-shadow: 0 0 0 3px rgba(99, 179, 237, 0.1);
+}
+
+.dark-theme .note-date {
+    color: #a0aec0;
+}
+
+.dark-theme .note-action-btn {
+    background: #4a5568;
+    color: #a0aec0;
+}
+
+.dark-theme .note-action-btn:hover {
+    background: #63b3ed;
+    color: white;
+    box-shadow: 0 2px 4px rgba(99, 179, 237, 0.2);
+}
+
+.dark-theme .note-right-column {
+    background: #2d3748;
+}
+
+.dark-theme .editor-content {
+    background: transparent;
+}
+
+.dark-theme .content-toolbar {
+    background: #4a5568;
+    border: 1px solid #718096;
+}
+
+.dark-theme .toolbar-btn {
+    background: #2d3748;
+    color: #a0aec0;
+}
+
+.dark-theme .toolbar-btn:hover {
+    background: #4a5568;
+    color: #e2e8f0;
+}
+
+.dark-theme .toolbar-btn.active {
+    background: #63b3ed;
+    color: white;
+}
+
+.dark-theme .editor-container {
+    background: #2d3748;
+    border: 1px solid #4a5568;
+}
+
+.dark-theme .note-editor {
+    background: transparent;
+    color: #e2e8f0;
+}
+
+.dark-theme .note-editor:disabled {
+    background: #4a5568;
+    color: #a0aec0;
+}
+
+.dark-theme .empty-state {
+    color: #a0aec0;
+}
+
+.dark-theme .empty-state i {
+    color: #4a5568;
+}
+
+.dark-theme .empty-state h3 {
+    color: #a0aec0;
+}
+
+.dark-theme .empty-state p {
+    color: #718096;
+}
+
+.dark-theme .theme-toggle {
+    background: linear-gradient(135deg, #63b3ed 0%, #4299e1 100%);
+    box-shadow: 0 4px 12px rgba(99, 179, 237, 0.3);
+}
+
+.dark-theme .resizer {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.dark-theme .resizer:hover {
+    background: rgba(99, 179, 237, 0.3);
+}
+
+.dark-theme .quick-action-btn {
+    background: #4a5568;
+    color: #63b3ed;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.dark-theme .quick-action-btn:hover {
+    background: #63b3ed;
+    color: white;
+    box-shadow: 0 6px 20px rgba(99, 179, 237, 0.3);
+}
+
+/* 响应式设计 */
+@media (max-width: 1200px) {
+    .note-middle-column {
+        width: 280px;
+    }
+
+    .note-left-sidebar {
+        width: 200px;
+    }
+}
+
+@media (max-width: 992px) {
+    .three-column-layout {
+        flex-direction: column;
+    }
+
+    .note-left-sidebar {
+        width: 100%;
+        max-height: 200px;
+        order: 1;
+        margin-left: 0;
+    }
+
+    .note-middle-column {
+        width: 100%;
+        max-height: 300px;
+        order: 2;
+    }
+
+    .note-right-column {
+        order: 3;
+    }
+}
+
+@media (max-width: 768px) {
+    .editor-content {
+        padding: 12px;
+    }
+
+    .content-toolbar {
+        padding: 8px 12px;
+    }
+
+    .formatting-toolbar {
+        gap: 1px;
+    }
+
+    .toolbar-btn {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+
+    .toolbar-btn i {
+        font-size: 11px;
+    }
+
+    .theme-toggle {
+        width: 40px;
+        height: 40px;
+        bottom: 16px;
+        right: 16px;
+        font-size: 14px;
+    }
+
+    .quick-actions {
+        bottom: 66px;
+        right: 16px;
+    }
+
+    .quick-action-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 14px;
+    }
+}
+
+/* 加载动画 */
+.loading-spinner {
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #4299e1;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 50px auto;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* 自定义滚动条 */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e0;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #a0aec0;
+}
+
+.dark-theme ::-webkit-scrollbar-track {
+    background: #2d3748;
+}
+
+.dark-theme ::-webkit-scrollbar-thumb {
+    background: #4a5568;
+}
+
+.dark-theme ::-webkit-scrollbar-thumb:hover {
+    background: #718096;
+}
+
+/* 动画效果 */
+.note-item {
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 编辑器占位符样式 */
+.note-editor:empty:before {
+    content: attr(placeholder);
+    color: #a0aec0;
+    pointer-events: none;
+}
+
+/* 工具提示样式 */
+[title] {
+    position: relative;
+}
+
+[title]:hover:after {
+    content: attr(title);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2d3748;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 1000;
+    margin-bottom: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* 选中状态样式 */
+::selection {
+    background: rgba(66, 153, 225, 0.2);
+    color: inherit;
+}
+
+.dark-theme ::selection {
+    background: rgba(99, 179, 237, 0.3);
+}
+
+/* 禁用文本选择 */
+.note-item * {
+    user-select: none;
+}
+
+.note-title-input,
+.note-editor {
+    user-select: text;
+}
+
+/* 优化图标对齐 */
+[class^="fas"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 优化间距和布局 */
+.note-title-section {
+    align-items: center;
+}
+
+.note-date {
+    margin-left: auto;
+    margin-right: 8px;
+}
+
+/* 优化深色主题按钮 */
+.dark-theme .new-note-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(99, 179, 237, 0.3);
+}
+
+/* 优化编辑器工具栏 */
+.formatting-toolbar {
+    gap: 4px;
+}
+
+.toolbar-btn:first-child {
+    border-radius: 6px 0 0 6px;
+}
+
+.toolbar-btn:last-child {
+    border-radius: 0 6px 6px 0;
+}
+
+.toolbar-btn:only-child {
+    border-radius: 6px;
+}
+
+/* 优化分隔线 */
+.note-left-sidebar .resizer {
+    display: none;
+}
+
+/* 标题点击样式无感调整 - 关键修复 */
+.note-item {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s ease;
+}
+
+.note-item:hover {
+    background: #f8fafc;
+    border-color: #cbd5e0;
+    transform: translateX(2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.note-item.active,
+.note-item.editing {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    transform: none;
+}
+
+.dark-theme .note-item {
+    background: #2d3748;
+    border-color: #4a5568;
+}
+
+.dark-theme .note-item:hover {
+    background: #4a5568;
+    border-color: #718096;
+}
+
+.dark-theme .note-item.active,
+.dark-theme .note-item.editing {
+    background: #4a5568;
+    border-color: #4a5568;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    transform: none;
+}
+
+.note-title-display {
+    color: #2d3748;
+    transition: color 0.2s ease;
+}
+
+.note-title-display:hover {
+    color: #4299e1;
+}
+
+.note-item.active .note-title-display,
+.note-item.editing .note-title-display {
+    color: #2d3748;
+}
+
+.dark-theme .note-title-display {
+    color: #e2e8f0;
+}
+
+.dark-theme .note-title-display:hover {
+    color: #63b3ed;
+}
+
+.dark-theme .note-item.active .note-title-display,
+.dark-theme .note-item.editing .note-title-display {
+    color: #e2e8f0;
+}
+
+.note-title-input {
+    background: #fff;
+    border: 1px solid #cbd5e0;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.note-title-input:focus {
+    border-color: #4299e1;
+    box-shadow: 0 0 0 2px rgba(66, 153, 225, 0.1);
+}
+
+.dark-theme .note-title-input {
+    background: #4a5568;
+    border-color: #718096;
+    color: #e2e8f0;
+}
+
+.dark-theme .note-title-input:focus {
+    border-color: #63b3ed;
+    box-shadow: 0 0 0 2px rgba(99, 179, 237, 0.1);
+}

@@ -1,0 +1,112 @@
+.favorites-list {
+    padding: 16px;
+}
+
+.favorite-item {
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    background: white;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    position: relative;
+}
+
+.favorite-content {
+    flex: 1;
+    cursor: pointer;
+}
+
+.favorite-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.favorite-username {
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+}
+
+.favorite-time {
+    font-size: 12px;
+    color: #999;
+}
+
+.favorite-text {
+    font-size: 14px;
+    color: #666;
+    line-height: 1.5;
+    margin-bottom: 6px;
+    word-wrap: break-word;
+}
+
+.favorite-mood-time {
+    font-size: 12px;
+    color: #999;
+}
+
+.delete-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fff0f0;
+    color: #ff4757;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+}
+
+.delete-btn:active {
+    background: #ffe0e0;
+}
+
+.load-more-btn {
+    width: 100%;
+    padding: 12px;
+    background: #f5f5f5;
+    color: #666;
+    font-size: 14px;
+    text-align: center;
+    border-radius: 8px;
+    margin-top: 16px;
+    transition: all 0.2s;
+}
+
+.load-more-btn:active {
+    background: #e8e8e8;
+}
+
+.loading-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    color: #666;
+    font-size: 14px;
+}
+
+.header-count {
+    font-size: 12px;
+    color: #666;
+    background: #f5f5f5;
+    padding: 4px 8px;
+    border-radius: 10px;
+}
+
+@media (max-width: 375px) {
+    .favorite-item {
+        padding: 12px;
+    }
+
+    .favorite-text {
+        font-size: 13px;
+    }
+}

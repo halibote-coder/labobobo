@@ -252,6 +252,7 @@
     <script src="/static/js/lib/vue.js"></script>
     <script src="/static/js/lib/axios.min.js"></script>
     <script src="/static/js/axios-config.js"></script>
+    <script src="/static/js/mobile/mobileauthcheck.js"></script>
     <script>
         const app = new Vue({
             el: '#splashAdApp',
@@ -269,6 +270,10 @@
                 userId: null
             },
             mounted() {
+                if (!window.Auth.isAuthenticated()) {
+                    window.location.href = '/mobile/auth/signup';
+                    return;
+                }
                 this.loadSplashAd();
                 this.userId = this.getUserId();
             },

@@ -69,18 +69,55 @@ class MobileTasksService:
         """创建任务"""
         task_data['user_id'] = user_id
         
-        due_date = task_data.get('due_date')
+        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed'}
+        filtered_task_data = {k: v for k, v in task_data.items() if k in allowed_fields}
+        
+        due_date = filtered_task_data.get('due_date')
         if due_date and isinstance(due_date, str):
             try:
-                task_data['due_date'] = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
+                filtered_task_data['due_date'] = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
             except ValueError:
-                task_data['due_date'] = None
+                filtered_task_data['due_date'] = None
         
-        task_data['created_at'] = datetime.datetime.now()
-        task_data['updated_at'] = datetime.datetime.now()
+        filtered_task_data['created_at'] = datetime.datetime.now()
+        filtered_task_data['updated_at'] = datetime.datetime.now()
 
-        task_id = self.mobile_tasks_model.create_task(task_data)
-        return self.format_response(data={'task_id': task_id}, message='创建成功')
+        task_id = self.mobile_tasks_model.create_task(filtered_task_data)
+        
+        task = self.mobile_tasks_model.get_task(task_id, user_id)
+        if task:
+            formatted_task = {}
+            for key, value in task.items():
+                if key == 'due_date':
+                    if isinstance(value, str) and value in ('0000-00-00', ''):
+                        formatted_task[key] = ''
+                    elif hasattr(value, 'strftime'):
+                        formatted_task[key] = value.strftime('%Y-%m-%d')
+                    else:
+                        formatted_task[key] = value
+                elif key in ('created_at', 'updated_at'):
+                    if isinstance(value, str) and value in ('0000-00-00 00:00:00', ''):
+                        formatted_task[key] = ''
+                    elif hasattr(value, 'strftime'):
+                        formatted_task[key] = value.strftime('%Y-%m-%d %H:%M:%S')
+                    else:
+                        formatted_task[key] = value
+                else:
+                    formatted_task[key] = value
+            return self.format_response(data=formatted_task, message='创建成功')
+        else:
+            formatted_task = {
+                'id': task_id,
+                'user_id': user_id,
+                'title': task_data.get('title', ''),
+                'content': task_data.get('content', ''),
+                'quadrant': task_data.get('quadrant', '1'),
+                'due_date': task_data.get('due_date', ''),
+                'completed': task_data.get('completed', False),
+                'created_at': filtered_task_data.get('created_at', datetime.datetime.now()).strftime('%Y-%m-%d %H:%M:%S') if hasattr(filtered_task_data.get('created_at'), 'strftime') else '',
+                'updated_at': filtered_task_data.get('updated_at', datetime.datetime.now()).strftime('%Y-%m-%d %H:%M:%S') if hasattr(filtered_task_data.get('updated_at'), 'strftime') else ''
+            }
+            return self.format_response(data=formatted_task, message='创建成功')
 
     def update_task(self, user_id, task_id, update_data):
         """更新任务"""
@@ -89,7 +126,41 @@ class MobileTasksService:
             return self.format_error(404, '任务不存在')
 
         update_data['updated_at'] = datetime.datetime.now()
-        self.mobile_tasks_model.update_task(task_id, user_id, update_data)
+        
+        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed'}
+        filtered_update_data = {k: v for k, v in update_data.items() if k in allowed_fields}
+        
+        due_date = filtered_update_data.get('due_date')
+        if due_date and isinstance(due_date, str):
+            try:
+                filtered_update_data['due_date'] = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
+            except ValueError:
+                filtered_update_data['due_date'] = None
+        
+        self.mobile_tasks_model.update_task(task_id, user_id, filtered_update_data)
+        
+        updated_task = self.mobile_tasks_model.get_task(task_id, user_id)
+        if updated_task:
+            formatted_task = {}
+            for key, value in updated_task.items():
+                if key == 'due_date':
+                    if isinstance(value, str) and value in ('0000-00-00', ''):
+                        formatted_task[key] = ''
+                    elif hasattr(value, 'strftime'):
+                        formatted_task[key] = value.strftime('%Y-%m-%d')
+                    else:
+                        formatted_task[key] = value
+                elif key in ('created_at', 'updated_at'):
+                    if isinstance(value, str) and value in ('0000-00-00 00:00:00', ''):
+                        formatted_task[key] = ''
+                    elif hasattr(value, 'strftime'):
+                        formatted_task[key] = value.strftime('%Y-%m-%d %H:%M:%S')
+                    else:
+                        formatted_task[key] = value
+                else:
+                    formatted_task[key] = value
+            return self.format_response(data=formatted_task, message='更新成功')
+        
         return self.format_response(message='更新成功')
 
     def delete_task(self, user_id, task_id):

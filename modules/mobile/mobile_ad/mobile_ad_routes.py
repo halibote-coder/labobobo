@@ -5,6 +5,7 @@ import datetime
 from flask import Blueprint, request, jsonify, render_template
 from config.database import BaseMySql
 from modules.mobile.mobile_ad.mobile_ad_services import MobileAdService
+from modules.mobile.mobile_auth.mobile_auth_routes import token_required
 
 bp = Blueprint('mobile_ad', __name__, url_prefix='/mobile/ad', template_folder='templates')
 mobile_ad_service = MobileAdService()
@@ -20,6 +21,7 @@ def ad_placement():
 
 
 @bp.route('/splash', methods=['GET'])
+@token_required
 def splash_ad():
     """开屏广告页面"""
     return render_template('mobile_splash_ad.html')
