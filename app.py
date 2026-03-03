@@ -89,6 +89,7 @@ def create_app():
     app.register_blueprint(mobile_favorites_bp)
     app.register_blueprint(mobile_comments_bp)
     app.register_blueprint(mobile_browsing_history_bp)
+    app.register_blueprint(mobile_app_version_bp)
     app.register_blueprint(product_bp)
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)

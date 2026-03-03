@@ -8,8 +8,8 @@ import java.io.IOException;
 
 public class AppConfig {
     private static final String PREFS_NAME = "LaboboPrefs";
-    private static final String KEY_SERVER_URL = "http://mood.lewes.cn";
-    private static final String KEY_SERVER_PORT = "5000";
+    private static final String KEY_SERVER_URL = "mood.lewes.cn";
+    private static final String KEY_SERVER_PORT = "";
     private static final String KEY_USE_HTTPS = "use_https";
     private static final String KEY_TIMEOUT = "timeout";
     
@@ -25,8 +25,8 @@ public class AppConfig {
     private void loadDefaultConfig() {
         if (!prefs.contains(KEY_SERVER_URL)) {
             SharedPreferences.Editor editor = prefs.edit();
-            editor.putString(KEY_SERVER_URL, "10.0.2.2");
-            editor.putString(KEY_SERVER_PORT, "5000");
+            editor.putString(KEY_SERVER_URL, "mood.lewes.cn");
+            editor.putString(KEY_SERVER_PORT, "");
             editor.putBoolean(KEY_USE_HTTPS, false);
             editor.putInt(KEY_TIMEOUT, 30000);
             editor.apply();
@@ -67,13 +67,17 @@ public class AppConfig {
     
     public String getFullServerUrl() {
         String protocol = useHttps() ? "https" : "http";
-        return protocol + "://" + getServerUrl() + ":" + getServerPort();
+        String port = getServerPort();
+        if (port == null || port.isEmpty()) {
+            return protocol + "://" + getServerUrl();
+        }
+        return protocol + "://" + getServerUrl() + ":" + port;
     }
     
     public void resetToDefaults() {
         SharedPreferences.Editor editor = prefs.edit();
-        editor.putString(KEY_SERVER_URL, "10.0.2.2");
-        editor.putString(KEY_SERVER_PORT, "5000");
+        editor.putString(KEY_SERVER_URL, "mood.lewes.cn");
+        editor.putString(KEY_SERVER_PORT, "");
         editor.putBoolean(KEY_USE_HTTPS, false);
         editor.putInt(KEY_TIMEOUT, 30000);
         editor.apply();
