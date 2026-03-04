@@ -55,6 +55,14 @@ public class MainActivity extends AppCompatActivity {
         webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
         webSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         
+        // 增强localStorage持久化配置
+        // 注意：setAppCacheEnabled和setAppCachePath在新版本Android中已废弃
+        // webSettings.setAppCacheEnabled(true);
+        // webSettings.setAppCachePath(getCacheDir().getAbsolutePath());
+        // webSettings.setDatabasePath(getDir("database", MODE_PRIVATE).getPath());
+        // webSettings.setGeolocationEnabled(true);
+        // webSettings.setGeolocationDatabasePath(getFilesDir().getPath());
+        
         webSettings.setJavaScriptCanOpenWindowsAutomatically(true);
         webSettings.setSupportMultipleWindows(true);
         webSettings.setLoadWithOverviewMode(true);
@@ -84,8 +92,16 @@ public class MainActivity extends AppCompatActivity {
     
     private void loadServerUrl() {
         String serverUrl = appConfig.getFullServerUrl();
-        String loginUrl = serverUrl + "/mobile/auth/signup";
-        webView.loadUrl(loginUrl);
+        String currentUrl = webView.getUrl();
+        
+        // 如果当前没有加载页面或者页面是登录页面，则加载登录页面
+        if (currentUrl == null || currentUrl.isEmpty() || currentUrl.contains("/auth/signup")) {
+            String loginUrl = serverUrl + "/mobile/auth/signup";
+            webView.loadUrl(loginUrl);
+        } else {
+            // 保持当前页面状态，不重新加载
+            webView.reload();
+        }
     }
     
     @Override
@@ -99,7 +115,8 @@ public class MainActivity extends AppCompatActivity {
         int id = item.getItemId();
         
         if (id == R.id.action_refresh) {
-            loadServerUrl();
+            // 刷新当前页面，而不是跳转到登录页面
+            webView.reload();
             return true;
         }
         
@@ -112,6 +129,17 @@ public class MainActivity extends AppCompatActivity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 应用恢复时，保持当前页面状态，不重新加载登录页面
+        String currentUrl = webView.getUrl();
+        if (currentUrl != null && !currentUrl.isEmpty() && !currentUrl.contains("/auth/signup")) {
+            // 如果当前页面不是登录页面，保持当前页面状态
+            webView.reload();
         }
     }
 }

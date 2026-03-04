@@ -22,7 +22,7 @@ def ad_placement():
 
 @bp.route('/splash', methods=['GET'])
 @token_required
-def splash_ad():
+def splash_ad(current_user):
     """开屏广告页面"""
     return render_template('mobile_splash_ad.html')
 

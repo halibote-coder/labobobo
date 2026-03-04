@@ -25,6 +25,7 @@ from modules.mobile.mobile_services.mobile_services_routes import bp as mobile_s
 from modules.mobile.mobile_favorites.mobile_favorites_routes import bp as mobile_favorites_bp
 from modules.mobile.mobile_comments.mobile_comments_routes import bp as mobile_comments_bp
 from modules.mobile.mobile_browsing_history.mobile_browsing_history_routes import bp as mobile_browsing_history_bp
+from modules.mobile.mobile_app_version.mobile_app_version_routes import bp as mobile_app_version_bp
 
 from modules.admin.admin_auth.admin_auth_routes import bp as admin_auth_bp
 from modules.admin.admin_dashboard.admin_dashboard_routes import bp as admin_bp
@@ -39,6 +40,7 @@ from modules.shared.product.product_routes import bp as product_bp
 from modules.shared.index.index_routes import bp as index_bp
 from modules.shared.weuser.weuser_routes import bp as weuser_bp
 from modules.shared.api.api_routes import bp as api_bp
+from modules.shared.ai_robot.ai_robot_routes import ai_robot_bp
 
 from modules.web.feedback.feedback_routes import bp as feedback_bp
 from modules.web.employee_admin.employee_admin_routes import bp as employee_admin_bp
@@ -94,6 +96,7 @@ def create_app():
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(feedback_bp)
+    app.register_blueprint(ai_robot_bp)
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_auth_bp)

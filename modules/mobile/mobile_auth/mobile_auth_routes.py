@@ -35,10 +35,15 @@ def token_required(f):
     def decorated(*args, **kwargs):
         token = None
 
+        # 首先尝试从Authorization头获取token
         if 'Authorization' in request.headers:
             auth_header = request.headers['Authorization']
             if auth_header.startswith('Bearer '):
                 token = auth_header.split(' ')[1]
+        
+        # 如果头中没有token，尝试从URL参数获取
+        if not token:
+            token = request.args.get('token')
 
         if not token:
             return jsonify({'code': 401, 'message': 'Token is missing'}), 401
@@ -48,8 +53,12 @@ def token_required(f):
             current_user = mobile_auth_service.get_user(data['user_id'])
             if not current_user:
                 return jsonify({'code': 401, 'message': 'Invalid token'}), 401
-        except:
+        except jwt.ExpiredSignatureError:
+            return jsonify({'code': 401, 'message': 'Token expired'}), 401
+        except jwt.InvalidTokenError:
             return jsonify({'code': 401, 'message': 'Token is invalid'}), 401
+        except Exception as e:
+            return jsonify({'code': 401, 'message': f'Token validation failed: {str(e)}'}), 401
 
         return f(current_user, *args, **kwargs)
 
