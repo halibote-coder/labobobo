@@ -951,6 +951,54 @@
     color: #999;
 }
 
+.profile-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 16px;
+    background: white;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.profile-quick-actions .quick-action-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.profile-quick-actions .quick-action-item:nth-child(2) {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.profile-quick-actions .quick-action-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.profile-quick-actions .quick-action-item:active {
+    transform: translateY(0);
+}
+
+.profile-quick-actions .quick-action-item i {
+    font-size: 24px;
+    color: white;
+    margin-bottom: 8px;
+}
+
+.profile-quick-actions .quick-action-item span {
+    font-size: 14px;
+    font-weight: 500;
+    color: white;
+}
+
 .profile-moods h3 {
     font-size: 16px;
     font-weight: 600;

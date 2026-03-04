@@ -13,7 +13,7 @@ db = BaseMySql()
 @bp.route('/')
 def index():
     """动态管理页面"""
-    return render_template('admin/moods.html')
+    return render_template('moods.html')
 
 
 @bp.route('/list', methods=['GET'])
@@ -69,6 +69,57 @@ def get_moods():
         return jsonify({
             'code': 500,
             'message': f'获取动态列表失败: {str(e)}'
+        }), 500
+
+
+@bp.route('/', methods=['POST'])
+@admin_required
+def create_mood():
+    """创建动态"""
+    try:
+        data = request.get_json()
+
+        content = data.get('content', '')
+        user_id = data.get('user_id')
+        mood_type = data.get('mood_type', 'happy')
+        visibility = data.get('visibility', 'public')
+        tags = data.get('tags', '')
+
+        if not content:
+            return jsonify({
+                'code': 400,
+                'message': '内容不能为空'
+            }), 400
+
+        if not user_id:
+            return jsonify({
+                'code': 400,
+                'message': '用户ID不能为空'
+            }), 400
+
+        mood_data = {
+            'content': content,
+            'user_id': user_id,
+            'mood_type': mood_type,
+            'visibility': visibility,
+            'tags': tags,
+            'views': 0,
+            'likes': 0,
+            'comments': 0,
+            'created_at': datetime.datetime.now()
+        }
+
+        mood_id = db.insert('mood', mood_data)
+
+        return jsonify({
+            'code': 0,
+            'message': '创建成功',
+            'data': {'mood_id': mood_id}
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建动态失败: {str(e)}'
         }), 500
 
 

@@ -13,7 +13,7 @@ db = BaseMySql()
 @bp.route('/')
 def index():
     """任务管理页面"""
-    return render_template('admin/tasks.html')
+    return render_template('tasks.html')
 
 
 @bp.route('/list', methods=['GET'])
@@ -69,6 +69,58 @@ def get_tasks():
         return jsonify({
             'code': 500,
             'message': f'获取任务列表失败: {str(e)}'
+        }), 500
+
+
+@bp.route('/', methods=['POST'])
+@admin_required
+def create_task():
+    """创建任务"""
+    try:
+        data = request.get_json()
+
+        title = data.get('title', '')
+        description = data.get('description', '')
+        user_id = data.get('user_id')
+        priority = data.get('priority', 2)
+        quadrant = data.get('quadrant', 1)
+        due_date = data.get('due_date')
+        completed = data.get('completed', 0)
+
+        if not title:
+            return jsonify({
+                'code': 400,
+                'message': '任务标题不能为空'
+            }), 400
+
+        if not user_id:
+            return jsonify({
+                'code': 400,
+                'message': '用户ID不能为空'
+            }), 400
+
+        task_data = {
+            'title': title,
+            'description': description,
+            'user_id': user_id,
+            'priority': priority,
+            'quadrant': quadrant,
+            'due_date': due_date,
+            'completed': completed,
+            'created_at': datetime.datetime.now()
+        }
+
+        task_id = db.insert('tasks', task_data)
+
+        return jsonify({
+            'code': 0,
+            'message': '创建成功',
+            'data': {'task_id': task_id}
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建任务失败: {str(e)}'
         }), 500
 
 

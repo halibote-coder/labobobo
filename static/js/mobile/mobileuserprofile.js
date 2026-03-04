@@ -394,6 +394,16 @@ new Vue({
             window.location.href = '/mobile/messages/index';
         },
 
+        goToServices() {
+            const token = localStorage.getItem('token');
+            window.location.href = `/mobile/services/?token=${token}`;
+        },
+
+        goToPayment() {
+            const token = localStorage.getItem('token');
+            window.location.href = `/mobile/payment/pay?token=${token}`;
+        },
+
         async logout() {
             const confirmed = await window.confirmDialog('确定要退出登录吗？');
             if (confirmed) {

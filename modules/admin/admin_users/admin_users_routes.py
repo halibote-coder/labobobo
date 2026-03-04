@@ -13,7 +13,7 @@ db = BaseMySql()
 @bp.route('/')
 def index():
     """用户管理页面"""
-    return render_template('admin/users.html')
+    return render_template('users.html')
 
 
 @bp.route('/list', methods=['GET'])
@@ -60,6 +60,73 @@ def get_users():
         return jsonify({
             'code': 500,
             'message': f'获取用户列表失败: {str(e)}'
+        }), 500
+
+
+@bp.route('/', methods=['POST'])
+@admin_required
+def create_user():
+    """创建用户"""
+    try:
+        data = request.get_json()
+
+        username = data.get('username', '')
+        email = data.get('email', '')
+        password = data.get('password', '')
+        bio = data.get('bio', '')
+        gender = data.get('gender', 'other')
+        location = data.get('location', '')
+        occupation = data.get('occupation', '')
+        website = data.get('website', '')
+        status = data.get('status', 'active')
+
+        if not username:
+            return jsonify({
+                'code': 400,
+                'message': '用户名不能为空'
+            }), 400
+
+        if not email:
+            return jsonify({
+                'code': 400,
+                'message': '邮箱不能为空'
+            }), 400
+
+        if not password:
+            return jsonify({
+                'code': 400,
+                'message': '密码不能为空'
+            }), 400
+
+        from flask_bcrypt import Bcrypt
+        bcrypt = Bcrypt()
+        password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
+
+        user_data = {
+            'username': username,
+            'email': email,
+            'password_hash': password_hash,
+            'bio': bio,
+            'gender': gender,
+            'location': location,
+            'occupation': occupation,
+            'website': website,
+            'status': status,
+            'achievement_points': 0,
+            'created_at': datetime.datetime.now()
+        }
+
+        user_id = db.insert('users', user_data)
+
+        return jsonify({
+            'code': 0,
+            'message': '创建成功',
+            'data': {'user_id': user_id}
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建用户失败: {str(e)}'
         }), 500
 
 

@@ -2,24 +2,80 @@
 管理员仪表盘模块业务逻辑服务
 """
 from config.database import BaseMySql
-from modules.admin.admin_dashboard.admin_dashboard_models import AdminDashboardModel
 
 
 class AdminDashboardService:
     """管理员仪表盘业务逻辑服务"""
 
     def __init__(self):
-        self.admin_dashboard_model = AdminDashboardModel()
         self.db = BaseMySql()
 
     def format_response(self, data=None, message='success', has_more=False):
         """格式化响应"""
-        return {
+        response = {
             'code': 0,
-            'message': message,
-            'data': data,
-            'has_more': has_more
+            'message': message
         }
+        if data is not None:
+            response['data'] = data
+        if has_more:
+            response['has_more'] = has_more
+        return response
+
+    def get_stats(self):
+        """获取统计数据"""
+        tasks_total = self.db.count('tasks')
+        tasks_completed = self.db.count('tasks', where='completed = %s', where_params=(1,))
+        moods_total = self.db.count('mood')
+        users_total = self.db.count('users')
+        users_active = self.db.count('users', where='status = %s', where_params=('active',))
+
+        return self.format_response(data={
+            'tasks': {
+                'total': tasks_total,
+                'completed': tasks_completed
+            },
+            'moods': {
+                'total': moods_total
+            },
+            'users': {
+                'total': users_total,
+                'active': users_active
+            }
+        })
+
+    def get_activities(self):
+        """获取活动记录"""
+        activities = []
+        
+        recent_tasks = self.db.select('tasks', order_by='created_at DESC', limit=5)
+        for task in recent_tasks:
+            user = self.db.select_one('users', where='id = %s', where_params=(task['user_id'],))
+            activities.append({
+                'id': task['id'],
+                'type': 'task',
+                'icon': 'fas fa-tasks',
+                'title': '新任务',
+                'description': f'{user["username"] if user else "未知用户"} 创建了任务: {task["title"]}',
+                'time': task['created_at']
+            })
+
+        recent_moods = self.db.select('mood', order_by='created_at DESC', limit=5)
+        for mood in recent_moods:
+            user = self.db.select_one('users', where='id = %s', where_params=(mood['user_id'],))
+            activities.append({
+                'id': mood['id'],
+                'type': 'mood',
+                'icon': 'fas fa-heart',
+                'title': '新心情',
+                'description': f'{user["username"] if user else "未知用户"} 发布了心情',
+                'time': mood['created_at']
+            })
+
+        activities.sort(key=lambda x: x['time'], reverse=True)
+        activities = activities[:10]
+
+        return self.format_response(data={'activities': activities})
 
     def format_error(self, code, message):
         """格式化错误响应"""

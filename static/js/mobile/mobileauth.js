@@ -15,9 +15,7 @@ new Vue({
             confirmPassword: ''
         },
 
-        loading: false,
-        showWechatLogin: false,
-        wechatQrCode: null
+        loading: false
     },
     methods: {
         switchTab(tab) {
@@ -117,32 +115,18 @@ new Vue({
         },
 
         async getWechatQrCode() {
-            try {
-                const response = await fetch('/mobile/auth/wechat/login', {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                });
-
-                const result = await response.json();
-
-                if (result.code === 0 || result.data && result.data.auth_url) {
-                    this.wechatQrCode = result.data.auth_url;
-                } else {
-                    window.showNotification(result.message || '获取二维码失败', 'error');
+            const width = 500;
+            const height = 600;
+            const left = (window.screen.width - width) / 2;
+            const top = (window.screen.height - height) / 2;
+            
+            const popup = window.open('/mobile/auth/wechat/qrcode/page', 'wechatLogin', `width=${width},height=${height},left=${left},top=${top},resizable=no,scrollbars=no`);
+            
+            const checkPopup = setInterval(() => {
+                if (popup.closed) {
+                    clearInterval(checkPopup);
                 }
-            } catch (error) {
-                console.error('获取微信二维码失败:', error);
-                window.showNotification('获取二维码失败', 'error');
-            }
-        }
-    },
-    watch: {
-        showWechatLogin(newVal) {
-            if (newVal && !this.wechatQrCode) {
-                this.getWechatQrCode();
-            }
+            }, 1000);
         }
     }
 });

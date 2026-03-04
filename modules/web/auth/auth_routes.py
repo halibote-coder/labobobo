@@ -296,36 +296,16 @@ def login():
 
 
 @bp.route('/wechat/login')
-
-
 def wechat_login():
-
-
     """微信登录 - 生成二维码"""
-
-
     if not WECHAT_APPID:
-
-
-        return jsonify({'message': '微信APPID未配置'}), 500
-
-
-
-
+        return jsonify({'code': 500, 'message': '微信APPID未配置'}), 500
 
     import urllib.parse
-
-
     encoded_redirect_uri = urllib.parse.quote(WECHAT_REDIRECT_URI, safe='')
-
-
     auth_url = f"https://open.weixin.qq.com/connect/qrconnect?appid={WECHAT_APPID}&redirect_uri={encoded_redirect_uri}&response_type=code&scope=snsapi_login&state=STATE#wechat_redirect"
 
-
-
-
-
-    return jsonify({'auth_url': auth_url}), 200
+    return jsonify({'code': 0, 'message': 'success', 'data': {'auth_url': auth_url}}), 200
 
 
 
@@ -335,189 +315,44 @@ def wechat_login():
 
 
 @bp.route('/wechat/callback')
-
-
 def wechat_callback():
-
-
     """微信回调处理"""
-
-
     code = request.args.get('code')
-
-
     state = request.args.get('state')
 
-
-
-
-
     if not code:
-
-
-        return jsonify({'message': '获取code失败'}), 400
-
-
-
-
-
-    print(f"微信回调参数: code={code}, state={state}")
-
-
-    print(f"使用的APPID: {WECHAT_APPID}")
-
-
-    print(f"使用的APPSECRET: {WECHAT_APPSECRET}")
-
-
-
-
+        return jsonify({'code': 400, 'message': '获取code失败'}), 400
 
     token_url = f"https://api.weixin.qq.com/sns/oauth2/access_token?appid={WECHAT_APPID}&secret={WECHAT_APPSECRET}&code={code}&grant_type=authorization_code"
 
-
-    print(f"获取access_token的URL: {token_url}")
-
-
-
-
-
     try:
-
-
         response = requests.get(token_url, timeout=10)
-
-
-        print(f"获取access_token的响应: {response.text}")
-
-
         data = response.json()
 
-
-
-
-
         if 'errcode' in data:
-
-
-            error_msg = f'获取access_token失败: {data.get("errmsg")}，错误码: {data.get("errcode")}'
-
-
-            print(error_msg)
-
-
-            return jsonify({'message': error_msg}), 400
-
-
-
-
-
-        access_token = data.get('access_token')
-
+            error_msg = f'获取access_token失败: {data.get("errmsg")}'
+            return jsonify({'code': 400, 'message': error_msg}), 400
 
         openid = data.get('openid')
 
-
-        print(f"获取到的access_token: {access_token}")
-
-
-        print(f"获取到的openid: {openid}")
-
-
-
-
-
-        userinfo_url = f"https://api.weixin.qq.com/sns/userinfo?access_token={access_token}&openid={openid}&lang=zh_CN"
-
-
-        print(f"获取用户信息的URL: {userinfo_url}")
-
-
-        userinfo_response = requests.get(userinfo_url, timeout=10)
-
-
-        print(f"获取用户信息的响应: {userinfo_response.text}")
-
-
-        userinfo = userinfo_response.json()
-
-
-
-
-
-        if 'errcode' in userinfo:
-
-
-            error_msg = f'获取用户信息失败: {userinfo.get("errmsg")}，错误码: {userinfo.get("errcode")}'
-
-
-            print(error_msg)
-
-
-            return jsonify({'message': error_msg}), 400
-
-
-
-
-
-        nickname = userinfo.get('nickname', '')
-
-
-
-
-
-        result = auth_service.wechat_login(openid, nickname)
-
-
-
-
+        result = auth_service.wechat_login(openid, '')
 
         if result['code'] != 0:
-
-
             return jsonify(result), 400
 
-
-
-
-
         token = result['data']['token']
-
-
         user_id = result['data']['user']['id']
 
-
-
-
-
         try:
-
-
             from modules.web.achievements.achievements_services import AchievementsService; achievements_service = AchievementsService(); record_login_achievement = achievements_service.record_login_achievement
-
-
             record_login_achievement(user_id)
-
-
         except Exception as e:
-
-
             print(f"记录登录成就失败: {str(e)}")
-
-
-
-
 
         return redirect(f"/?token={token}&user_id={user_id}")
 
-
-
-
-
     except Exception as e:
-
-
-        return jsonify({'message': f'微信登录失败: {str(e)}'}), 500
+        return jsonify({'code': 500, 'message': f'微信登录失败: {str(e)}'}), 500
 
 
 

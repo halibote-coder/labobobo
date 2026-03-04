@@ -7,6 +7,7 @@ from .settings import (
     WECHAT_APPID,
     WECHAT_APPSECRET,
     WECHAT_REDIRECT_URI,
+    WECHAT_REDIRECT_URI_MOBILE,
     DEV_DEBUG,
     PROD_DEBUG
 )
@@ -20,6 +21,7 @@ __all__ = [
     'WECHAT_APPID',
     'WECHAT_APPSECRET',
     'WECHAT_REDIRECT_URI',
+    'WECHAT_REDIRECT_URI_MOBILE',
     'DEV_DEBUG',
     'PROD_DEBUG'
 ]

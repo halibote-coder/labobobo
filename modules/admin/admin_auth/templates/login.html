@@ -299,7 +299,7 @@
       
         axios.interceptors.request.use(config => {
             const token = localStorage.getItem('admin_token');
-            if (token) {
+            if (token && !config.url.includes('/admin/login')) {
                 config.headers.Authorization = 'Bearer ' + token;
             }
             return config;
@@ -313,7 +313,7 @@
                 if (error.response && error.response.status === 401) {
                     localStorage.removeItem('admin_token');
                     localStorage.removeItem('admin_user');
-                    window.location.href = '/admin/auth/login';
+                    window.location.href = '/admin/login';
                 }
                 return Promise.reject(error);
             }
@@ -338,14 +338,14 @@
                     this.errorMessage = '';
 
                     try {
-                        const response = await axios.post('/admin/auth/login', {
+                        const response = await axios.post('/admin/login', {
                             username: this.username,
                             password: this.password
                         });
 
                         if (response.data.code === 0) {
                         localStorage.setItem('admin_token', response.data.data.token);
-                        localStorage.setItem('admin_user', JSON.stringify(response.data.data.user));
+                        localStorage.setItem('admin_user', JSON.stringify(response.data.data.admin));
                         window.location.href = '/admin/dashboard';
                     } else {
                         this.errorMessage = response.data.message || '登录失败';

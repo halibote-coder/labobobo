@@ -37,7 +37,7 @@ class MobileCommentsService:
         total_count = self.mobile_comments_model.get_comment_count(user_id)
         has_more = offset + page_size < total_count
         
-        return self.format_response(data={'comments': comments}, has_more=has_more)
+        return self.format_response(data={'comments': comments, 'totalCount': total_count}, has_more=has_more)
 
     def delete_comment(self, user_id, comment_id):
         """删除评论"""

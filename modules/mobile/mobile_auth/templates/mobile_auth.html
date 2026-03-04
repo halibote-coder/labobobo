@@ -50,7 +50,7 @@
 
             <div class="auth-footer">
                 <p>还没有账号？<span @click="switchTab('register')" class="link">立即注册</span></p>
-                <p @click="showWechatLogin = true" class="wechat-link">
+                <p @click="getWechatQrCode" class="wechat-link">
                     <i class="fab fa-weixin"></i>
                     微信登录
                 </p>
@@ -113,29 +113,6 @@
 
             <div class="auth-footer">
                 <p>已有账号？<span @click="switchTab('login')" class="link">立即登录</span></p>
-            </div>
-        </div>
-    </div>
-
-    <!-- 微信登录弹窗 -->
-    <div v-if="showWechatLogin" class="wechat-modal">
-        <div class="modal-overlay" @click="showWechatLogin = false"></div>
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>微信登录</h3>
-                <button @click="showWechatLogin = false" class="modal-close">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div v-if="!wechatQrCode" class="qr-loading">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <p>生成二维码中...</p>
-                </div>
-                <div v-else class="qr-code">
-                    <img :src="wechatQrCode" alt="微信登录二维码">
-                    <p>请使用微信扫描二维码登录</p>
-                </div>
             </div>
         </div>
     </div>

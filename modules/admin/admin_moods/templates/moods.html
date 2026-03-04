@@ -173,7 +173,7 @@
                 if (error.response && error.response.status === 401) {
                     localStorage.removeItem('admin_token');
                     localStorage.removeItem('admin_user');
-                    window.location.href = '/admin/auth/login';
+                    window.location.href = '/admin/login';
                 }
                 return Promise.reject(error);
             }
@@ -220,22 +220,18 @@
                 loadCurrentUser() {
                     const token = localStorage.getItem('admin_token');
                     if (!token) {
-                        window.location.href = '/admin/auth/login';
+                        window.location.href = '/admin/login';
                         return;
                     }
-                    axios.get('/admin/auth/check', {
-                        headers: {
-                            'Authorization': 'Bearer ' + token
-                        }
-                    }).then(response => {
+                    axios.get('/admin/check').then(response => {
                         if (response.data.code === 0) {
-                            this.currentUser = response.data.data;
+                            this.currentUser = response.data.data.admin;
                         } else {
-                            window.location.href = '/admin/auth/login';
+                            window.location.href = '/admin/login';
                         }
                     }).catch(error => {
                         console.error('获取用户信息失败:', error);
-                        window.location.href = '/admin/auth/login';
+                        window.location.href = '/admin/login';
                     });
                 },
                 async loadMoods() {
@@ -353,11 +349,11 @@
                 logout() {
                     localStorage.removeItem('admin_token');
                     localStorage.removeItem('admin_user');
-                    axios.post('/admin/auth/logout').then(response => {
-                        window.location.href = '/admin/auth/login';
+                    axios.post('/admin/logout').then(response => {
+                        window.location.href = '/admin/login';
                     }).catch(error => {
                         console.error('登出失败:', error);
-                        window.location.href = '/admin/auth/login';
+                        window.location.href = '/admin/login';
                     });
                 }
             }

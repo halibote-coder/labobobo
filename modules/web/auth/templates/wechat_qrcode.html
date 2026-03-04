@@ -93,10 +93,12 @@
             try {
                 const response = await fetch('/auth/wechat/login');
                 const data = await response.json();
-                if (data.auth_url) {
+                if (data.code === 0 && data.data && data.data.auth_url) {
                     // 创建iframe显示二维码
                     const wechatLogin = document.getElementById('wechatLogin');
-                    wechatLogin.innerHTML = `<iframe src="${data.auth_url}" width="300" height="400"></iframe>`;
+                    wechatLogin.innerHTML = `<iframe src="${data.data.auth_url}" width="300" height="400"></iframe>`;
+                } else {
+                    alert(data.message || '获取微信登录二维码失败');
                 }
             } catch (error) {
                 console.error('获取微信登录URL失败:', error);

@@ -78,6 +78,17 @@
             </div>
         </div>
 
+        <div class="profile-quick-actions" v-if="isCurrentUser">
+            <div class="quick-action-item" @click="goToServices">
+                <i class="fas fa-th-large"></i>
+                <span>功能中心</span>
+            </div>
+            <div class="quick-action-item" @click="goToPayment">
+                <i class="fas fa-credit-card"></i>
+                <span>支付中心</span>
+            </div>
+        </div>
+
         <!-- 动态列表 -->
         <div class="profile-moods">
             <h3>TA的动态</h3>

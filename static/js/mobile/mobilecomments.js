@@ -38,6 +38,7 @@ new Vue({
                         this.comments = this.comments.concat(response.data.data.comments || []);
                     }
                     this.hasMore = response.data.has_more;
+                    this.totalCount = response.data.data.totalCount || 0;
                 } else {
                     window.showNotification(response.data.message, 'error');
                 }

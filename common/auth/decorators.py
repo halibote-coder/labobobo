@@ -28,6 +28,9 @@ def token_required(f):
                 token = auth_header.split(" ")[1]
 
         if not token:
+            token = request.args.get('token')
+
+        if not token:
             return jsonify({'code': 401, 'message': 'Token is missing!'}), 401
 
         current_user = verify_token(token)

@@ -12,7 +12,7 @@ import jwt
 from flask import Blueprint, request, jsonify, render_template
 from flask_bcrypt import Bcrypt
 from config.database import BaseMySql
-from config import WECHAT_APPID, WECHAT_APPSECRET, WECHAT_REDIRECT_URI, JWT_SECRET
+from config import WECHAT_APPID, WECHAT_APPSECRET, WECHAT_REDIRECT_URI, WECHAT_REDIRECT_URI_MOBILE, JWT_SECRET
 from common.email.sender import email_sender
 from modules.mobile.mobile_auth.mobile_auth_services import MobileAuthService
 
@@ -186,6 +186,43 @@ def wechat_login():
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'微信登录失败: {str(e)}'}), 500
+
+
+@bp.route('/wechat/qrcode', methods=['GET'])
+def wechat_qrcode():
+    """获取微信登录二维码URL"""
+    try:
+        if not WECHAT_APPID:
+            return jsonify({'code': 500, 'message': '微信APPID未配置'}), 500
+
+        import urllib.parse
+        encoded_redirect_uri = urllib.parse.quote(WECHAT_REDIRECT_URI_MOBILE, safe='')
+        auth_url = f"https://open.weixin.qq.com/connect/qrconnect?appid={WECHAT_APPID}&redirect_uri={encoded_redirect_uri}&response_type=code&scope=snsapi_login&state=STATE#wechat_redirect"
+
+        return jsonify({'code': 0, 'message': 'success', 'data': {'auth_url': auth_url}})
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'获取二维码失败: {str(e)}'}), 500
+
+
+@bp.route('/wechat/callback', methods=['GET'])
+def wechat_callback():
+    """微信回调处理"""
+    try:
+        code = request.args.get('code')
+
+        if not code:
+            return jsonify({'code': 400, 'message': '获取code失败'}), 400
+
+        result = mobile_auth_service.wechat_login(code)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'微信登录失败: {str(e)}'}), 500
+
+
+@bp.route('/wechat/qrcode/page', methods=['GET'])
+def wechat_qrcode_page():
+    """显示微信登录二维码页面"""
+    return render_template('mobile_wechat_qrcode.html')
 
 
 @bp.route('/refresh', methods=['POST'])

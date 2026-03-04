@@ -5,7 +5,7 @@ from flask import Blueprint, request, jsonify, render_template, session
 from config.database import BaseMySql
 from modules.admin.admin_auth.admin_auth_services import AdminAuthService
 
-bp = Blueprint('admin_auth', __name__, url_prefix='/admin/auth', template_folder='templates')
+bp = Blueprint('admin_auth', __name__, url_prefix='/admin', template_folder='templates')
 admin_auth_service = AdminAuthService()
 db = BaseMySql()
 
