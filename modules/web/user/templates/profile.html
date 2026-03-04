@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人主页 - 朋友圈</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/user.css">
+</head>
+<body>
+{% raw %}
+<div id="profileApp" v-cloak>
+    <!-- 导航栏 -->
+    <nav class="main-nav">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <i class="fas fa-heart"></i>
+                朋友圈
+            </a>
+            <div class="nav-links">
+                <a href="/mood/index" class="nav-link">动态</a>
+                <a href="/friends/index" class="nav-link">好友</a>
+                <a href="/user/index" class="nav-link active">个人主页</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div :class="{'dark-theme': isDarkMode}">
+        <div class="profile-container">
+            <!-- 个人资料卡片 -->
+            <div class="profile-card">
+                <div class="profile-header">
+                    <div class="avatar-upload">
+                        <img :src="user.avatar || 'https://picsum.photos/120'" :alt="user.username" class="profile-avatar">
+                        <button class="avatar-upload-btn" @click="triggerAvatarUpload">
+                            <i class="fas fa-camera"></i>
+                        </button>
+                        <input type="file" ref="avatarInput" @change="uploadAvatar" accept="image/*" class="avatar-upload-input">
+                    </div>
+
+                    <div class="profile-info">
+                        <h1 class="profile-name">{{ user.username }}</h1>
+                        <div class="profile-email">{{ user.email || '未设置邮箱' }}</div>
+                        <div class="profile-bio">{{ user.bio || '这个人很懒，什么都没有留下' }}</div>
+
+                        <div class="profile-stats">
+                            <div class="stat-item">
+                                <div class="stat-value">{{ user.moods_count || 0 }}</div>
+                                <div class="stat-label">动态</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ user.followers_count || 0 }}</div>
+                                <div class="stat-label">粉丝</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ user.following_count || 0 }}</div>
+                                <div class="stat-label">关注</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ user.achievement_points || 0 }}</div>
+                                <div class="stat-label">成就分</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="profile-actions">
+                        <!-- 查看自己时的操作按钮 -->
+                        <template v-if="isCurrentUser">
+                            <button class="profile-btn secondary" @click="editProfile">
+                                <i class="fas fa-edit"></i> 编辑资料
+                            </button>
+                            <button class="profile-btn primary" @click="shareProfile">
+                                <i class="fas fa-share-alt"></i> 分享
+                            </button>
+                        </template>
+
+                        <!-- 查看他人时的操作按钮 -->
+                        <template v-else>
+                            <button
+                                :class="getFriendButtonClass()"
+                                @click="handleFriendAction"
+                                :disabled="isFriendButtonDisabled()"
+                            >
+                                <i :class="getFriendButtonIcon()"></i> {{ getFriendButtonText() }}
+                            </button>
+
+                            <button
+                                :class="is_following ? 'profile-btn secondary' : 'profile-btn primary'"
+                                @click="handleFollowAction"
+                            >
+                                <i :class="is_following ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
+                                {{ is_following ? '已关注' : '关注' }}
+                            </button>
+
+                            <template v-if="friendStatus.is_friend">
+                                <button class="profile-btn primary" @click="sendMessage">
+                                    <i class="fas fa-comment"></i> 发消息
+                                </button>
+                            </template>
+
+                            <button class="profile-btn secondary" @click="shareProfile">
+                                <i class="fas fa-share-alt"></i> 分享
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 标签切换 -->
+                <div class="profile-tabs">
+                    <button
+                        class="tab-btn"
+                        :class="{active: activeTab === 'moods'}"
+                        @click="activeTab = 'moods'"
+                    >
+                        我的动态
+                    </button>
+                    <button
+                        class="tab-btn"
+                        :class="{active: activeTab === 'details'}"
+                        @click="activeTab = 'details'"
+                    >
+                        个人资料
+                    </button>
+                    <button
+                        v-if="isCurrentUser"
+                        class="tab-btn"
+                        :class="{active: activeTab === 'password'}"
+                        @click="activeTab = 'password'"
+                    >
+                        修改密码
+                    </button>
+                </div>
+
+                <!-- 个人资料详情 -->
+                <div v-if="activeTab === 'details'" class="profile-details">
+                    <div class="detail-row">
+                        <span class="detail-label">注册时间：</span>
+                        <span class="detail-value">{{ formatTime(user.created_at) }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">性别：</span>
+                        <span class="detail-value">{{ user.gender || '未设置' }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">所在地：</span>
+                        <span class="detail-value">{{ user.location || '未设置' }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">职业：</span>
+                        <span class="detail-value">{{ user.occupation || '未设置' }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">个人网站：</span>
+                        <span class="detail-value">
+                            <a v-if="user.website" :href="user.website" target="_blank">{{ user.website }}</a>
+                            <span v-else>未设置</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 编辑资料表单 -->
+                <div v-if="editingProfile" class="profile-edit-form">
+                    <div class="form-group">
+                        <label class="form-label">用户名</label>
+                        <input type="text" v-model="editForm.username" class="form-input">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">个人简介</label>
+                        <textarea v-model="editForm.bio" class="form-textarea" placeholder="简单介绍一下自己..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">性别</label>
+                        <div style="display: flex; gap: 20px;">
+                            <label>
+                                <input type="radio" v-model="editForm.gender" value="male"> 男
+                            </label>
+                            <label>
+                                <input type="radio" v-model="editForm.gender" value="female"> 女
+                            </label>
+                            <label>
+                                <input type="radio" v-model="editForm.gender" value="other"> 其他
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">所在地</label>
+                        <input type="text" v-model="editForm.location" class="form-input" placeholder="例如：北京">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">职业</label>
+                        <input type="text" v-model="editForm.occupation" class="form-input" placeholder="例如：软件工程师">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">个人网站</label>
+                        <input type="url" v-model="editForm.website" class="form-input" placeholder="https://">
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="profile-btn secondary" @click="cancelEdit">取消</button>
+                        <button class="profile-btn primary" @click="saveProfile" :disabled="savingProfile">
+                            <span v-if="!savingProfile">保存</span>
+                            <span v-else><i class="fas fa-spinner fa-spin"></i> 保存中...</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 修改密码表单 -->
+                <div v-if="activeTab === 'password'" class="password-change-form">
+                    <h2 class="section-header">修改密码</h2>
+                    <div class="form-group">
+                        <label class="form-label">当前密码</label>
+                        <input type="password" v-model="passwordForm.old_password" class="form-input" placeholder="请输入当前密码">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">新密码</label>
+                        <input type="password" v-model="passwordForm.new_password" class="form-input" placeholder="请输入新密码（至少6位）">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">确认新密码</label>
+                        <input type="password" v-model="passwordForm.confirm_password" class="form-input" placeholder="请再次输入新密码">
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="profile-btn secondary" @click="resetPasswordForm">取消</button>
+                        <button class="profile-btn primary" @click="changePassword" :disabled="changingPassword">
+                            <span v-if="!changingPassword">修改密码</span>
+                            <span v-else><i class="fas fa-spinner fa-spin"></i> 修改中...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 动态列表 -->
+            <div v-if="activeTab === 'moods'" class="moods-section">
+                <h2 class="section-header">{{ isCurrentUser ? '我的动态' : user.username + '的动态' }}</h2>
+
+                <div v-if="loadingMoods" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else-if="moods.length === 0" class="empty-state">
+                    <i class="fas fa-comment-dots"></i>
+                    <h3>还没有发布动态</h3>
+                    <p>暂时还没有任何动态</p>
+                </div>
+
+                <div v-else>
+                    <div v-for="mood in moods" :key="mood.id" class="mood-item">
+                        <!-- 心情头部信息 -->
+                        <div class="mood-header-info">
+                            <img :src="mood.avatar || 'https://picsum.photos/50'" :alt="mood.username" class="mood-user-avatar">
+                            <div class="mood-user-info">
+                                <div class="mood-username">{{ mood.username }}</div>
+                                <div class="mood-meta">
+                                    <span>{{ formatTime(mood.created_at) }}</span>
+                                    <span v-if="mood.location" class="location-info">
+                                        <i class="fas fa-map-marker-alt"></i> {{ mood.location }}
+                                    </span>
+                                    <span v-if="mood.visibility" class="visibility-info" :title="getVisibilityText(mood.visibility)">
+                                        <i :class="getVisibilityIcon(mood.visibility)"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 心情内容 -->
+                        <div class="mood-content">
+                            <p class="mood-content-text">{{ mood.content }}</p>
+
+                            <!-- 心情图片 -->
+                            <div v-if="mood.images && mood.images.length > 0" class="mood-images">
+                                <div
+                                    v-for="(img, index) in mood.images"
+                                    :key="index"
+                                    class="mood-image-item"
+                                    @click="previewImage(img)"
+                                >
+                                    <img :src="img" :alt="'心情图片' + (index + 1)">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 心情操作 -->
+                        <div class="mood-actions">
+                            <button
+                                :class="['action-btn', { liked: mood.is_liked, disabled: isLiking === mood.id }]"
+                                @click="toggleLike(mood)"
+                            >
+                                <i class="fas fa-heart"></i>
+                                <span>{{ mood.likes || 0 }}</span>
+                            </button>
+                            <button
+                                class="action-btn"
+                                @click="toggleCommentInput(mood)"
+                            >
+                                <i class="fas fa-comment"></i>
+                                <span>评论 ({{ mood.comments_count || 0 }})</span>
+                            </button>
+                            <button
+                                v-if="isCurrentUser && mood.user_id === user.id"
+                                class="action-btn delete-btn"
+                                @click="deleteMood(mood)"
+                            >
+                                <i class="fas fa-trash-alt"></i>
+                                <span>删除</span>
+                            </button>
+                        </div>
+
+                        <!-- 评论输入框 -->
+                        <div v-if="mood.showCommentInput" class="comments-section">
+                            <div class="comment-input-container">
+                                <input
+                                    v-model="mood.commentInput"
+                                    @keyup.enter="addComment(mood)"
+                                    placeholder="写下你的评论..."
+                                    class="comment-input"
+                                >
+                                <button
+                                    class="comment-submit-btn"
+                                    @click="addComment(mood)"
+                                    :disabled="!mood.commentInput.trim()"
+                                >
+                                    发送
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 评论列表 -->
+                        <div v-if="mood.comments && mood.comments.length > 0" class="comments-list">
+                            <div v-for="comment in mood.comments" :key="comment.id" class="comment-item">
+                                <img :src="comment.avatar || 'https://picsum.photos/30'" :alt="comment.username" class="comment-avatar">
+                                <div class="comment-content">
+                                    <div class="comment-user-info">
+                                        <span class="comment-username">{{ comment.username }}</span>
+                                        <span style="font-size: 11px; color: #999;">{{ formatTime(comment.created_at) }}</span>
+                                    </div>
+                                    <p class="comment-text">{{ comment.content }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 加载更多动态 -->
+                    <div v-if="hasMore && moods.length > 0" class="load-more">
+                        <button
+                            class="load-more-btn"
+                            @click="loadMoreMoods"
+                            :disabled="loadingMore"
+                        >
+                            <span v-if="!loadingMore">加载更多</span>
+                            <span v-else><i class="fas fa-spinner fa-spin"></i> 加载中...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <button class="theme-toggle" @click="toggleTheme">
+            <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+        </button>
+
+        <!-- 图片预览模态框 -->
+        <div v-if="previewImage" class="image-preview-modal" @click.self="previewImage = null">
+            <img :src="previewImage" alt="图片预览">
+            <button class="close-preview-btn" @click="previewImage = null">×</button>
+        </div>
+
+        <!-- 确认模态框 -->
+        <div v-if="showConfirmModal" class="modal-overlay" @click.self="showConfirmModal = false">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">确认修改</h3>
+                    <button class="close-btn" @click="showConfirmModal = false">×</button>
+                </div>
+                <div class="modal-body">
+                    <p>确定要保存修改吗？</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="profile-btn secondary" @click="showConfirmModal = false">取消</button>
+                    <button class="profile-btn primary" @click="confirmSave">确定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图片裁剪模态框 -->
+        <div v-if="showCropModal" class="modal-overlay" @click.self="showCropModal = false">
+            <div class="modal crop-modal">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">裁剪头像</h3>
+                    <button class="close-btn" @click="showCropModal = false">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="crop-container">
+                        <canvas ref="cropCanvas" class="crop-canvas"></canvas>
+                        <img ref="cropImage" class="crop-image" alt="预览图片">
+                    </div>
+                    <div class="crop-controls">
+                        <label>缩放: {{ zoomLevel }}%</label>
+                        <input type="range" v-model="zoomLevel" min="50" max="200" class="zoom-slider">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="profile-btn secondary" @click="showCropModal = false">取消</button>
+                    <button class="profile-btn primary" @click="cropAndUpload">确定裁剪</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/authcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script>
+
+new Vue({
+    el: '#profileApp',
+    data() {
+        return {
+            // 主题设置
+            isDarkMode: false,
+
+            // 用户ID参数
+            targetUserId: null,
+            isCurrentUser: true,
+
+            // 用户信息
+            user: {
+                id: '',
+                username: '加载中...',
+                email: '',
+                avatar: '',
+                bio: '加载中...',
+                moods_count: 0,
+                followers_count: 0,
+                following_count: 0,
+                achievement_points: 0,
+                created_at: '',
+                gender: '',
+                location: '',
+                occupation: '',
+                website: ''
+            },
+
+            // 好友关系状态
+            friendStatus: {
+                is_friend: false,
+                status: 'none',
+                is_current_user: true
+            },
+
+            // 关注状态
+            is_following: false,
+
+            // 编辑状态
+            editingProfile: false,
+            savingProfile: false,
+            editForm: {
+                username: '',
+                bio: '',
+                gender: '',
+                location: '',
+                occupation: '',
+                website: ''
+            },
+
+            // 修改密码状态
+            passwordForm: {
+                old_password: '',
+                new_password: '',
+                confirm_password: ''
+            },
+            changingPassword: false,
+
+            // 动态数据
+            moods: [],
+            loadingMoods: false,
+            activeTab: 'moods',
+            currentPage: 1,
+            pageSize: 10,
+            hasMore: true,
+            loadingMore: false,
+
+            // 点赞状态
+            isLiking: null,
+
+            // 图片预览
+            previewImage: null,
+
+            // 确认模态框
+            showConfirmModal: false,
+
+            // 图片裁剪相关
+            showCropModal: false,
+            cropImageFile: null,
+            zoomLevel: 100,
+            cropPosition: { x: 0, y: 0 },
+            isDragging: false,
+            startDrag: { x: 0, y: 0 }
+        }
+    },
+
+    mounted() {
+        this.initPage()
+
+        // 加载主题设置
+        const savedTheme = localStorage.getItem('profile-theme')
+        if (savedTheme === 'dark') {
+            this.isDarkMode = true
+        }
+    },
+
+    watch: {
+        // 监听缩放级别变化
+        zoomLevel() {
+            this.updateCropImagePosition()
+        }
+    },
+
+    methods: {
+        // 初始化页面
+        initPage() {
+            // 获取URL参数
+            const urlParams = new URLSearchParams(window.location.search)
+            this.targetUserId = urlParams.get('userid')
+
+            if (this.targetUserId) {
+                // 查看指定用户
+                this.isCurrentUser = false
+                this.loadTargetUserData()
+            } else {
+                // 查看当前用户
+                this.isCurrentUser = true
+                this.loadCurrentUserData()
+            }
+        },
+
+        // 加载当前用户数据
+        async loadCurrentUserData() {
+            try {
+                await Promise.all([
+                    this.loadUserProfile(),
+                    this.loadUserMoods(),
+                    this.loadFriendStatus()
+                ])
+            } catch (error) {
+                console.error('加载当前用户数据失败:', error)
+                window.showNotification('数据加载失败，请检查网络连接', 'error')
+            }
+        },
+
+        // 加载目标用户数据
+        async loadTargetUserData() {
+            try {
+                await Promise.all([
+                    this.loadUserProfile(this.targetUserId),
+                    this.loadUserMoods(this.targetUserId),
+                    this.loadFriendStatus(this.targetUserId)
+                ])
+            } catch (error) {
+                console.error('加载目标用户数据失败:', error)
+                window.showNotification('数据加载失败，请检查网络连接', 'error')
+            }
+        },
+
+        // 加载用户信息
+        async loadUserProfile(userId = null) {
+            try {
+                let url = '/user/listuser'
+                if (userId) {
+                    url = `/user/listuser/${userId}`
+                }
+
+                const response = await axios.get(url)
+                console.log('用户信息响应:', response.data)
+
+                if (response.data && response.data.code === 0) {
+                    this.user = response.data.data
+
+                    // 更新页面标题
+                    document.title = `${this.user.username}的个人主页 - 朋友圈`
+
+                    // 如果是查看好友，检查是否是当前用户
+                    if (response.data.data.is_current_user !== undefined) {
+                        this.isCurrentUser = response.data.data.is_current_user
+                    }
+
+                    // 如果有好友状态信息，更新
+                    if (response.data.data.friend_status) {
+                        this.friendStatus = {
+                            is_friend: response.data.data.is_friend || false,
+                            status: response.data.data.friend_status,
+                            is_current_user: this.isCurrentUser
+                        }
+                    }
+
+                    // 如果有关注状态信息，更新
+                    if (response.data.data.is_following !== undefined) {
+                        this.is_following = response.data.data.is_following
+                    }
+
+                    // 加载成就信息
+                    this.loadAchievements()
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载用户信息失败:', error)
+                window.showNotification('加载用户信息失败: ' + error.message, 'error')
+
+                // 设置默认数据
+                this.user = {
+                    id: userId || 0,
+                    username: '用户不存在',
+                    email: '',
+                    avatar: '',
+                    bio: '用户不存在或已被删除',
+                    moods_count: 0,
+                    followers_count: 0,
+                    following_count: 0,
+                    created_at: '',
+                    gender: '',
+                    location: '',
+                    occupation: '',
+                    website: ''
+                }
+            }
+        },
+
+        // 加载好友状态
+        async loadFriendStatus(userId = null) {
+            if (this.isCurrentUser || !userId) return
+
+            try {
+                const response = await axios.get(`/friends/listfriendstatus/${userId}`)
+
+                if (response.data && response.data.code === 0) {
+                    this.friendStatus = {
+                        is_friend: response.data.data.is_friend,
+                        status: response.data.data.status,
+                        is_current_user: this.isCurrentUser
+                    }
+                }
+            } catch (error) {
+                console.error('加载好友状态失败:', error)
+            }
+        },
+
+        // 加载用户动态
+        async loadUserMoods(userId = null, page = 1) {
+            this.loadingMoods = true
+
+            try {
+                let url = '/mood/visit'
+                if (userId) {
+                    url = `/mood/visit?userid=${userId}`
+                }
+
+                const response = await axios.get(url, {
+                    params: {
+                        page: page,
+                        pageSize: this.pageSize
+                    }
+                })
+
+                console.log('用户动态响应:', response.data)
+
+                if (response.data && response.data.code === 0) {
+                    if (page === 1) {
+                        this.moods = response.data.data.moods || []
+                    } else {
+                        this.moods = [...this.moods, ...response.data.data.moods || []]
+                    }
+
+                    this.hasMore = response.data.data.has_more || false
+                    this.currentPage = page
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载用户动态失败:', error)
+                window.showNotification('加载用户动态失败: ' + error.message, 'error')
+            } finally {
+                this.loadingMoods = false
+            }
+        },
+
+        // 加载更多动态
+        async loadMoreMoods() {
+            if (this.loadingMore || !this.hasMore) return
+
+            this.loadingMore = true
+            this.currentPage++
+
+            try {
+                let url = '/mood/list'
+                if (this.targetUserId) {
+                    url = `/mood/list?userid=${this.targetUserId}`
+                }
+
+                const response = await axios.get(url, {
+                    params: {
+                        page: this.currentPage,
+                        pageSize: this.pageSize
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    const newMoods = response.data.data.moods || []
+                    this.moods = [...this.moods, ...newMoods]
+                    this.hasMore = response.data.data.has_more || false
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载更多动态失败:', error)
+                this.currentPage-- // 回滚页码
+                window.showNotification('加载更多失败: ' + error.message, 'error')
+            } finally {
+                this.loadingMore = false
+            }
+        },
+
+        // 触发头像上传
+        triggerAvatarUpload() {
+            if (!this.isCurrentUser) {
+                window.showNotification('您没有权限修改其他用户的头像', 'warning')
+                return
+            }
+            this.$refs.avatarInput.click()
+        },
+
+        // 上传头像
+        uploadAvatar(event) {
+            if (!this.isCurrentUser) {
+                window.showNotification('您没有权限修改其他用户的头像', 'warning')
+                return
+            }
+
+            const file = event.target.files[0]
+            if (!file) return
+
+            if (!file.type.startsWith('image/')) {
+                window.showNotification('请选择图片文件', 'warning')
+                return
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                window.showNotification('图片大小不能超过5MB', 'warning')
+                return
+            }
+
+            // 保存文件并显示裁剪模态框
+            this.cropImageFile = file
+            this.showCropModal = true
+            this.zoomLevel = 100
+            this.cropPosition = { x: 0, y: 0 }
+
+            // 重置文件输入
+            event.target.value = ''
+
+            // 加载图片到裁剪区域
+            this.$nextTick(() => {
+                this.loadCropImage()
+            })
+        },
+
+        // 加载裁剪图片
+        loadCropImage() {
+            const image = this.$refs.cropImage
+            const canvas = this.$refs.cropCanvas
+            if (!image || !canvas || !this.cropImageFile) return
+
+            const reader = new FileReader()
+            reader.onload = (e) => {
+                image.src = e.target.result
+                image.onload = () => {
+                    this.setupCropCanvas(canvas)
+                }
+            }
+            reader.readAsDataURL(this.cropImageFile)
+        },
+
+        // 设置裁剪画布
+        setupCropCanvas(canvas) {
+            const ctx = canvas.getContext('2d')
+            const container = this.$refs.cropCanvas.parentElement
+            canvas.width = container.clientWidth
+            canvas.height = container.clientHeight
+
+            // 绘制裁剪框
+            this.drawCropFrame(ctx, canvas.width, canvas.height)
+
+            // 添加拖拽事件
+            this.setupDragEvents(canvas)
+        },
+
+        // 绘制裁剪框
+        drawCropFrame(ctx, width, height) {
+            // 清除画布
+            ctx.clearRect(0, 0, width, height)
+
+            // 绘制半透明遮罩
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'
+            ctx.fillRect(0, 0, width, height)
+
+            // 绘制裁剪区域
+            const cropSize = Math.min(width, height) * 0.8
+            const cropX = (width - cropSize) / 2
+            const cropY = (height - cropSize) / 2
+
+            // 清除裁剪区域的遮罩
+            ctx.clearRect(cropX, cropY, cropSize, cropSize)
+
+            // 绘制裁剪框边框
+            ctx.strokeStyle = '#ffffff'
+            ctx.lineWidth = 2
+            ctx.strokeRect(cropX, cropY, cropSize, cropSize)
+
+            // 绘制裁剪框边角
+            const cornerSize = 10
+            ctx.fillStyle = '#ffffff'
+            // 左上角
+            ctx.fillRect(cropX - cornerSize/2, cropY - cornerSize/2, cornerSize, cornerSize)
+            // 右上角
+            ctx.fillRect(cropX + cropSize - cornerSize/2, cropY - cornerSize/2, cornerSize, cornerSize)
+            // 左下角
+            ctx.fillRect(cropX - cornerSize/2, cropY + cropSize - cornerSize/2, cornerSize, cornerSize)
+            // 右下角
+            ctx.fillRect(cropX + cropSize - cornerSize/2, cropY + cropSize - cornerSize/2, cornerSize, cornerSize)
+        },
+
+        // 设置拖拽事件
+        setupDragEvents(canvas) {
+            canvas.addEventListener('mousedown', (e) => {
+                this.isDragging = true
+                this.startDrag = {
+                    x: e.clientX - this.cropPosition.x,
+                    y: e.clientY - this.cropPosition.y
+                }
+            })
+
+            document.addEventListener('mousemove', (e) => {
+                if (!this.isDragging) return
+                this.cropPosition = {
+                    x: e.clientX - this.startDrag.x,
+                    y: e.clientY - this.startDrag.y
+                }
+                this.updateCropImagePosition()
+            })
+
+            document.addEventListener('mouseup', () => {
+                this.isDragging = false
+            })
+        },
+
+        // 更新裁剪图片位置
+        updateCropImagePosition() {
+            const image = this.$refs.cropImage
+            if (!image) return
+
+            const scale = this.zoomLevel / 100
+            image.style.transform = `translate(-50%, -50%) translate(${this.cropPosition.x}px, ${this.cropPosition.y}px) scale(${scale})`
+        },
+
+        // 裁剪并上传图片
+        async cropAndUpload() {
+            const image = this.$refs.cropImage
+            if (!image || !this.cropImageFile) return
+
+            try {
+                // 创建裁剪画布
+                const cropCanvas = document.createElement('canvas')
+                const cropSize = 200 // 裁剪后的头像大小
+                cropCanvas.width = cropSize
+                cropCanvas.height = cropSize
+                const ctx = cropCanvas.getContext('2d')
+
+                // 计算裁剪区域
+                const container = this.$refs.cropCanvas.parentElement
+                const containerWidth = container.clientWidth
+                const containerHeight = container.clientHeight
+                const sourceSize = Math.min(image.naturalWidth, image.naturalHeight)
+                const sourceX = (image.naturalWidth - sourceSize) / 2
+                const sourceY = (image.naturalHeight - sourceSize) / 2
+
+                // 计算缩放比例
+                const scale = (this.zoomLevel / 100) * (sourceSize / cropSize)
+
+                // 计算偏移量
+                const offsetX = (containerWidth - cropSize * scale) / 2 + this.cropPosition.x
+                const offsetY = (containerHeight - cropSize * scale) / 2 + this.cropPosition.y
+
+                // 绘制裁剪后的图片
+                ctx.drawImage(
+                    image,
+                    sourceX,
+                    sourceY,
+                    sourceSize,
+                    sourceSize,
+                    0,
+                    0,
+                    cropSize,
+                    cropSize
+                )
+
+                // 将裁剪后的图片转换为Blob
+                cropCanvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        throw new Error('裁剪失败')
+                    }
+
+                    // 创建FormData并上传
+                    const formData = new FormData()
+                    formData.append('avatar', blob, 'avatar.jpg')
+
+                    const response = await axios.post('/user/insertavatar', formData, {
+                        headers: {
+                            'Content-Type': 'multipart/form-data'
+                        }
+                    })
+
+                    if (response.data && response.data.code === 0) {
+                        this.user.avatar = response.data.data.url
+                        this.showCropModal = false
+                        window.showNotification('头像上传成功', 'success')
+                    } else {
+                        throw new Error(response.data.message || '上传失败')
+                    }
+                }, 'image/jpeg', 0.9)
+            } catch (error) {
+                console.error('裁剪上传失败:', error)
+                window.showNotification('上传头像失败: ' + error.message, 'error')
+            }
+        },
+
+        // 编辑资料
+        editProfile() {
+            if (!this.isCurrentUser) {
+                window.showNotification('您没有权限修改其他用户的资料', 'warning')
+                return
+            }
+
+            this.editForm = {
+                username: this.user.username,
+                bio: this.user.bio,
+                gender: this.user.gender,
+                location: this.user.location,
+                occupation: this.user.occupation,
+                website: this.user.website
+            }
+            this.editingProfile = true
+        },
+
+        // 保存资料
+        saveProfile() {
+            if (!this.isCurrentUser) {
+                window.showNotification('您没有权限修改其他用户的资料', 'warning')
+                return
+            }
+            this.showConfirmModal = true
+        },
+
+        // 确认保存
+        async confirmSave() {
+            this.savingProfile = true
+            try {
+                const response = await axios.put('/user/updateuser', this.editForm)
+
+                if (response.data && response.data.code === 0) {
+                    this.user = { ...this.user, ...this.editForm }
+                    this.editingProfile = false
+                    this.showConfirmModal = false
+                    window.showNotification('资料更新成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '更新失败')
+                }
+            } catch (error) {
+                console.error('更新资料失败:', error)
+                window.showNotification('更新资料失败: ' + error.message, 'error')
+            } finally {
+                this.savingProfile = false
+            }
+        },
+
+        // 取消编辑
+        cancelEdit() {
+            this.editingProfile = false
+        },
+
+        // 发送好友请求
+        async sendFriendRequest() {
+            if (this.isCurrentUser || this.friendStatus.is_friend) return
+
+            try {
+                const response = await axios.post('/friends/insertfriendrequest', {
+                    friend_id: this.targetUserId
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.friendStatus.status = 'pending'
+                    window.showNotification('好友请求已发送', 'success')
+                } else {
+                    throw new Error(response.data.message || '发送失败')
+                }
+            } catch (error) {
+                console.error('发送好友请求失败:', error)
+                window.showNotification('发送好友请求失败: ' + error.message, 'error')
+            }
+        },
+
+        // 取消好友请求
+        async cancelFriendRequest() {
+            if (this.friendStatus.status !== 'pending') return
+
+            try {
+                const response = await axios.put(`/friends/updatefriendrequest/1`, {
+                    action: 'reject'
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.friendStatus.status = 'none'
+                    window.showNotification('已取消好友请求', 'success')
+                } else {
+                    throw new Error(response.data.message || '操作失败')
+                }
+            } catch (error) {
+                console.error('取消好友请求失败:', error)
+                window.showNotification('取消好友请求失败: ' + error.message, 'error')
+            }
+        },
+
+        // 删除好友
+        async deleteFriend() {
+            if (!this.friendStatus.is_friend || !this.targetUserId) return
+
+            if (window.confirmDialog(`确定要删除好友 ${this.user.username} 吗？`)) {
+                return
+            }
+
+            try {
+                const response = await axios.delete(`/friends/deletefriend/${this.targetUserId}`)
+
+                if (response.data && response.data.code === 0) {
+                    this.friendStatus = {
+                        is_friend: false,
+                        status: 'none',
+                        is_current_user: false
+                    }
+                    window.showNotification('好友删除成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '删除失败')
+                }
+            } catch (error) {
+                console.error('删除好友失败:', error)
+                window.showNotification('删除好友失败: ' + error.message, 'error')
+            }
+        },
+
+        // 发送消息
+        sendMessage() {
+            if (!this.friendStatus.is_friend) {
+                window.showNotification('只有好友才能发送消息', 'warning')
+                return
+            }
+            window.showNotification(`跳转到与 ${this.user.username} 的聊天界面`, 'info')
+        },
+
+        // 分享个人主页
+        shareProfile() {
+            const url = window.location.href
+            if (navigator.share) {
+                navigator.share({
+                    title: `${this.user.username}的个人主页`,
+                    text: `来看看${this.user.username}的个人主页吧！`,
+                    url: url
+                })
+            } else {
+                // 复制链接到剪贴板
+                navigator.clipboard.writeText(url)
+                window.showNotification('链接已复制到剪贴板', 'success')
+            }
+        },
+
+        // 点赞/取消点赞
+        async toggleLike(mood) {
+            if (this.isLiking === mood.id) return
+
+            this.isLiking = mood.id
+
+            try {
+                const response = await axios.post(`/mood/insertlike/${mood.id}`)
+
+                if (response.data && response.data.code === 0) {
+                    const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+                    if (moodIndex !== -1) {
+                        this.moods[moodIndex].likes = response.data.data.likes
+                        this.moods[moodIndex].is_liked = response.data.data.is_liked
+                    }
+                } else {
+                    throw new Error(response.data.message || '操作失败')
+                }
+            } catch (error) {
+                console.error('点赞操作失败:', error)
+                window.showNotification('操作失败: ' + error.message, 'error')
+            } finally {
+                this.isLiking = null
+            }
+        },
+
+        // 切换评论输入框
+        toggleCommentInput(mood) {
+            if (!this.isCurrentUser) {
+                window.showNotification('请登录后再进行评论', 'warning')
+                return
+            }
+
+            const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+            if (moodIndex !== -1) {
+                this.$set(this.moods[moodIndex], 'showCommentInput', !this.moods[moodIndex].showCommentInput)
+                this.$set(this.moods[moodIndex], 'commentInput', '')
+            }
+        },
+
+        // 添加评论
+        async addComment(mood) {
+            if (!this.isCurrentUser) {
+                window.showNotification('请登录后再进行评论', 'warning')
+                return
+            }
+
+            if (!mood.commentInput.trim()) {
+                return
+            }
+
+            try {
+                const response = await axios.post(`/mood/insertcomment/${mood.id}`, {
+                    content: mood.commentInput.trim()
+                })
+
+                if (response.data && response.data.code === 0) {
+                    const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+                    if (moodIndex !== -1) {
+                        if (!this.moods[moodIndex].comments) {
+                            this.$set(this.moods[moodIndex], 'comments', [])
+                        }
+                        this.moods[moodIndex].comments.push(response.data.data)
+                        this.moods[moodIndex].commentInput = ''
+                        this.moods[moodIndex].showCommentInput = false
+                        this.moods[moodIndex].comments_count = (this.moods[moodIndex].comments_count || 0) + 1
+                    }
+
+                    window.showNotification('评论成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '评论失败')
+                }
+            } catch (error) {
+                console.error('添加评论失败:', error)
+                window.showNotification('评论失败: ' + error.message, 'error')
+            }
+        },
+
+        // 预览图片
+        previewImage(imgUrl) {
+            this.previewImage = imgUrl
+        },
+
+        // 格式化时间
+        formatTime(time) {
+            if (!time) return ''
+
+            const date = new Date(time)
+            const now = new Date()
+            const diffMs = now - date
+            const diffMins = Math.floor(diffMs / 60000)
+            const diffHours = Math.floor(diffMs / 3600000)
+            const diffDays = Math.floor(diffMs / 86400000)
+
+            if (diffMins < 1) {
+                return '刚刚'
+            } else if (diffMins < 60) {
+                return `${diffMins}分钟前`
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`
+            } else if (diffDays < 7) {
+                return `${diffDays}天前`
+            } else {
+                return date.toLocaleDateString('zh-CN', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                })
+            }
+        },
+
+        // 重置密码表单
+        resetPasswordForm() {
+            this.passwordForm = {
+                old_password: '',
+                new_password: '',
+                confirm_password: ''
+            }
+        },
+
+        // 修改密码
+        async changePassword() {
+            if (!this.isCurrentUser) {
+                window.showNotification('您没有权限修改其他用户的密码', 'warning')
+                return
+            }
+
+            // 表单验证
+            if (!this.passwordForm.old_password) {
+                window.showNotification('请输入当前密码', 'warning')
+                return
+            }
+
+            if (!this.passwordForm.new_password) {
+                window.showNotification('请输入新密码', 'warning')
+                return
+            }
+
+            if (this.passwordForm.new_password.length < 6) {
+                window.showNotification('新密码长度不能少于6位', 'warning')
+                return
+            }
+
+            if (this.passwordForm.new_password !== this.passwordForm.confirm_password) {
+                window.showNotification('两次输入的新密码不一致', 'warning')
+                return
+            }
+
+            if (this.passwordForm.old_password === this.passwordForm.new_password) {
+                window.showNotification('原密码和新密码不能一致', 'warning')
+                return
+            }
+
+            this.changingPassword = true
+
+            try {
+                const response = await axios.put('/user/updatepassword', this.passwordForm)
+
+                if (response.data && response.data.code === 0) {
+                    window.showNotification('密码修改成功', 'success')
+                    this.resetPasswordForm()
+                } else {
+                    throw new Error(response.data.message || '修改失败')
+                }
+            } catch (error) {
+                console.error('修改密码失败:', error)
+                window.showNotification('修改密码失败: ' + error.message, 'error')
+            } finally {
+                this.changingPassword = false
+            }
+        },
+
+        // 切换主题
+        toggleTheme() {
+            this.isDarkMode = !this.isDarkMode
+            localStorage.setItem('profile-theme', this.isDarkMode ? 'dark' : 'light')
+        },
+
+        // 获取好友操作按钮文本
+        getFriendButtonText() {
+            if (this.friendStatus.is_current_user) return '自己'
+            if (this.friendStatus.is_friend) return '已是好友'
+            if (this.friendStatus.status === 'pending') return '等待验证'
+            return '加好友'
+        },
+
+        // 获取好友操作按钮图标
+        getFriendButtonIcon() {
+            if (this.friendStatus.is_current_user) return 'fas fa-user'
+            if (this.friendStatus.is_friend) return 'fas fa-check-circle'
+            if (this.friendStatus.status === 'pending') return 'fas fa-clock'
+            return 'fas fa-user-plus'
+        },
+
+        // 获取好友操作按钮样式
+        getFriendButtonClass() {
+            if (this.friendStatus.is_current_user) return 'profile-btn secondary'
+            if (this.friendStatus.is_friend) return 'profile-btn secondary'
+            if (this.friendStatus.status === 'pending') return 'profile-btn warning'
+            return 'profile-btn primary'
+        },
+
+        // 获取好友操作按钮点击事件
+        handleFriendAction() {
+            if (this.friendStatus.is_current_user) {
+                window.showNotification('这是您自己的主页', 'info')
+            } else if (this.friendStatus.is_friend) {
+                this.sendMessage()
+            } else if (this.friendStatus.status === 'pending') {
+                this.cancelFriendRequest()
+            } else {
+                this.sendFriendRequest()
+            }
+        },
+
+        // 获取好友操作按钮禁用状态
+        isFriendButtonDisabled() {
+            return this.friendStatus.is_current_user
+        },
+
+        // 处理关注操作
+        async handleFollowAction() {
+            if (this.isCurrentUser) {
+                window.showNotification('不能关注自己', 'warning')
+                return
+            }
+
+            try {
+                const url = this.is_following ? `/user/deletefollow/${this.targetUserId}` : `/user/insertfollow/${this.targetUserId}`
+                const method = this.is_following ? 'DELETE' : 'POST'
+
+                const response = await axios({
+                    method: method,
+                    url: url
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.is_following = !this.is_following
+                    if (this.is_following) {
+                        this.user.following_count++
+                    } else {
+                        this.user.following_count--
+                    }
+                    window.showNotification(this.is_following ? '关注成功' : '已取消关注', 'success')
+                } else {
+                    window.showNotification(response.data.message || '操作失败', 'error')
+                }
+            } catch (error) {
+                console.error('关注操作失败:', error)
+                window.showNotification('操作失败', 'error')
+            }
+        },
+
+        // 删除动态
+        async deleteMood(mood) {
+            if (!this.isCurrentUser || mood.user_id !== this.user.id) {
+                window.showNotification('您没有权限删除此动态', 'warning')
+                return
+            }
+
+            const confirmed = await window.confirmDialog(`确定要删除这条动态吗？`)
+            if (!confirmed) {
+                return
+            }
+
+            try {
+                const response = await axios.delete(`/mood/deletemood/${mood.id}`)
+
+                if (response.data && response.data.code === 0) {
+                    // 从本地列表中删除该动态
+                    const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+                    if (moodIndex !== -1) {
+                        this.moods.splice(moodIndex, 1)
+                    }
+                    // 更新用户动态计数
+                    if (this.user.moods_count > 0) {
+                        this.user.moods_count--
+                    }
+                    window.showNotification('动态删除成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '删除失败')
+                }
+            } catch (error) {
+                console.error('删除动态失败:', error)
+                window.showNotification('删除动态失败: ' + error.message, 'error')
+            }
+        },
+
+        // 加载成就信息（从用户信息中直接获取）
+        loadAchievements() {
+            // 成就分已经在loadUserProfile中从users表获取，无需额外请求
+            console.log('成就分:', this.user.achievement_points)
+        },
+
+        // 获取可见性图标
+        getVisibilityIcon(visibility) {
+            const options = [
+                { value: 'public', icon: 'fas fa-globe' },
+                { value: 'friends', icon: 'fas fa-user-friends' },
+                { value: 'private', icon: 'fas fa-lock' }
+            ]
+            const option = options.find(opt => opt.value === visibility)
+            return option ? option.icon : 'fas fa-globe'
+        },
+
+        // 获取可见性文本
+        getVisibilityText(visibility) {
+            const options = [
+                { value: 'public', text: '全部可见' },
+                { value: 'friends', text: '好友可见' },
+                { value: 'private', text: '仅自己可见' }
+            ]
+            const option = options.find(opt => opt.value === visibility)
+            return option ? option.text : '全部可见'
+        }
+    }
+})
+</script>
+</body>
+</html>

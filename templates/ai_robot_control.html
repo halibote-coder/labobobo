@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI机器人控制面板</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .status.running {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.stopped {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        .btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .log {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 3px;
+        }
+        .log-entry.success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .log-entry.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .log-entry.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        .status-item.error { color: #d63031; }
+        .status-item.info { color: #0984e3; }
+        .status-item.warning { color: #fdcb6e; }
+        .offline-badge {
+            background: #fdcb6e;
+            color: #2d3436;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 AI机器人控制面板</h1>
+        
+        <div id="status" class="status">
+            <h3>系统状态</h3>
+            <div id="status-content">正在检查状态...</div>
+        </div>
+        
+        <div class="form-group">
+            <label for="api-key">DeepSeek API密钥:</label>
+            <input type="text" id="api-key" placeholder="请输入您的DeepSeek API密钥">
+        </div>
+        
+        <div>
+            <button class="btn btn-primary" onclick="checkStatus()">刷新状态</button>
+            <button class="btn btn-success" onclick="startScheduler()">启动定时任务</button>
+            <button class="btn btn-danger" onclick="stopScheduler()">停止定时任务</button>
+            <button class="btn btn-primary" onclick="runOnce()">立即执行一次</button>
+            <button class="btn btn-primary" onclick="createRobotUser()">创建机器人用户</button>
+        </div>
+        
+        <div class="log">
+            <h4>操作日志</h4>
+            <div id="log-entries"></div>
+        </div>
+    </div>
+
+    <script>
+        let logs = [];
+        
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            logs.unshift(`[${timestamp}] ${message}`);
+            
+            const logEntries = document.getElementById('log-entries');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${timestamp}] ${message}`;
+            logEntries.insertBefore(entry, logEntries.firstChild);
+            
+            // 限制日志数量
+            if (logs.length > 50) {
+                logs.pop();
+                if (logEntries.children.length > 50) {
+                    logEntries.removeChild(logEntries.lastChild);
+                }
+            }
+        }
+        
+        async function apiCall(url, method = 'GET', data = null) {
+            try {
+                const options = {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                };
+                
+                if (data) {
+                    options.body = JSON.stringify(data);
+                }
+                
+                const response = await fetch(url, options);
+                const result = await response.json();
+                
+                return result;
+            } catch (error) {
+                addLog(`API调用失败: ${error.message}`, 'error');
+                return { code: -1, message: '网络错误' };
+            }
+        }
+        
+        async function checkStatus() {
+            addLog('正在检查系统状态...', 'info');
+            
+            const result = await apiCall('/api/ai_robot/status');
+            
+            if (result.code === 0) {
+                const statusDiv = document.getElementById('status');
+                const statusContent = document.getElementById('status-content');
+                
+                let html = `
+                    <p><strong>机器人用户:</strong> ${result.data.robot_exists ? '✓ 存在' : '✗ 不存在'}</p>
+                    <p><strong>用户名:</strong> ${result.data.robot_username || '无'}</p>
+                    <p><strong>最后发布时间:</strong> ${result.data.last_post_time || '从未发布'}</p>
+                    <p><strong>定时任务状态:</strong> ${result.data.scheduler_running ? '✓ 运行中' : '✗ 已停止'}</p>
+                `;
+                
+                statusContent.innerHTML = html;
+                statusDiv.className = `status ${result.data.scheduler_running ? 'running' : 'stopped'}`;
+                
+                addLog('状态检查完成', 'success');
+            } else {
+                addLog(`状态检查失败: ${result.message}`, 'error');
+            }
+        }
+
+        function updateStatus(data) {
+            let statusHtml = '';
+            
+            if (data.scheduler_running) {
+                statusHtml += '<div class="status-item success">✓ 定时任务运行中</div>';
+                statusHtml += `<div class="status-item">下次执行时间: ${data.next_run_time || '未知'}</div>`;
+            } else {
+                statusHtml += '<div class="status-item error">✗ 定时任务未运行</div>';
+            }
+            
+            if (data.robot_user_exists) {
+                statusHtml += '<div class="status-item success">✓ AI机器人用户存在</div>';
+            } else {
+                statusHtml += '<div class="status-item error">✗ AI机器人用户不存在</div>';
+            }
+            
+            if (data.last_task_result) {
+                const result = data.last_task_result;
+                if (result.success) {
+                    let sourceInfo = '';
+                    if (result.source === 'offline_mode') {
+                        sourceInfo = '<span class="offline-badge">[离线模式]</span>';
+                        statusHtml += `<div class="status-item warning">${sourceInfo} ✓ 上次任务成功 (使用离线内容)</div>`;
+                        if (result.api_error) {
+                            statusHtml += `<div class="status-item info">API错误: ${result.api_error}</div>`;
+                        }
+                    } else {
+                        statusHtml += `<div class="status-item success">✓ 上次任务成功 (DeepSeek API)</div>`;
+                    }
+                    statusHtml += `<div class="status-item">内容: ${result.message || result.content || '无'}</div>`;
+                } else {
+                    statusHtml += `<div class="status-item error">✗ 上次任务失败: ${result.message || result.error || '未知错误'}</div>`;
+                }
+            }
+            
+            document.getElementById('status-content').innerHTML = statusHtml;
+        }
+        
+        async function startScheduler() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            
+            if (!apiKey) {
+                addLog('请输入API密钥', 'error');
+                return;
+            }
+            
+            addLog('正在启动定时任务...', 'info');
+            
+            const result = await apiCall('/api/ai_robot/scheduler/start', 'POST', {
+                api_key: apiKey
+            });
+            
+            if (result.code === 0) {
+                addLog('定时任务启动成功', 'success');
+                checkStatus();
+            } else {
+                addLog(`定时任务启动失败: ${result.message}`, 'error');
+            }
+        }
+        
+        async function stopScheduler() {
+            addLog('正在停止定时任务...', 'info');
+            
+            const result = await apiCall('/api/ai_robot/scheduler/stop', 'POST');
+            
+            if (result.code === 0) {
+                addLog('定时任务停止成功', 'success');
+                checkStatus();
+            } else {
+                addLog(`定时任务停止失败: ${result.message}`, 'error');
+            }
+        }
+        
+        async function runOnce() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            
+            if (!apiKey) {
+                addLog('请输入API密钥', 'error');
+                return;
+            }
+            
+            addLog('正在执行单次任务...', 'info');
+            
+            const result = await apiCall('/api/ai_robot/post', 'POST', {
+                api_key: apiKey
+            });
+            
+            if (result.code === 0) {
+                addLog(`单次任务执行成功: ${result.data.content}`, 'success');
+                checkStatus();
+            } else {
+                addLog(`单次任务执行失败: ${result.message}`, 'error');
+            }
+        }
+        
+        async function createRobotUser() {
+            addLog('正在创建机器人用户...', 'info');
+            
+            const result = await apiCall('/api/ai_robot/create_user', 'POST');
+            
+            if (result.code === 0) {
+                addLog(`机器人用户创建成功: ${result.data.username}`, 'success');
+                checkStatus();
+            } else {
+                addLog(`机器人用户创建失败: ${result.message}`, 'error');
+            }
+        }
+        
+        // 页面加载时自动检查状态
+        document.addEventListener('DOMContentLoaded', function() {
+            checkStatus();
+            addLog('AI机器人控制面板已加载', 'info');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>评论</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile_comments.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileCommentsApp" v-cloak>
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>评论</h1>
+        </div>
+        <div class="header-right">
+            <span v-if="totalCount > 0" class="header-count">{{ totalCount }}</span>
+        </div>
+    </header>
+
+    <div class="mobile-content">
+        <div v-if="loading" class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+
+        <div v-else-if="comments.length === 0" class="empty-state">
+            <i class="fas fa-comment"></i>
+            <p>暂无评论</p>
+        </div>
+
+        <div v-else class="comments-list">
+            <div v-for="comment in comments" :key="comment.id" class="comment-item">
+                <div class="comment-content" @click="viewMood(comment.mood_id)">
+                    <div class="comment-header">
+                        <span class="comment-mood-user">{{ comment.mood_username || '匿名' }}</span>
+                        <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
+                    </div>
+                    <div class="comment-mood-preview">{{ comment.mood_content }}</div>
+                    <div class="comment-text">{{ comment.content }}</div>
+                </div>
+                <button @click.stop="deleteComment(comment)" class="delete-btn">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div v-if="hasMore && !loadingMore" @click="loadMore" class="load-more-btn">
+            加载更多
+        </div>
+        <div v-if="loadingMore" class="loading-more">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>加载中...</span>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobilecomments.js"></script>
+</body>
+</html>

@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>站内信 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div id="app" v-cloak>
+    <!-- 左边栏组件 -->
+    <app-sidebar>
+    </app-sidebar>
+
+{% raw %}
+
+    <!-- 主应用界面 -->
+    <div v-if="isAuthenticated" class="app-container">
+
+        <!-- 顶部导航栏 -->
+        <header class="list-header">
+            <div class="list-header-left">
+                <h1><i class="fas fa-envelope"></i> 站内信</h1>
+            </div>
+
+            <div class="list-header-right">
+                <button @click="showComposeModal = true" class="btn-primary">
+                    <i class="fas fa-plus"></i> 写信
+                </button>
+                <button @click="logout" class="btn-secondary">
+                    <i class="fas fa-sign-out-alt"></i> 退出
+                </button>
+            </div>
+        </header>
+
+        <!-- 标签切换 -->
+        <div class="message-tabs">
+            <button 
+                class="tab-btn" 
+                :class="{active: activeTab === 'inbox'}"
+                @click="switchTab('inbox')"
+            >
+                <i class="fas fa-inbox"></i> 收件箱
+                <span v-if="unreadCount > 0" class="badge">{{ unreadCount }}</span>
+            </button>
+            <button 
+                class="tab-btn" 
+                :class="{active: activeTab === 'sent'}"
+                @click="switchTab('sent')"
+            >
+                <i class="fas fa-paper-plane"></i> 发件箱
+            </button>
+        </div>
+
+        <!-- 收件箱操作栏 -->
+        <div v-if="activeTab === 'inbox'" class="inbox-actions">
+            <div class="filter-buttons">
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === null}"
+                    @click="setReadFilter(null)"
+                >
+                    全部
+                </button>
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === 0}"
+                    @click="setReadFilter(0)"
+                >
+                    未读
+                    <span v-if="unreadCount > 0" class="filter-badge">{{ unreadCount }}</span>
+                </button>
+                <button 
+                    class="filter-btn" 
+                    :class="{active: readFilter === 1}"
+                    @click="setReadFilter(1)"
+                >
+                    已读
+                </button>
+            </div>
+            <div class="action-buttons">
+                <button @click="markAllAsRead" class="action-btn-primary" :disabled="unreadCount === 0">
+                    <i class="fas fa-check-double"></i> 全部标为已读
+                </button>
+                <button @click="deleteAllRead" class="action-btn-danger" :disabled="readCount === 0">
+                    <i class="fas fa-trash-alt"></i> 清空已读
+                </button>
+            </div>
+        </div>
+
+        <!-- 消息列表 -->
+        <div class="messages-container">
+            <div v-if="loading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i> 加载中...
+            </div>
+
+            <div v-else-if="messages.length === 0" class="empty-state">
+                <i class="fas fa-envelope-open"></i>
+                <h3>暂无消息</h3>
+                <p>{{ activeTab === 'inbox' ? '收件箱暂时没有消息' : '发件箱暂时没有消息' }}</p>
+            </div>
+
+            <div v-else class="messages-list">
+                <div 
+                    v-for="message in messages" 
+                    :key="message.id" 
+                    class="message-item"
+                    :class="{unread: !message.is_read && activeTab === 'inbox'}"
+                    @click="viewMessage(message)"
+                >
+                    <div class="message-avatar">
+                        <img :src="activeTab === 'inbox' ? message.sender_avatar : message.receiver_avatar || 'https://picsum.photos/50'" :alt="activeTab === 'inbox' ? message.sender_name : message.receiver_name">
+                    </div>
+                    <div class="message-content">
+                        <div class="message-header">
+                            <span class="message-sender">{{ activeTab === 'inbox' ? message.sender_name : message.receiver_name }}</span>
+                            <span class="message-time">{{ formatTime(message.created_at) }}</span>
+                        </div>
+                        <div class="message-subject">{{ message.subject }}</div>
+                        <div class="message-preview">{{ message.content.substring(0, 50) }}{{ message.content.length > 50 ? '...' : '' }}</div>
+                    </div>
+                    <div class="message-actions">
+                        <button class="action-btn delete-btn" @click.stop="deleteMessage(message)">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加载更多 -->
+            <div v-if="!loading && hasMore && messages.length > 0" class="load-more">
+                <button @click="loadMore" class="btn-secondary">
+                    <i class="fas fa-sync-alt"></i> 加载更多
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 未登录状态 -->
+    <div v-else class="login-prompt">
+        <h2>请先登录</h2>
+        <p>您需要登录后才能使用站内信功能</p>
+        <a href="/auth/signup" class="btn-primary">
+            <i class="fas fa-sign-in-alt"></i> 去登录
+        </a>
+    </div>
+
+    <!-- 写信模态框 -->
+    <div v-if="showComposeModal" class="modal-overlay" @click.self="showComposeModal = false">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>写新消息</h3>
+                <button class="close-btn" @click="showComposeModal = false">×</button>
+            </div>
+            <div class="modal-body">
+                <form @submit.prevent="sendMessage">
+                    <div class="form-group">
+                        <label for="receiver"><i class="fas fa-user"></i> 接收人</label>
+                        <input 
+                            type="text" 
+                            id="receiver" 
+                            v-model="composeForm.receiver_name" 
+                            class="form-input" 
+                            placeholder="输入用户名"
+                            @blur="searchUser"
+                        >
+                        <div v-if="searchResults.length > 0" class="search-results">
+                            <div 
+                                v-for="user in searchResults" 
+                                :key="user.id" 
+                                class="search-result-item"
+                                @click="selectReceiver(user)"
+                            >
+                                <img :src="user.avatar || 'https://picsum.photos/30'" :alt="user.username" class="result-avatar">
+                                <span>{{ user.username }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="subject"><i class="fas fa-heading"></i> 主题</label>
+                        <input 
+                            type="text" 
+                            id="subject" 
+                            v-model="composeForm.subject" 
+                            class="form-input" 
+                            placeholder="请输入消息主题"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="content"><i class="fas fa-comment"></i> 内容</label>
+                        <textarea 
+                            id="content" 
+                            v-model="composeForm.content" 
+                            class="form-textarea" 
+                            rows="6" 
+                            placeholder="请输入消息内容"
+                            required
+                        ></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" @click="showComposeModal = false">取消</button>
+                        <button type="submit" class="btn-primary" :disabled="sending">
+                            <span v-if="!sending"><i class="fas fa-paper-plane"></i> 发送</span>
+                            <span v-else><i class="fas fa-spinner fa-spin"></i> 发送中...</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息详情模态框 -->
+    <div v-if="showDetailModal && selectedMessage" class="modal-overlay" @click.self="showDetailModal = false">
+        <div class="modal message-detail-modal">
+            <div class="modal-header">
+                <h3>{{ selectedMessage.subject }}</h3>
+                <button class="close-btn" @click="showDetailModal = false">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="message-detail-header">
+                    <div class="detail-avatar">
+                        <img :src="activeTab === 'inbox' ? selectedMessage.sender_avatar : selectedMessage.receiver_avatar || 'https://picsum.photos/60'" :alt="activeTab === 'inbox' ? selectedMessage.sender_name : selectedMessage.receiver_name">
+                    </div>
+                    <div class="detail-info">
+                        <div class="detail-name">{{ activeTab === 'inbox' ? selectedMessage.sender_name : selectedMessage.receiver_name }}</div>
+                        <div class="detail-time">{{ formatTime(selectedMessage.created_at) }}</div>
+                    </div>
+                </div>
+                <div class="message-detail-content">
+                    {{ selectedMessage.content }}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" @click="showDetailModal = false">关闭</button>
+                <button v-if="activeTab === 'inbox'" class="btn-primary" @click="replyMessage">
+                    <i class="fas fa-reply"></i> 回复
+                </button>
+            </div>
+        </div>
+    </div>
+
+{% endraw %}
+
+</div>
+
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/axios-config.js') }}"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            isAuthenticated: false,
+            currentUser: {},
+            activeTab: 'inbox',
+            messages: [],
+            loading: false,
+            page: 1,
+            perPage: 20,
+            hasMore: false,
+            unreadCount: 0,
+            readCount: 0,
+            readFilter: null,
+            showComposeModal: false,
+            showDetailModal: false,
+            selectedMessage: null,
+            sending: false,
+            composeForm: {
+                receiver_id: null,
+                receiver_name: '',
+                subject: '',
+                content: ''
+            },
+            searchResults: [],
+            searchTimer: null
+        },
+        mounted() {
+            this.checkAuth();
+            this.loadUnreadCount();
+            this.loadMessages();
+        },
+        methods: {
+            checkAuth() {
+                const token = localStorage.getItem('token');
+                const userStr = localStorage.getItem('user');
+                if (token && userStr) {
+                    try {
+                        this.isAuthenticated = true;
+                        this.currentUser = JSON.parse(userStr);
+                    } catch (error) {
+                        console.error('解析用户信息失败:', error);
+                        this.isAuthenticated = false;
+                    }
+                } else {
+                    this.isAuthenticated = false;
+                }
+            },
+
+            switchTab(tab) {
+                this.activeTab = tab;
+                this.page = 1;
+                this.messages = [];
+                this.readFilter = null;
+                this.loadMessages();
+            },
+
+            setReadFilter(filter) {
+                this.readFilter = filter;
+                this.page = 1;
+                this.messages = [];
+                this.loadMessages();
+            },
+
+            loadMessages() {
+                this.loading = true;
+                const token = localStorage.getItem('token');
+                const endpoint = this.activeTab === 'inbox' ? '/messages/listmessage' : '/messages/listmessage/sent';
+                let url = `${endpoint}?page=${this.page}&per_page=${this.perPage}`;
+                
+                if (this.activeTab === 'inbox' && this.readFilter !== null) {
+                    url += `&is_read=${this.readFilter}`;
+                }
+                
+                axios.get(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                })
+                .then(response => {
+                    if (response.data.code === 0) {
+                        const data = response.data.data;
+                        if (this.page === 1) {
+                            this.messages = data.messages;
+                        } else {
+                            this.messages = [...this.messages, ...data.messages];
+                        }
+                        this.hasMore = data.has_more;
+                        
+                        if (this.activeTab === 'inbox' && this.readFilter === 1) {
+                            this.readCount = data.total;
+                        }
+                    } else {
+                        window.showNotification('加载消息失败: ' + response.data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('加载消息错误:', error);
+                    window.showNotification('网络错误，请稍后重试', 'error');
+                })
+                .finally(() => {
+                    this.loading = false;
+                });
+            },
+
+            loadMore() {
+                if (!this.hasMore || this.loading) return;
+                this.page++;
+                this.loadMessages();
+            },
+
+            loadUnreadCount() {
+                const token = localStorage.getItem('token');
+                
+                axios.get('/messages/listmessage/unread', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                })
+                .then(response => {
+                    if (response.data.code === 0) {
+                        this.unreadCount = response.data.data.unread_count;
+                    }
+                })
+                .catch(error => {
+                    console.error('获取未读数量错误:', error);
+                });
+            },
+
+            viewMessage(message) {
+                this.selectedMessage = message;
+                this.showDetailModal = true;
+                
+                if (this.activeTab === 'inbox' && !message.is_read) {
+                    this.markAsRead(message.id);
+                }
+            },
+
+            markAsRead(messageId) {
+                const token = localStorage.getItem('token');
+                
+                axios.put(`/messages/updatemessage/${messageId}`, {}, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                })
+                .then(response => {
+                    if (response.data.code === 0) {
+                        const message = this.messages.find(m => m.id === messageId);
+                        if (message) {
+                            message.is_read = 1;
+                        }
+                        if (this.unreadCount > 0) {
+                            this.unreadCount--;
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('标记已读错误:', error);
+                });
+            },
+
+            deleteMessage(message) {
+                window.confirmDialog('确定要删除这条消息吗？')
+                .then(confirmed => {
+                    if (!confirmed) return;
+                    
+                    const token = localStorage.getItem('token');
+                    
+                    axios.delete(`/messages/deletemessage/${message.id}`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            const index = this.messages.findIndex(m => m.id === message.id);
+                            if (index !== -1) {
+                                this.messages.splice(index, 1);
+                            }
+                            if (!message.is_read && this.activeTab === 'inbox' && this.unreadCount > 0) {
+                                this.unreadCount--;
+                            }
+                            window.showNotification('删除成功', 'success');
+                        } else {
+                            window.showNotification('删除失败: ' + response.data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('删除消息错误:', error);
+                        window.showNotification('网络错误，请稍后重试', 'error');
+                    });
+                });
+            },
+
+            searchUser() {
+                if (!this.composeForm.receiver_name.trim()) {
+                    this.searchResults = [];
+                    return;
+                }
+
+                clearTimeout(this.searchTimer);
+                this.searchTimer = setTimeout(() => {
+                    const token = localStorage.getItem('token');
+                    
+                    axios.get(`/user/search?keyword=${this.composeForm.receiver_name}`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            this.searchResults = response.data.data || [];
+                        } else {
+                            this.searchResults = [];
+                        }
+                    })
+                    .catch(error => {
+                        console.error('搜索用户错误:', error);
+                        this.searchResults = [];
+                    });
+                }, 300);
+            },
+
+            selectReceiver(user) {
+                this.composeForm.receiver_id = user.id;
+                this.composeForm.receiver_name = user.username;
+                this.searchResults = [];
+            },
+
+            sendMessage() {
+                if (!this.composeForm.receiver_id) {
+                    window.showNotification('请选择接收人', 'warning');
+                    return;
+                }
+                if (!this.composeForm.subject.trim()) {
+                    window.showNotification('请输入主题', 'warning');
+                    return;
+                }
+                if (!this.composeForm.content.trim()) {
+                    window.showNotification('请输入内容', 'warning');
+                    return;
+                }
+
+                this.sending = true;
+                const token = localStorage.getItem('token');
+                
+                axios.post('/messages/insertmessage', {
+                    receiver_id: this.composeForm.receiver_id,
+                    subject: this.composeForm.subject,
+                    content: this.composeForm.content
+                }, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                })
+                .then(response => {
+                    if (response.data.code === 0) {
+                        window.showNotification('发送成功', 'success');
+                        this.showComposeModal = false;
+                        this.resetComposeForm();
+                        if (this.activeTab === 'sent') {
+                            this.page = 1;
+                            this.messages = [];
+                            this.loadMessages();
+                        }
+                    } else {
+                        window.showNotification('发送失败: ' + response.data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('发送消息错误:', error);
+                    window.showNotification('网络错误，请稍后重试', 'error');
+                })
+                .finally(() => {
+                    this.sending = false;
+                });
+            },
+
+            resetComposeForm() {
+                this.composeForm = {
+                    receiver_id: null,
+                    receiver_name: '',
+                    subject: '',
+                    content: ''
+                };
+                this.searchResults = [];
+            },
+
+            replyMessage() {
+                this.showDetailModal = false;
+                this.showComposeModal = true;
+                this.composeForm.receiver_id = this.activeTab === 'inbox' ? this.selectedMessage.sender_id : this.selectedMessage.receiver_id;
+                this.composeForm.receiver_name = this.activeTab === 'inbox' ? this.selectedMessage.sender_name : this.selectedMessage.receiver_name;
+                this.composeForm.subject = 'Re: ' + this.selectedMessage.subject;
+                this.composeForm.content = '';
+            },
+
+            formatTime(timeString) {
+                const date = new Date(timeString);
+                const now = new Date();
+                const diff = now - date;
+                const minutes = Math.floor(diff / 60000);
+                const hours = Math.floor(diff / 3600000);
+                const days = Math.floor(diff / 86400000);
+
+                if (minutes < 1) {
+                    return '刚刚';
+                } else if (minutes < 60) {
+                    return `${minutes}分钟前`;
+                } else if (hours < 24) {
+                    return `${hours}小时前`;
+                } else if (days < 7) {
+                    return `${days}天前`;
+                } else {
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            },
+
+            markAllAsRead() {
+                if (this.unreadCount === 0) return;
+                
+                window.confirmDialog(`确定要将所有未读消息标记为已读吗？共 ${this.unreadCount} 条`)
+                .then(confirmed => {
+                    if (!confirmed) return;
+                    
+                    const token = localStorage.getItem('token');
+                    
+                    axios.put('/messages/updatemessage/read-all', {}, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            this.unreadCount = 0;
+                            this.messages.forEach(message => {
+                                message.is_read = 1;
+                            });
+                            window.showNotification(response.data.message, 'success');
+                        } else {
+                            window.showNotification('操作失败: ' + response.data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('标记已读错误:', error);
+                        window.showNotification('网络错误，请稍后重试', 'error');
+                    });
+                });
+            },
+
+            deleteAllRead() {
+                if (this.readCount === 0) {
+                    window.showNotification('没有已读消息可删除', 'warning');
+                    return;
+                }
+                
+                window.confirmDialog(`确定要清空所有已读消息吗？共 ${this.readCount} 条`)
+                .then(confirmed => {
+                    if (!confirmed) return;
+                    
+                    const token = localStorage.getItem('token');
+                    
+                    axios.delete('/messages/deletemessage/read', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    })
+                    .then(response => {
+                        if (response.data.code === 0) {
+                            this.readCount = 0;
+                            this.page = 1;
+                            this.messages = [];
+                            this.loadMessages();
+                            window.showNotification(response.data.message, 'success');
+                        } else {
+                            window.showNotification('操作失败: ' + response.data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('删除已读消息错误:', error);
+                        window.showNotification('网络错误，请稍后重试', 'error');
+                    });
+                });
+            },
+
+            logout() {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/auth/signup';
+            }
+        }
+    });
+</script>
+
+<style>
+    /* 站内信页面样式 */
+    .message-tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        padding: 0 20px;
+    }
+
+    .tab-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 24px;
+        border: none;
+        background: white;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #666;
+        cursor: pointer;
+        transition: all 0.3s;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .tab-btn:hover {
+        background: #f5f5f5;
+    }
+
+    .tab-btn.active {
+        background: linear-gradient(135deg, #4a6bff 0%, #3a5af9 100%);
+        color: white;
+    }
+
+    .tab-btn .badge {
+        background: #ff4757;
+        color: white;
+        border-radius: 10px;
+        padding: 2px 8px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+
+    .inbox-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 20px 20px 20px;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .filter-buttons {
+        display: flex;
+        gap: 8px;
+    }
+
+    .filter-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: 1px solid #e0e0e0;
+        background: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #666;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .filter-btn:hover {
+        background: #f5f5f5;
+        border-color: #d0d0d0;
+    }
+
+    .filter-btn.active {
+        background: linear-gradient(135deg, #4a6bff 0%, #3a5af9 100%);
+        color: white;
+        border-color: #4a6bff;
+    }
+
+    .filter-badge {
+        background: #ff4757;
+        color: white;
+        border-radius: 10px;
+        padding: 2px 6px;
+        font-size: 11px;
+        font-weight: bold;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+    }
+
+    .action-btn-primary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: none;
+        background: linear-gradient(135deg, #4a6bff 0%, #3a5af9 100%);
+        color: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .action-btn-primary:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(74, 107, 255, 0.3);
+    }
+
+    .action-btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .action-btn-danger {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border: none;
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+        color: white;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .action-btn-danger:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+    }
+
+    .action-btn-danger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .messages-container {
+        padding: 20px;
+    }
+
+    .messages-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .message-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s;
+        cursor: pointer;
+    }
+
+    .message-item:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        transform: translateY(-2px);
+    }
+
+    .message-item.unread {
+        border-left: 4px solid #4a6bff;
+        background: #f8f9ff;
+    }
+
+    .message-avatar img {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .message-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .message-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+    .message-sender {
+        font-weight: 600;
+        color: #333;
+        font-size: 14px;
+    }
+
+    .message-time {
+        font-size: 12px;
+        color: #999;
+    }
+
+    .message-subject {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 4px;
+        font-size: 15px;
+    }
+
+    .message-preview {
+        color: #666;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .message-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .action-btn {
+        background: none;
+        border: none;
+        color: #666;
+        cursor: pointer;
+        padding: 8px;
+        border-radius: 4px;
+        transition: all 0.2s;
+    }
+
+    .action-btn:hover {
+        background: #f0f0f0;
+    }
+
+    .action-btn.delete-btn:hover {
+        background: #fee;
+        color: #f44336;
+    }
+
+    .message-detail-modal {
+        max-width: 700px;
+    }
+
+    .message-detail-header {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid #eee;
+        margin-bottom: 20px;
+    }
+
+    .detail-avatar img {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .detail-info {
+        flex: 1;
+    }
+
+    .detail-name {
+        font-weight: 600;
+        color: #333;
+        font-size: 16px;
+        margin-bottom: 4px;
+    }
+
+    .detail-time {
+        font-size: 13px;
+        color: #999;
+    }
+
+    .message-detail-content {
+        line-height: 1.8;
+        color: #333;
+        font-size: 15px;
+        white-space: pre-wrap;
+    }
+
+    .search-results {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        max-height: 200px;
+        overflow-y: auto;
+        z-index: 1000;
+        margin-top: 4px;
+    }
+
+    .search-result-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 15px;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+
+    .search-result-item:hover {
+        background: #f5f5f5;
+    }
+
+    .result-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .form-group {
+        position: relative;
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+        .message-tabs {
+            flex-direction: column;
+        }
+
+        .message-item {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .message-content {
+            width: 100%;
+        }
+
+        .message-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        .message-detail-header {
+            flex-direction: column;
+            text-align: center;
+        }
+    }
+</style>
+</body>
+</html>

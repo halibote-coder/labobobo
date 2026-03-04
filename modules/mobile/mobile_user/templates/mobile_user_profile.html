@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>用户主页</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile_mood.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileUserProfileApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-right">
+            <button @click="goToMessages" class="header-icon-btn">
+                <i class="fas fa-envelope"></i>
+                <span v-if="unreadMessageCount > 0" class="header-badge">{{ unreadMessageCount }}</span>
+            </button>
+            <button v-if="isCurrentUser" @click="logout" class="header-btn">
+                <i class="fas fa-sign-out-alt"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 用户信息 -->
+    <div class="mobile-content">
+        <div class="profile-header">
+            <div class="avatar-wrapper" v-if="isCurrentUser">
+                <img :src="user.avatar || 'https://picsum.photos/80'" 
+                     :alt="user.username" 
+                     class="profile-avatar"
+                     @click="showAvatarUpload = true">
+                <div class="avatar-overlay">
+                    <i class="fas fa-camera"></i>
+                </div>
+                <i v-if="user.is_verified === 1 || user.is_verified === true" class="fas fa-check verified-badge-small-v"></i>
+            </div>
+            <div class="avatar-wrapper" v-else>
+                <img :src="user.avatar || 'https://picsum.photos/80'" 
+                     :alt="user.username" 
+                     class="profile-avatar">
+                <i v-if="user.is_verified === 1 || user.is_verified === true" class="fas fa-check verified-badge-small-v"></i>
+            </div>
+            <div class="profile-info">
+                <h2 class="profile-name">
+                    {{ user.username }}
+                    <i v-if="user.member_level === 'gold'" class="fas fa-crown member-badge-small gold"></i>
+                    <i v-if="user.member_level === 'platinum'" class="fas fa-crown member-badge-small platinum"></i>
+                    <i v-if="user.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
+                </h2>
+                <p class="profile-email">{{ user.email || '' }}</p>
+                <button v-if="!isCurrentUser" @click="toggleFollow" class="follow-btn" :class="{ following: isFollowing }">
+                    <i :class="isFollowing ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
+                    {{ isFollowing ? '已关注' : '关注' }}
+                </button>
+            </div>
+        </div>
+
+        <div class="profile-stats">
+            <div class="stat-item">
+                <span class="stat-number">{{ stats.moods_count || 0 }}</span>
+                <span class="stat-label">动态</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">{{ stats.followers_count || 0 }}</span>
+                <span class="stat-label">粉丝</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">{{ stats.following_count || 0 }}</span>
+                <span class="stat-label">关注</span>
+            </div>
+        </div>
+
+        <div class="profile-quick-actions" v-if="isCurrentUser">
+            <div class="quick-action-item" @click="goToServices">
+                <i class="fas fa-th-large"></i>
+                <span>功能中心</span>
+            </div>
+            <div class="quick-action-item" @click="goToPayment">
+                <i class="fas fa-credit-card"></i>
+                <span>支付中心</span>
+            </div>
+        </div>
+
+        <!-- 动态列表 -->
+        <div class="profile-moods">
+            <h3>TA的动态</h3>
+            <div v-if="loading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>加载中...</p>
+            </div>
+
+            <div v-else-if="moods.length === 0" class="empty-state">
+                <i class="fas fa-inbox"></i>
+                <p>暂无动态</p>
+            </div>
+
+            <div v-else>
+                <div v-for="mood in moods" 
+                     :key="mood.id" 
+                     class="mood-item">
+                    
+                    <div class="mood-header">
+                        <img :src="mood.avatar || 'https://picsum.photos/50'" 
+                             :alt="mood.username" 
+                             class="user-avatar">
+                        <div class="user-info">
+                            <div class="username">{{ mood.username }}</div>
+                            <div class="time">{{ formatTime(mood.created_at) }}</div>
+                        </div>
+                    </div>
+
+                    <div class="mood-content">
+                        <p>{{ mood.content }}</p>
+                        <div v-if="mood.location" class="location">
+                            <i class="fas fa-map-marker-alt"></i>
+                            {{ mood.location }}
+                        </div>
+                    </div>
+
+                    <div v-if="mood.images && mood.images.length > 0" class="mood-images" :class="'grid-' + mood.images.length">
+                        <div v-for="(image, index) in mood.images" 
+                             :key="index" 
+                             class="image-item"
+                             @click="previewImage(mood.images, index)">
+                            <img :src="image" :alt="`图片${index + 1}`">
+                        </div>
+                    </div>
+
+                    <div class="mood-actions">
+                        <div class="action-item" @click="toggleLike(mood)">
+                            <i :class="mood.is_liked ? 'fas fa-heart' : 'far fa-heart'" 
+                               :class="{ liked: mood.is_liked }"></i>
+                            <span>{{ mood.likes_count || 0 }}</span>
+                        </div>
+                        <div class="action-item" @click="showComments(mood)">
+                            <i class="far fa-comment"></i>
+                            <span>{{ mood.comments_count || 0 }}</span>
+                        </div>
+                        <div class="action-item">
+                            <i class="far fa-eye"></i>
+                            <span>{{ mood.views || 0 }}</span>
+                        </div>
+                    </div>
+
+                    <!-- 评论列表 -->
+                    <div v-if="mood.showComments && mood.comments && mood.comments.length > 0" class="comments-list">
+                        <div v-for="comment in mood.comments" 
+                             :key="comment.id" 
+                             class="comment-item">
+                            <img :src="comment.avatar || 'https://picsum.photos/30'" 
+                                 :alt="comment.username" 
+                                 class="comment-avatar">
+                            <div class="comment-content">
+                                <div class="comment-header">
+                                    <span class="comment-username">{{ comment.username }}</span>
+                                    <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
+                                </div>
+                                <p class="comment-text">{{ comment.content }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 评论输入框 -->
+                    <div v-if="mood.showComments" class="comment-input-wrapper">
+                        <input type="text" 
+                               v-model="mood.newComment" 
+                               placeholder="写评论..."
+                               @keyup.enter="addComment(mood)"
+                               class="comment-input">
+                        <button @click="addComment(mood)" class="comment-send">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 加载更多 -->
+                <div v-if="loadingMore" class="loading-more">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>加载中...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片预览弹窗 -->
+    <div v-if="showImagePreview" class="image-preview-modal" @click="closeImagePreview">
+        <div class="preview-container">
+            <img :src="previewImages[currentImageIndex]" class="preview-image">
+            <button v-if="previewImages.length > 1" @click.stop="prevImage" class="preview-nav prev">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button v-if="previewImages.length > 1" @click.stop="nextImage" class="preview-nav next">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+            <div class="preview-counter">{{ currentImageIndex + 1 }} / {{ previewImages.length }}</div>
+        </div>
+    </div>
+
+    <!-- 头像上传弹窗 -->
+    <div v-if="showAvatarUpload" class="mobile-modal">
+        <div class="modal-overlay" @click="showAvatarUpload = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>更换头像</h3>
+                <button @click="showAvatarUpload = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>选择图片</label>
+                    <input type="file" 
+                           accept="image/*"
+                           @change="handleAvatarUpload"
+                           class="form-input">
+                </div>
+                <div v-if="avatarPreview" class="avatar-preview">
+                    <img :src="avatarPreview" alt="头像预览">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showAvatarUpload = false" class="btn-cancel">取消</button>
+                <button @click="uploadAvatar" class="btn-confirm" :disabled="!selectedAvatarFile">
+                    <span v-if="!uploading">上传</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        上传中...
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/mobile/mobileauthcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobileuserprofile.js"></script>
+</body>
+</html>

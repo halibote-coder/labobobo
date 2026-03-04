@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>好友列表 - 朋友圈</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/friends.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="friendsApp" v-cloak>
+    <!-- 导航栏 -->
+    <nav class="main-nav">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <i class="fas fa-heart"></i>
+                朋友圈
+            </a>
+            <div class="nav-links">
+                <a href="/mood/index" class="nav-link">动态</a>
+                <a href="/friends/index" class="nav-link active">好友</a>
+                <a href="/user/index" class="nav-link">个人主页</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div :class="{'dark-theme': isDarkMode}">
+        <div class="friends-container">
+            <!-- 搜索区域 -->
+            <div class="friends-search">
+                <h2 class="search-header">好友管理</h2>
+                <div class="search-box">
+                    <input
+                        type="text"
+                        v-model="searchKeyword"
+                        @keyup.enter="searchFriends"
+                        placeholder="搜索好友、昵称或邮箱..."
+                        class="search-input"
+                    >
+                    <button class="search-btn" @click="searchFriends">
+                        <i class="fas fa-search"></i> 搜索
+                    </button>
+                </div>
+            </div>
+
+            <!-- 好友标签 -->
+            <div class="friends-tabs">
+                <button
+                    class="tab-btn"
+                    :class="{active: activeTab === 'all'}"
+                    @click="switchTab('all')"
+                >
+                    全部好友
+                </button>
+                <button
+                    class="tab-btn"
+                    :class="{active: activeTab === 'requests'}"
+                    @click="switchTab('requests')"
+                >
+                    好友请求
+                    <span v-if="pendingRequests.length > 0" class="tab-badge">{{ pendingRequests.length }}</span>
+                </button>
+                <button
+                    class="tab-btn"
+                    :class="{active: activeTab === 'recommend'}"
+                    @click="switchTab('recommend')"
+                >
+                    推荐好友
+                </button>
+                <button
+                    class="tab-btn"
+                    :class="{active: activeTab === 'groups'}"
+                    @click="switchTab('groups')"
+                >
+                    好友分组
+                </button>
+            </div>
+
+            <!-- 全部好友 -->
+            <div v-if="activeTab === 'all'" class="friends-content">
+                <div v-if="loadingFriends" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else-if="friends.length === 0 && !searchKeyword" class="empty-state">
+                    <i class="fas fa-users"></i>
+                    <h3>还没有好友</h3>
+                    <p>去发现新朋友，开始你的社交之旅</p>
+                </div>
+
+                <div v-else-if="friends.length === 0 && searchKeyword" class="empty-state">
+                    <i class="fas fa-search"></i>
+                    <h3>没有找到相关好友</h3>
+                    <p>尝试不同的关键词搜索</p>
+                </div>
+
+                <div v-else>
+                    <!-- 好友分组 -->
+                    <div v-if="friendGroups.length > 0">
+                        <div v-for="group in friendGroups" :key="group.id" class="friend-group">
+                            <h3 class="group-header">{{ group.name }} ({{ group.friends.length }})</h3>
+                            <div class="friends-list">
+                                <div v-for="friend in group.friends" :key="friend.id" class="friend-card">
+                                    <div class="friend-header">
+                                        <img :src="friend.avatar || 'https://picsum.photos/60'" :alt="friend.username" class="friend-avatar">
+                                        <div class="friend-info">
+                                            <div class="friend-name">{{ friend.username }}</div>
+                                            <span :class="['friend-status', friend.online ? 'status-online' : 'status-offline']">
+                                                {{ friend.online ? '在线' : '离线' }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="friend-actions">
+                                        <button class="action-btn primary" @click="sendMessage(friend)">
+                                            <i class="fas fa-comment"></i> 发消息
+                                        </button>
+                                        <button class="action-btn secondary" @click="viewProfile(friend)">
+                                            <i class="fas fa-user"></i> 主页
+                                        </button>
+                                        <button class="action-btn danger" @click="showRemoveConfirm(friend)">
+                                            <i class="fas fa-user-minus"></i> 删除
+                                        </button>
+                                    </div>
+
+                                    <div class="friend-details">
+                                        <div class="detail-row">
+                                            <span class="detail-label">共同好友：</span>
+                                            <span class="detail-value">{{ friend.mutual_friends || 0 }}</span>
+                                        </div>
+                                        <div class="detail-row">
+                                            <span class="detail-label">动态数：</span>
+                                            <span class="detail-value">{{ friend.moods_count || 0 }}</span>
+                                        </div>
+                                        <div class="detail-row">
+                                            <span class="detail-label">粉丝数：</span>
+                                            <span class="detail-value">{{ friend.followers_count || 0 }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="friend-last-active">
+                                        成为好友：{{ formatTime(friend.friend_since) }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 搜索结果 -->
+                    <div v-else>
+                        <div class="friends-list">
+                            <div v-for="friend in friends" :key="friend.id" class="friend-card">
+                                <div class="friend-header">
+                                    <img :src="friend.avatar || 'https://picsum.photos/60'" :alt="friend.username" class="friend-avatar">
+                                    <div class="friend-info">
+                                        <div class="friend-name">{{ friend.username }}</div>
+                                        <span v-if="friend.is_friend" :class="['friend-status', 'status-online']">
+                                            好友
+                                        </span>
+                                        <span v-else-if="friend.request_sent" class="friend-status status-pending">
+                                            请求已发送
+                                        </span>
+                                        <span v-else class="friend-status status-offline">
+                                            非好友
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="friend-actions">
+                                    <button v-if="friend.is_friend" class="action-btn primary" @click="sendMessage(friend)">
+                                        <i class="fas fa-comment"></i> 发消息
+                                    </button>
+                                    <button v-else-if="friend.request_sent" class="action-btn secondary" @click="cancelRequest(friend)">
+                                        <i class="fas fa-clock"></i> 取消请求
+                                    </button>
+                                    <button v-else class="action-btn primary" @click="sendFriendRequest(friend)">
+                                        <i class="fas fa-user-plus"></i> 加好友
+                                    </button>
+                                    <button class="action-btn secondary" @click="viewProfile(friend)">
+                                        <i class="fas fa-user"></i> 主页
+                                    </button>
+                                </div>
+
+                                <div class="friend-details">
+                                    <div class="detail-row">
+                                        <span class="detail-label">个人简介：</span>
+                                        <span class="detail-value">{{ friend.bio || '暂无简介' }}</span>
+                                    </div>
+                                    <div class="detail-row">
+                                        <span class="detail-label">所在地：</span>
+                                        <span class="detail-value">{{ friend.location || '未设置' }}</span>
+                                    </div>
+                                    <div v-if="friend.mutual_friends > 0" class="detail-row">
+                                        <span class="detail-label">共同好友：</span>
+                                        <span class="detail-value">{{ friend.mutual_friends || 0 }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 加载更多 -->
+                <div v-if="hasMore && friends.length > 0 && !searchKeyword" class="load-more">
+                    <button
+                        class="load-more-btn"
+                        @click="loadMore"
+                        :disabled="loadingMore"
+                    >
+                        <span v-if="!loadingMore">加载更多</span>
+                        <span v-else><i class="fas fa-spinner fa-spin"></i> 加载中...</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 好友请求 -->
+            <div v-if="activeTab === 'requests'" class="friends-content">
+                <div v-if="loadingRequests" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else-if="pendingRequests.length === 0" class="empty-state">
+                    <i class="fas fa-user-clock"></i>
+                    <h3>没有待处理的好友请求</h3>
+                    <p>当有人添加你为好友时，请求会显示在这里</p>
+                </div>
+
+                <div v-else>
+                    <div v-for="request in pendingRequests" :key="request.id" class="request-card">
+                        <div class="request-header">
+                            <img :src="request.avatar || 'https://picsum.photos/50'" :alt="request.username" class="friend-avatar">
+                            <div class="request-info">
+                                <div class="friend-name">{{ request.username }}</div>
+                                <div class="request-meta">
+                                    请求时间：{{ formatTime(request.created_at) }}
+                                    <span v-if="request.message"> | 附言：{{ request.message }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="request-actions">
+                            <button class="action-btn primary" @click="acceptRequest(request)">
+                                <i class="fas fa-check"></i> 接受
+                            </button>
+                            <button class="action-btn secondary" @click="rejectRequest(request)">
+                                <i class="fas fa-times"></i> 拒绝
+                            </button>
+                            <button class="action-btn secondary" @click="viewProfile(request)">
+                                <i class="fas fa-user"></i> 查看资料
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 推荐好友 -->
+            <div v-if="activeTab === 'recommend'" class="friends-content">
+                <div v-if="loadingRecommendations" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else-if="recommendations.length === 0" class="empty-state">
+                    <i class="fas fa-user-plus"></i>
+                    <h3>暂无推荐好友</h3>
+                    <p>暂时没有找到可以推荐的好友</p>
+                </div>
+
+                <div v-else>
+                    <div class="recommendations-list">
+                        <div v-for="recommend in recommendations" :key="recommend.id" class="recommend-card">
+                            <div class="recommend-header">
+                                <img :src="recommend.avatar || 'https://picsum.photos/60'" :alt="recommend.username" class="friend-avatar">
+                                <div class="recommend-info">
+                                    <div class="friend-name">{{ recommend.username }}</div>
+                                    <div class="mutual-friends">
+                                        {{ recommend.mutual_friends || 0 }} 个共同好友
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="friend-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">个人简介：</span>
+                                    <span class="detail-value">{{ recommend.bio || '暂无简介' }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">动态数：</span>
+                                    <span class="detail-value">{{ recommend.moods_count || 0 }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">粉丝数：</span>
+                                    <span class="detail-value">{{ recommend.followers_count || 0 }}</span>
+                                </div>
+                            </div>
+
+                            <div class="recommend-actions">
+                                <button v-if="recommend.request_sent" class="action-btn secondary" disabled>
+                                    <i class="fas fa-clock"></i> 请求已发送
+                                </button>
+                                <button v-else-if="recommend.is_friend" class="action-btn secondary" disabled>
+                                    <i class="fas fa-check"></i> 已是好友
+                                </button>
+                                <button v-else class="action-btn primary" @click="sendFriendRequest(recommend)">
+                                    <i class="fas fa-user-plus"></i> 添加好友
+                                </button>
+                                <button class="action-btn secondary" @click="viewProfile(recommend)">
+                                    <i class="fas fa-user"></i> 查看资料
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 好友分组 -->
+            <div v-if="activeTab === 'groups'" class="friends-content">
+                <div v-if="loadingGroups" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else>
+                    <div v-if="allGroups.length === 0" class="empty-state">
+                        <i class="fas fa-users"></i>
+                        <h3>还没有创建分组</h3>
+                        <p>创建分组来更好地管理您的好友</p>
+                    </div>
+
+                    <div v-else>
+                        <div class="friends-list">
+                            <div v-for="group in allGroups" :key="group.id" class="friend-card" @click="viewGroup(group)">
+                                <div class="friend-header">
+                                    <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; margin-right: 15px;">
+                                        <i class="fas fa-users" style="font-size: 24px; color: white;"></i>
+                                    </div>
+                                    <div class="friend-info">
+                                        <div class="friend-name">{{ group.name }}</div>
+                                        <div class="mutual-friends">{{ group.friend_count }} 个好友</div>
+                                    </div>
+                                </div>
+
+                                <div class="friend-details">
+                                    <div class="detail-row">
+                                        <span class="detail-label">创建时间：</span>
+                                        <span class="detail-value">{{ formatTime(group.created_at) }}</span>
+                                    </div>
+                                    <div class="detail-row">
+                                        <span class="detail-label">描述：</span>
+                                        <span class="detail-value">{{ group.description || '暂无描述' }}</span>
+                                    </div>
+                                </div>
+
+                                <div class="friend-actions">
+                                    <button class="action-btn primary" @click.stop="manageGroup(group)">
+                                        <i class="fas fa-cog"></i> 管理
+                                    </button>
+                                    <button class="action-btn secondary" @click.stop="viewGroupFriends(group)">
+                                        <i class="fas fa-eye"></i> 查看成员
+                                    </button>
+                                    <button class="action-btn danger" @click.stop="deleteGroup(group)">
+                                        <i class="fas fa-trash"></i> 删除
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 添加新分组卡片 -->
+                            <div class="friend-card" @click="addNewGroup" style="cursor: pointer; border: 2px dashed #e0e0e0; background: transparent;">
+                                <div style="text-align: center; padding: 20px;">
+                                    <i class="fas fa-plus" style="font-size: 40px; color: #667eea; margin-bottom: 10px;"></i>
+                                    <div style="font-weight: 600; color: #667eea;">创建新分组</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <button class="theme-toggle" @click="toggleTheme">
+            <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+        </button>
+
+        <!-- 添加好友模态框 -->
+        <div v-if="showAddFriendModal" class="modal-overlay" @click.self="showAddFriendModal = false">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">添加好友</h3>
+                    <button class="close-btn" @click="showAddFriendModal = false">×</button>
+                </div>
+                <div class="modal-body">
+                    <p>向 {{ selectedFriend.username }} 发送好友请求</p>
+                    <div style="margin-top: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500;">附言（可选）：</label>
+                        <input
+                            v-model="friendRequestMessage"
+                            type="text"
+                            class="search-input"
+                            style="width: 100%;"
+                            placeholder="例如：你好，我是..."
+                        >
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="action-btn secondary" @click="showAddFriendModal = false">取消</button>
+                    <button class="action-btn primary" @click="confirmFriendRequest">发送请求</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 创建分组模态框 -->
+        <div v-if="showCreateGroupModal" class="modal-overlay" @click.self="showCreateGroupModal = false">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">创建新分组</h3>
+                    <button class="close-btn" @click="showCreateGroupModal = false">×</button>
+                </div>
+                <div class="modal-body">
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500;">分组名称：</label>
+                        <input
+                            v-model="newGroup.name"
+                            type="text"
+                            class="search-input"
+                            style="width: 100%;"
+                            placeholder="例如：同事、同学、家人"
+                        >
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500;">分组描述：</label>
+                        <textarea
+                            v-model="newGroup.description"
+                            class="search-input"
+                            style="width: 100%; height: 80px; resize: vertical;"
+                            placeholder="描述一下这个分组..."
+                        ></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="action-btn secondary" @click="showCreateGroupModal = false">取消</button>
+                    <button class="action-btn primary" @click="createGroup">创建分组</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分组好友模态框 -->
+        <div v-if="showGroupFriendsModal" class="modal-overlay" @click.self="showGroupFriendsModal = false">
+            <div class="modal" style="max-width: 500px; max-height: 80vh; overflow-y: auto;">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">{{ selectedGroup.name }} 的成员</h3>
+                    <button class="close-btn" @click="showGroupFriendsModal = false">×</button>
+                </div>
+                <div class="modal-body">
+                    <div v-if="groupFriendsLoading" class="loading" style="padding: 20px;">
+                        <i class="fas fa-spinner fa-spin"></i> 加载中...
+                    </div>
+                    <div v-else-if="groupFriends.length === 0" class="empty-state" style="padding: 20px;">
+                        <i class="fas fa-users"></i>
+                        <p>这个分组还没有成员</p>
+                    </div>
+                    <div v-else>
+                        <div v-for="friend in groupFriends" :key="friend.id" class="friend-card" style="margin-bottom: 10px; padding: 15px;">
+                            <div class="friend-header">
+                                <img :src="friend.avatar || 'https://picsum.photos/50'" :alt="friend.username" class="friend-avatar" style="width: 50px; height: 50px;">
+                                <div class="friend-info">
+                                    <div class="friend-name">{{ friend.username }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/axios-config.js') }}"></script>
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<script>
+new Vue({
+    el: '#friendsApp',
+    data() {
+        return {
+            // 主题设置
+            isDarkMode: false,
+
+            // 搜索关键词
+            searchKeyword: '',
+
+            // 当前标签
+            activeTab: 'all',
+
+            // 加载状态
+            loadingFriends: false,
+            loadingRequests: false,
+            loadingRecommendations: false,
+            loadingGroups: false,
+            loadingMore: false,
+            groupFriendsLoading: false,
+
+            // 分页相关
+            currentPage: 1,
+            pageSize: 20,
+            hasMore: true,
+
+            // 好友数据
+            friends: [],
+            pendingRequests: [],
+            recommendations: [],
+            friendGroups: [],
+            allGroups: [],
+
+            // 分组好友
+            groupFriends: [],
+            selectedGroup: null,
+            showGroupFriendsModal: false,
+
+            // 模态框状态
+            showAddFriendModal: false,
+            showCreateGroupModal: false,
+
+            // 选中好友
+            selectedFriend: null,
+            friendRequestMessage: '',
+
+            // 新分组
+            newGroup: {
+                name: '',
+                description: ''
+            }
+        }
+    },
+
+    computed: {
+        // 过滤好友
+        filteredFriends() {
+            if (!this.searchKeyword) {
+                return this.friends
+            }
+            const keyword = this.searchKeyword.toLowerCase()
+            return this.friends.filter(friend =>
+                friend.username.toLowerCase().includes(keyword) ||
+                friend.email?.toLowerCase().includes(keyword) ||
+                friend.bio?.toLowerCase().includes(keyword)
+            )
+        }
+    },
+
+    mounted() {
+        this.initData()
+
+        // 加载主题设置
+        const savedTheme = localStorage.getItem('friends-theme')
+        if (savedTheme === 'dark') {
+            this.isDarkMode = true
+        }
+    },
+
+    methods: {
+        // 初始化数据
+        async initData() {
+            try {
+                await Promise.all([
+                    this.loadFriends(),
+                    this.loadFriendRequests(),
+                    this.loadRecommendations(),
+                    this.loadFriendGroups()
+                ])
+            } catch (error) {
+                console.error('初始化数据失败:', error)
+                showNotification('数据加载失败，请检查网络连接', 'error')
+            }
+        },
+
+        // 切换标签
+        switchTab(tab) {
+            this.activeTab = tab
+            if (tab === 'all') {
+                this.loadFriends()
+            } else if (tab === 'requests') {
+                this.loadFriendRequests()
+            } else if (tab === 'recommend') {
+                this.loadRecommendations()
+            } else if (tab === 'groups') {
+                this.loadFriendGroups()
+            }
+        },
+
+        // 加载好友列表
+        async loadFriends() {
+            this.loadingFriends = true
+            try {
+                const response = await axios.get('/friends/listfriend', {
+                    params: {
+                        page: this.currentPage,
+                        pageSize: this.pageSize
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.friends = response.data.data.map(friend => ({
+                        ...friend,
+                        is_friend: true
+                    }))
+                    this.hasMore = response.data.data.has_more
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载好友列表失败:', error)
+                showNotification('加载好友列表失败: ' + error.message, 'error')
+            } finally {
+                this.loadingFriends = false
+            }
+        },
+
+        // 加载好友请求
+        async loadFriendRequests() {
+            this.loadingRequests = true
+            try {
+                const response = await axios.get('/friends/listfriendrequest', {
+                    params: {
+                        page: 1,
+                        pageSize: 20
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.pendingRequests = response.data.data
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载好友请求失败:', error)
+                showNotification('加载好友请求失败: ' + error.message, 'error')
+            } finally {
+                this.loadingRequests = false
+            }
+        },
+
+        // 加载推荐好友
+        async loadRecommendations() {
+            this.loadingRecommendations = true
+            try {
+                const response = await axios.get('/friends/recommendations', {
+                    params: {
+                        page: 1,
+                        pageSize: 20
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.recommendations = response.data.data.map(user => ({
+                        ...user,
+                        is_friend: false,
+                        request_sent: false
+                    }))
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载推荐好友失败:', error)
+                showNotification('加载推荐好友失败: ' + error.message, 'error')
+            } finally {
+                this.loadingRecommendations = false
+            }
+        },
+
+        // 加载好友分组
+        async loadFriendGroups() {
+            this.loadingGroups = true
+            try {
+                const response = await axios.get('/friends/groups')
+
+                if (response.data && response.data.code === 0) {
+                    this.allGroups = response.data.data
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载好友分组失败:', error)
+                showNotification('加载好友分组失败: ' + error.message, 'error')
+            } finally {
+                this.loadingGroups = false
+            }
+        },
+
+        // 搜索好友
+        async searchFriends() {
+            if (!this.searchKeyword.trim()) {
+                this.currentPage = 1
+                await this.loadFriends()
+                return
+            }
+
+            this.loadingFriends = true
+            try {
+                const response = await axios.get('/friends/search', {
+                    params: {
+                        keyword: this.searchKeyword,
+                        page: 1,
+                        pageSize: 20
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.friends = response.data.data
+                } else {
+                    throw new Error(response.data.message || '搜索失败')
+                }
+            } catch (error) {
+                console.error('搜索好友失败:', error)
+                showNotification('搜索失败: ' + error.message, 'error')
+            } finally {
+                this.loadingFriends = false
+            }
+        },
+
+        // 发送消息
+        sendMessage(friend) {
+            showNotification(`跳转到与 ${friend.username} 的聊天界面`, 'info')
+        },
+
+        // 查看个人主页
+        viewProfile(user) {
+            window.location.href = `/user/visit?userid=${user.id}`
+        },
+
+        // 接受好友请求
+        async acceptRequest(request) {
+            try {
+                const response = await axios.put(`/friends/updatefriendrequest/${request.id}`, {
+                    action: 'accept'
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.pendingRequests = this.pendingRequests.filter(r => r.id !== request.id)
+                    await this.loadFriends()
+                    showNotification('已接受好友请求', 'success')
+                } else {
+                    throw new Error(response.data.message || '操作失败')
+                }
+            } catch (error) {
+                console.error('接受好友请求失败:', error)
+                showNotification('操作失败: ' + error.message, 'error')
+            }
+        },
+
+        // 拒绝好友请求
+        async rejectRequest(request) {
+            try {
+                const response = await axios.put(`/friends/updatefriendrequest/${request.id}`, {
+                    action: 'reject'
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.pendingRequests = this.pendingRequests.filter(r => r.id !== request.id)
+                    showNotification('已拒绝好友请求', 'success')
+                } else {
+                    throw new Error(response.data.message || '操作失败')
+                }
+            } catch (error) {
+                console.error('拒绝好友请求失败:', error)
+                showNotification('操作失败: ' + error.message, 'error')
+            }
+        },
+
+        // 发送好友请求
+        sendFriendRequest(recommend) {
+            this.selectedFriend = recommend
+            this.friendRequestMessage = ''
+            this.showAddFriendModal = true
+        },
+
+        // 确认发送好友请求
+        async confirmFriendRequest() {
+            if (!this.selectedFriend) return
+
+            try {
+                const response = await axios.post('/friends/insertfriendrequest', {
+                    friend_id: this.selectedFriend.id,
+                    message: this.friendRequestMessage
+                })
+
+                if (response.data && response.data.code === 0) {
+                    this.recommendations = this.recommendations.filter(r => r.id !== this.selectedFriend.id)
+                    this.showAddFriendModal = false
+                    showNotification('好友请求已发送', 'success')
+                } else {
+                    throw new Error(response.data.message || '发送失败')
+                }
+            } catch (error) {
+                console.error('发送好友请求失败:', error)
+                showNotification('发送失败: ' + error.message, 'error')
+            }
+        },
+
+        // 取消好友请求
+        async cancelRequest(friend) {
+            try {
+                const response = await axios.delete(`/friends/deletefriendrequest/${friend.request_id}`)
+                if (response.data && response.data.code === 0) {
+                    friend.request_sent = false
+                    showNotification('好友请求已取消', 'success')
+                } else {
+                    throw new Error(response.data.message || '取消失败')
+                }
+            } catch (error) {
+                console.error('取消好友请求失败:', error)
+                showNotification('取消失败: ' + error.message, 'error')
+            }
+        },
+
+        // 删除好友
+        async deleteFriend(friend) {
+            try {
+                confirmDialog('确认删除', `确定要删除好友 ${friend.username} 吗？`, async () => {
+                    const response = await axios.delete(`/friends/deletefriend/${friend.id}`)
+                    if (response.data && response.data.code === 0) {
+                        this.friends = this.friends.filter(f => f.id !== friend.id)
+                        showNotification('好友删除成功', 'success')
+                    } else {
+                        throw new Error(response.data.message || '删除失败')
+                    }
+                })
+            } catch (error) {
+                console.error('删除好友失败:', error)
+                showNotification('删除失败: ' + error.message, 'error')
+            }
+        },
+
+        // 显示删除确认框
+        showRemoveConfirm(friend) {
+            confirmDialog('确认删除', `确定要删除好友 ${friend.username} 吗？`, () => {
+                this.deleteFriend(friend)
+            })
+        },
+
+        // 查看分组详情
+        async viewGroup(group) {
+            this.selectedGroup = group
+            this.groupFriendsLoading = true
+            this.showGroupFriendsModal = true
+
+            try {
+                const response = await axios.get(`/friends/group/${group.id}/friends`)
+                if (response.data && response.data.code === 0) {
+                    this.groupFriends = response.data.data.friends
+                } else {
+                    throw new Error(response.data.message || '获取分组详情失败')
+                }
+            } catch (error) {
+                console.error('获取分组详情失败:', error)
+                showNotification('获取分组详情失败: ' + error.message, 'error')
+            } finally {
+                this.groupFriendsLoading = false
+            }
+        },
+
+        // 管理分组
+        manageGroup(group) {
+            showNotification(`管理分组: ${group.name}`, 'info')
+        },
+
+        // 查看分组好友
+        async viewGroupFriends(group) {
+            this.selectedGroup = group
+            this.groupFriendsLoading = true
+            this.showGroupFriendsModal = true
+
+            try {
+                const response = await axios.get(`/friends/group/${group.id}/friends`)
+                if (response.data && response.data.code === 0) {
+                    this.groupFriends = response.data.data.friends
+                } else {
+                    throw new Error(response.data.message || '获取分组成员失败')
+                }
+            } catch (error) {
+                console.error('获取分组成员失败:', error)
+                showNotification('获取分组成员失败: ' + error.message, 'error')
+            } finally {
+                this.groupFriendsLoading = false
+            }
+        },
+
+        // 添加新分组
+        addNewGroup() {
+            this.newGroup = {
+                name: '',
+                description: ''
+            }
+            this.showCreateGroupModal = true
+        },
+
+        // 创建分组
+        async createGroup() {
+            if (!this.newGroup.name.trim()) {
+                showNotification('请输入分组名称', 'warning')
+                return
+            }
+
+            try {
+                const response = await axios.post('/friends/group', this.newGroup)
+                if (response.data && response.data.code === 0) {
+                    this.allGroups.push(response.data.data)
+                    this.showCreateGroupModal = false
+                    showNotification('分组创建成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '创建失败')
+                }
+            } catch (error) {
+                console.error('创建分组失败:', error)
+                showNotification('创建失败: ' + error.message, 'error')
+            }
+        },
+
+        // 删除分组
+        async deleteGroup(group) {
+            confirmDialog('确认删除', `确定要删除分组 "${group.name}" 吗？`, async () => {
+                try {
+                    const response = await axios.delete(`/friends/group/${group.id}`)
+                    if (response.data && response.data.code === 0) {
+                        this.allGroups = this.allGroups.filter(g => g.id !== group.id)
+                        showNotification('分组删除成功', 'success')
+                    } else {
+                        throw new Error(response.data.message || '删除失败')
+                    }
+                } catch (error) {
+                    console.error('删除分组失败:', error)
+                    showNotification('删除失败: ' + error.message, 'error')
+                }
+            })
+        },
+
+        // 加载更多好友
+        async loadMore() {
+            if (!this.hasMore || this.loadingMore) return
+
+            this.currentPage++
+            this.loadingMore = true
+
+            try {
+                const response = await axios.get('/friends/listfriend', {
+                    params: {
+                        page: this.currentPage,
+                        pageSize: this.pageSize
+                    }
+                })
+
+                if (response.data && response.data.code === 0) {
+                    const newFriends = response.data.data.map(friend => ({
+                        ...friend,
+                        is_friend: true
+                    }))
+                    this.friends = [...this.friends, ...newFriends]
+                    this.hasMore = response.data.data.has_more
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载更多好友失败:', error)
+                this.currentPage--
+                showNotification('加载更多失败: ' + error.message, 'error')
+            } finally {
+                this.loadingMore = false
+            }
+        },
+
+        // 格式化时间
+        formatTime(time) {
+            if (!time) return ''
+
+            const date = new Date(time)
+            const now = new Date()
+            const diffMs = now - date
+            const diffMins = Math.floor(diffMs / 60000)
+            const diffHours = Math.floor(diffMs / 3600000)
+            const diffDays = Math.floor(diffMs / 86400000)
+
+            if (diffMins < 1) {
+                return '刚刚'
+            } else if (diffMins < 60) {
+                return `${diffMins}分钟前`
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`
+            } else if (diffDays < 7) {
+                return `${diffDays}天前`
+            } else {
+                return date.toLocaleDateString('zh-CN', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                })
+            }
+        },
+
+        // 切换主题
+        toggleTheme() {
+            this.isDarkMode = !this.isDarkMode
+            localStorage.setItem('friends-theme', this.isDarkMode ? 'dark' : 'light')
+        }
+    }
+})
+</script>
+</body>
+</html>

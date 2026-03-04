@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>好友</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile.css">
+<link rel="stylesheet" href="/static/css/mobile/mobile_mood.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileFriendsApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>好友</h1>
+        </div>
+        <div class="header-right">
+            <button @click="showAddFriend = true" class="header-btn">
+                <i class="fas fa-user-plus"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 好友列表 -->
+    <div class="mobile-content">
+        <!-- 好友请求列表 -->
+        <div v-if="friendRequests.length > 0" class="friend-requests-section">
+            <div class="section-title">
+                <i class="fas fa-user-clock"></i>
+                <span>好友请求 ({{ friendRequests.length }})</span>
+            </div>
+            <div class="friend-requests-list">
+                <div v-for="request in friendRequests" 
+                     :key="request.id" 
+                     class="friend-request-item">
+                    <div class="request-avatar-wrapper">
+                        <img :src="request.avatar || 'https://picsum.photos/50'" 
+                             :alt="request.username" 
+                             class="request-avatar">
+                        <i v-if="request.is_verified === 1 || request.is_verified === true" class="fas fa-check verified-badge-friend"></i>
+                    </div>
+                    <div class="request-info">
+                        <div class="request-name">
+                            {{ request.username }}
+                            <i v-if="request.member_level === 'gold'" class="fas fa-crown member-badge-small gold"></i>
+                            <i v-if="request.member_level === 'platinum'" class="fas fa-crown member-badge-small platinum"></i>
+                            <i v-if="request.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
+                        </div>
+                        <div v-if="request.message" class="request-message">{{ request.message }}</div>
+                        <div class="request-time">{{ formatTime(request.created_at) }}</div>
+                    </div>
+                    <div class="request-actions">
+                        <button @click="handleRequest(request.id, 'reject')" class="btn-reject">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <button @click="handleRequest(request.id, 'accept')" class="btn-accept">
+                            <i class="fas fa-check"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 好友列表 -->
+        <div class="friends-list">
+            <div v-if="loading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>加载中...</p>
+            </div>
+
+            <div v-else-if="friends.length === 0" class="empty-state">
+                <i class="fas fa-user-friends"></i>
+                <p>暂无好友</p>
+            </div>
+
+            <div v-else>
+                <div v-for="friend in friends" 
+                     :key="friend.id" 
+                     class="friend-item"
+                     @click="visitUser(friend.id)">
+                    <div class="friend-avatar-wrapper">
+                        <img :src="friend.avatar || 'https://picsum.photos/50'" 
+                             :alt="friend.username" 
+                             class="friend-avatar">
+                        <i v-if="friend.is_verified === 1 || friend.is_verified === true" class="fas fa-check verified-badge-friend"></i>
+                    </div>
+                    <div class="friend-info">
+                        <div class="friend-name">
+                            {{ friend.username }}
+                            <i v-if="friend.member_level === 'gold'" class="fas fa-crown member-badge-small gold"></i>
+                            <i v-if="friend.member_level === 'platinum'" class="fas fa-crown member-badge-small platinum"></i>
+                            <i v-if="friend.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
+                        </div>
+                        <div class="friend-email">{{ friend.email }}</div>
+                        <div v-if="friend.bio" class="friend-bio">{{ friend.bio }}</div>
+                    </div>
+                    <button @click.stop="visitUser(friend.id)" class="friend-action">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+
+                <!-- 加载更多 -->
+                <div v-if="loadingMore" class="loading-more">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>加载中...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加好友弹窗 -->
+    <div v-if="showAddFriend" class="mobile-modal">
+        <div class="modal-overlay" @click="showAddFriend = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加好友</h3>
+                <button @click="showAddFriend = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>用户ID</label>
+                    <input type="number" 
+                           v-model="addFriendForm.friend_id" 
+                           placeholder="请输入用户ID"
+                           class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>验证消息</label>
+                    <textarea v-model="addFriendForm.message" 
+                              placeholder="介绍一下自己..."
+                              class="form-textarea"
+                              rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showAddFriend = false" class="btn-cancel">取消</button>
+                <button @click="sendFriendRequest" class="btn-confirm">发送请求</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/mobile/mobileauthcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobilefriends.js"></script>
+</body>
+</html>

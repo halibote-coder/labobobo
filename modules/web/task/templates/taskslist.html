@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务清单 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tasks.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="taskListApp" v-cloak>
+    <!-- 左边栏组件 -->
+    <app-sidebar>
+    </app-sidebar>
+
+    <!-- 任务清单主界面 -->
+    <div class="task-list-page">
+        <div class="page-container ">
+            <!-- 顶部导航栏 -->
+            <header class="list-header">
+                <div class="list-header-left">
+                    <h1><i class="fas fa-tasks"></i> 任务清单</h1>
+                </div>
+
+                <div class="list-header-right">
+                        <span class="user-info">
+                            <i class="fa-user">{{ currentUser.username }}</i>
+                        </span>
+                    <button @click="logout" class="btn-secondary">
+                        <i class="fas fa-sign-out-alt"></i> 退出
+                    </button>
+                </div>
+            </header>
+
+            <!-- 统计卡片 -->
+            <div class="list-stats-container">
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.total_tasks }}</h3>
+                        <p>当前任务数</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon completed">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.completed_tasks }}</h3>
+                        <p>已完成</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ Math.round(stats.completion_rate) }}%</h3>
+                        <p>完成率</p>
+                    </div>
+                </div>
+
+                <div class="list-stat-card">
+                    <div class="list-stat-icon">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="list-stat-content">
+                        <h3>{{ stats.overdue_tasks }}</h3>
+                        <p>已逾期</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 过滤器区域 -->
+            <div class="filters-container">
+                <div class="filters-header">
+                    <h2><i class="fas fa-filter"></i> 筛选与排序</h2>
+
+                    <div class="view-switcher">
+                        <button @click="viewMode = 'table'" :class="{ active: viewMode === 'table' }">
+                            <i class="fas fa-table"></i> 表格视图
+                        </button>
+                        <button @click="viewMode = 'grid'" :class="{ active: viewMode === 'grid' }">
+                            <i class="fas fa-th"></i> 卡片视图
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filter-controls">
+                    <div class="search-box filter-group">
+                        <label>搜索任务</label>
+                        <input type="text"
+                               v-model="searchQuery"
+                               placeholder="输入任务标题或描述进行搜索..."
+                               class="filter-input">
+                    </div>
+
+                    <div class="filter-group">
+                        <label>按象限筛选</label>
+                        <select v-model="filterQuadrant" class="filter-input">
+                            <option value="">所有象限</option>
+                            <option value="1">重要且紧急</option>
+                            <option value="2">重要不紧急</option>
+                            <option value="3">紧急不重要</option>
+                            <option value="4">不紧急不重要</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label>按状态筛选</label>
+                        <select v-model="filterStatus" class="filter-input">
+                            <option value="">全部任务</option>
+                            <option value="active">未完成</option>
+                            <option value="completed">已完成</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label>排序方式</label>
+                        <select v-model="sortBy" class="filter-input">
+                            <option value="created">创建时间</option>
+                            <option value="due_date">截止日期</option>
+                            <option value="title">任务名称</option>
+                            <option value="quadrant">象限分类</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <button class="reset">
+                        <i class="fas fa-redo"></i> 重置筛选
+                    </button>
+                    <button @click="exportToCSV" class="export" v-if="filteredTasks.length > 0">
+                        <i class="fas fa-download"></i> 导出CSV
+                    </button>
+                </div>
+            </div>
+
+            <!-- 任务列表区域 -->
+            <div class="tasks-list-area">
+                <!-- 表格视图 -->
+                <div class="tasks-table-container" :class="{ active: viewMode === 'table' }">
+                    <div class="tasks-table-header">
+                        <div class="table-header-cell">完成</div>
+                        <div class="table-header-cell sortable" @click="toggleSort('title')">
+                            任务信息
+                            <span class="sort-indicator" v-if="sortBy === 'title'">
+                                    {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                                </span>
+                        </div>
+                        <div class="table-header-cell sortable" @click="toggleSort('quadrant')">
+                            象限分类
+                            <span class="sort-indicator" v-if="sortBy === 'quadrant'">
+                                    {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                                </span>
+                        </div>
+                        <div class="table-header-cell sortable" @click="toggleSort('due_date')">
+                            截止日期
+                            <span class="sort-indicator" v-if="sortBy === 'due_date'">
+                                    {{ sortOrder === 'asc' ? '↑' : '↓' }}
+                                </span>
+                        </div>
+                        <div class="table-header-cell">创建时间</div>
+                        <div class="table-header-cell">操作</div>
+                    </div>
+
+                    <!-- 任务行 -->
+                    <div v-for="task in paginatedTasks"
+                         :key="task.id"
+                         class="task-table-row"
+                         :class="{
+                                completed: task.completed,
+                                'quadrant-1': task.quadrant === '1',
+                                'quadrant-2': task.quadrant === '2',
+                                'quadrant-3': task.quadrant === '3',
+                                'quadrant-4': task.quadrant === '4'
+                             }"
+                         :data-quadrant-label="getQuadrantName(task.quadrant)">
+
+                        <div class="task-table-cell task-table-checkbox">
+                            <input type="checkbox"
+                                   :checked="task.completed"
+                                   @change="toggleTaskCompletion(task)"
+                                   :disabled="isTaskLoading(task.id)"
+                                   class="task-checkbox">
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-title">{{ task.title }}</div>
+                            <div v-if="task.content" class="task-table-content">
+                                {{ task.content }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                                <span class="task-table-quadrant" :class="'quadrant-' + task.quadrant">
+                                    <i :class="getQuadrantIcon(task.quadrant)"></i>
+                                    {{ getQuadrantName(task.quadrant) }}
+                                </span>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-due-date" :class="{ overdue: isOverdue(task.due_date) }">
+                                <i class="far fa-calendar"></i>
+                                {{ task.due_date ? formatDate(task.due_date) : '无截止' }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-created">
+                                <i class="far fa-clock"></i>
+                                {{ formatDate(task.created_at) }}
+                            </div>
+                        </div>
+
+                        <div class="task-table-cell">
+                            <div class="task-table-actions">
+                                <button @click="editTask(task)" class="action-btn edit" title="编辑任务">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteTask(task.id)" class="action-btn delete" title="删除任务">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 卡片视图 -->
+                <div class="tasks-grid-container" :class="{ active: viewMode === 'grid' }">
+                    <div v-for="task in paginatedTasks"
+                         :key="task.id"
+                         class="task-card"
+                         :class="{
+                                completed: task.completed,
+                                'quadrant-1': task.quadrant === '1',
+                                'quadrant-2': task.quadrant === '2',
+                                'quadrant-3': task.quadrant === '3',
+                                'quadrant-4': task.quadrant === '4'
+                             }">
+
+                        <div class="task-card-header">
+                            <div class="task-card-checkbox">
+                                <input type="checkbox"
+                                       :checked="task.completed"
+                                       @change="toggleTaskCompletion(task)"
+                                       :disabled="isTaskLoading(task.id)"
+                                       class="task-checkbox">
+                            </div>
+
+                            <span class="task-card-quadrant" :class="'quadrant-' + task.quadrant">
+                                    <i :class="getQuadrantIcon(task.quadrant)"></i>
+                                    {{ getQuadrantName(task.quadrant) }}
+                                </span>
+                        </div>
+
+                        <div class="task-card-title">{{ task.title }}</div>
+
+                        <div v-if="task.content" class="task-card-content">
+                            {{ task.content }}
+                        </div>
+
+                        <div class="task-card-footer">
+                            <div class="task-card-dates">
+                                <div class="task-card-date" :class="{ overdue: isOverdue(task.due_date) }">
+                                    <i class="far fa-calendar"></i>
+                                    <span>{{ task.due_date ? formatDate(task.due_date) : '无截止' }}</span>
+                                </div>
+                                <div class="task-card-date">
+                                    <i class="far fa-clock"></i>
+                                    <span>创建于 {{ formatDate(task.created_at) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="task-card-actions">
+                                <button @click="editTask(task)" class="action-btn edit" title="编辑任务">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteTask(task.id)" class="action-btn delete" title="删除任务">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 在 tasks-grid-container 之后，empty-state 之前添加 -->
+                <!-- 分页控件 -->
+                <div class="pagination-wrapper">
+                    <div class="pagination-container">
+                        <div class="pagination">
+                            <button @click="goToPage(1)"
+                                    :disabled="currentPage === 1"
+                                    class="pagination-btn"
+                                    title="第一页">
+                                <i class="fas fa-angle-double-left"></i>
+                            </button>
+
+                            <button @click="goToPage(currentPage - 1)"
+                                    :disabled="currentPage === 1"
+                                    class="pagination-btn"
+                                    title="上一页">
+                                <i class="fas fa-angle-left"></i>
+                            </button>
+
+                            <div class="pagination-numbers">
+                                <template v-for="page in visiblePages">
+                                    <button v-if="page !== '...'"
+                                            :key="page"
+                                            @click="goToPage(page)"
+                                            :class="['pagination-btn', { active: page === currentPage }]">
+                                        {{ page }}
+                                    </button>
+                                    <span v-else :key="'ellipsis-' + page" class="pagination-ellipsis">
+                                        ...
+                                        </span>
+                                </template>
+                            </div>
+
+                            <button @click="goToPage(currentPage + 1)"
+                                    :disabled="currentPage === pageCount"
+                                    class="pagination-btn"
+                                    title="下一页">
+                                <i class="fas fa-angle-right"></i>
+                            </button>
+
+                            <button @click="goToPage(pageCount)"
+                                    :disabled="currentPage === pageCount"
+                                    class="pagination-btn"
+                                    title="最后一页">
+                                <i class="fas fa-angle-double-right"></i>
+                            </button>
+                        </div>
+
+                        <div class="pagination-info">
+                                <span class="pagination-stats">
+                                    显示 {{ startIndex + 1 }}-{{ endIndex }} 条，共 {{ filteredTasks.length }} 条任务
+                                </span>
+
+                            <div class="page-size-selector">
+                                <label for="pageSizeSelect">每页：</label>
+                                <select id="pageSizeSelect"
+                                        v-model="pageSize"
+                                        @change="resetToFirstPage"
+                                        class="page-size-select">
+                                    <option value="5">5 条</option>
+                                    <option value="10">10 条</option>
+                                    <option value="20">20 条</option>
+                                    <option value="50">50 条</option>
+                                    <option value="100">100 条</option>
+                                </select>
+                            </div>
+
+                            <div class="page-jump">
+                                <span>跳转到：</span>
+                                <input type="number"
+                                       :min="1"
+                                       :max="pageCount"
+                                       v-model.number="jumpPage"
+                                       @keyup.enter="goToPage(jumpPage)"
+                                       class="page-jump-input">
+                                <button @click="goToPage(jumpPage)" class="btn-secondary btn-small">
+                                    跳转
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 空状态 -->
+                <div v-if="filteredTasks.length === 0" class="empty-state">
+                    <div class="empty-state-icon">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <h3>暂无任务</h3>
+                    <p v-if="searchQuery || filterQuadrant || filterStatus">
+                        没有找到匹配的任务，请尝试调整筛选条件
+                    </p>
+                    <p v-else>
+                        还没有创建任何任务，点击右下角的"+"按钮开始添加任务吧！
+                    </p>
+                    <button @click="showTaskModal = true" class="btn-primary">
+                        <i class="fas fa-plus"></i> 创建第一个任务
+                    </button>
+                </div>
+            </div>
+
+            <!-- 批量操作栏 -->
+            <div v-if="selectedTasks.length > 0" class="bulk-actions-bar">
+                <div class="bulk-selection-count">
+                    已选择 {{ selectedTasks.length }} 个任务
+                </div>
+                <div class="bulk-actions">
+                    <button @click="bulkComplete" class="btn-secondary">
+                        <i class="fas fa-check"></i> 标记为完成
+                    </button>
+                    <button @click="clearSelection" class="btn-secondary">
+                        <i class="fas fa-times"></i> 取消选择
+                    </button>
+                </div>
+            </div>
+
+            <!-- 添加任务按钮 -->
+            <button @click="showTaskModal = true" class="add-task-fab">
+                <i class="fas fa-plus"></i>
+            </button>
+
+            <!-- 底部组件 -->
+            <app-footer>
+            </app-footer>
+        </div>
+    </div>
+
+    <!-- 任务编辑/添加模态框 -->
+    <div v-if="showTaskModal" class="modal-overlay" v-cloak>
+        <div class="modal">
+            <div class="modal-header">
+                <h3>{{ editingTask ? '编辑任务' : '添加新任务' }}</h3>
+                <button @click="closeTaskModal" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>任务标题 <span class="required">*</span></label>
+                    <input type="text" v-model="taskForm.title" placeholder="输入任务标题" ref="taskTitleInput">
+                </div>
+                <div class="form-group">
+                    <label>任务描述</label>
+                    <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述（可选）"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>所属象限 <span class="required">*</span></label>
+                        <div class="quadrant-selector">
+                            <div v-for="q in quadrants" :key="q.id"
+                                 class="quadrant-option"
+                                 :class="{ selected: taskForm.quadrant === q.id }"
+                                 @click="taskForm.quadrant = q.id">
+                                <div class="quadrant-icon" :class="'quadrant-' + q.id">
+                                    <i :class="q.icon"></i>
+                                </div>
+                                <span>{{ q.name }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>截止日期</label>
+                        <input type="date" v-model="taskForm.due_date" value="taskForm.due_date">
+                    </div>
+                </div>
+
+                <div class="form-group" v-if="editingTask">
+                    <label class="checkbox-label">
+                        <input type="checkbox" v-model="taskForm.completed">
+                        <span class="checkbox-custom"></span>
+                        标记为已完成
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="closeTaskModal" class="btn-secondary">取消</button>
+                <button @click="saveTask" class="btn-primary">
+                    {{ editingTask ? '更新任务' : '添加任务' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 逾期提醒弹框 -->
+    <!--
+    <app-overdue-alert
+        v-if="isAuthenticated && showOverdueAlert"
+        :tasks="overdueTasks"
+        :position="alertPosition"
+        :collapsed="alertCollapsed"
+        :settings="alertSettings"
+        :last-check-time="lastCheckTime"
+        @toggle-collapse="toggleAlertCollapse"
+        @toggle-visible="toggleOverdueAlert"
+        @complete-task="markTaskAsCompleted"
+        @postpone-task="postponeTask"
+        @view-task="jumpToTask"
+        @check-now="checkOverdueTasks"
+        @open-settings="openAlertSettings">
+    </app-overdue-alert>-->
+
+    <app-overdue-alert
+     :visible="alertVisible"
+     @close-alert="onCloseAlert">
+    </app-overdue-alert>
+</div>
+{% endraw %}
+
+<!-- Vue.js 和 Axios -->
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/axios-config.js') }}"></script>
+<!-- 引入认证检查脚本 -->
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<!-- 引入消息提醒脚本 -->
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+<!-- 引用公共侧边栏 脚本 -->
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<!-- 引用公共底部 脚本 -->
+<script src="{{ url_for('static', filename='js/footer.js') }}"></script>
+<!-- 引入右下角弹框脚本 -->
+<script src="{{ url_for('static', filename='js/pop.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/taskslist.js') }}"></script>
+</body>
+</html>

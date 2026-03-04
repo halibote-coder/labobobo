@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>全部服务</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile_services.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileServicesApp" v-cloak>
+    <div class="services-container">
+        <div class="services-header">
+            <h1>全部服务</h1>
+        </div>
+
+        <div class="services-grid" v-if="!loading">
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.messages }" @click="navigateTo('messages')">
+                <div class="service-icon">
+                    <i class="fas fa-envelope"></i>
+                    <span class="badge" v-if="stats.message_count > 0">{{ stats.message_count }}</span>
+                </div>
+                <span class="service-name">消息私信</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.favorites }" @click="navigateTo('favorites')">
+                <div class="service-icon">
+                    <i class="fas fa-star"></i>
+                </div>
+                <span class="service-name">收藏</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.comments }" @click="navigateTo('comments')">
+                <div class="service-icon">
+                    <i class="fas fa-comment"></i>
+                </div>
+                <span class="service-name">评论</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.applications }" @click="navigateTo('applications')">
+                <div class="service-icon">
+                    <i class="fas fa-th-large"></i>
+                </div>
+                <span class="service-name">应用中心</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.games }" @click="navigateTo('games')">
+                <div class="service-icon">
+                    <i class="fas fa-gamepad"></i>
+                </div>
+                <span class="service-name">游戏中心</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.browsing_history }" @click="navigateTo('browsing-history')">
+                <div class="service-icon">
+                    <i class="fas fa-history"></i>
+                </div>
+                <span class="service-name">浏览历史</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.user_badges }" @click="navigateTo('badges')">
+                <div class="service-icon">
+                    <i class="fas fa-medal"></i>
+                </div>
+                <span class="service-name">徽章</span>
+            </div>
+
+            <div class="service-item" @click="navigateTo('achievement')">
+                <div class="service-icon">
+                    <i class="fas fa-trophy"></i>
+                </div>
+                <span class="service-name">成就分</span>
+            </div>
+
+            <div class="service-item" :class="{ 'disabled': !stats.available_tables || !stats.available_tables.user_certifications }" @click="navigateTo('certification')">
+                <div class="service-icon">
+                    <i class="fas fa-certificate"></i>
+                </div>
+                <span class="service-name">认证</span>
+            </div>
+        </div>
+
+        <div class="loading-state" v-if="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+    </div>
+
+    <div class="detail-modal" v-if="showDetailModal" @click.self="closeDetailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>{{ detailTitle }}</h2>
+                <button @click="closeDetailModal" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div v-if="detailType === 'messages'" class="messages-list">
+                    <div v-for="message in detailData" :key="message.id" class="message-item" @click="markAsRead(message)">
+                        <div class="message-avatar">
+                            <img :src="message.avatar || '/static/images/default-avatar.png'" alt="头像">
+                        </div>
+                        <div class="message-content">
+                            <div class="message-header">
+                                <span class="message-sender">{{ message.username }}</span>
+                                <span class="message-time">{{ formatTime(message.created_at) }}</span>
+                            </div>
+                            <div class="message-text" :class="{ 'unread': !message.is_read }">
+                                {{ message.content }}
+                            </div>
+                        </div>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-inbox"></i>
+                        <p>暂无消息</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'favorites'" class="favorites-list">
+                    <div v-for="favorite in detailData" :key="favorite.id" class="favorite-item">
+                        <div class="favorite-content">
+                            <p>{{ favorite.content }}</p>
+                            <span class="favorite-time">{{ formatTime(favorite.created_at) }}</span>
+                        </div>
+                        <button @click="deleteFavorite(favorite.id)" class="delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-star"></i>
+                        <p>暂无收藏</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'comments'" class="comments-list">
+                    <div v-for="comment in detailData" :key="comment.id" class="comment-item">
+                        <div class="comment-content">
+                            <p>{{ comment.content }}</p>
+                            <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
+                        </div>
+                        <button @click="deleteComment(comment.id)" class="delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-comment"></i>
+                        <p>暂无评论</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'browsing-history'" class="history-list">
+                    <div v-for="item in detailData" :key="item.id" class="history-item">
+                        <div class="history-content">
+                            <p>{{ item.content || item.url }}</p>
+                            <span class="history-time">{{ formatTime(item.created_at) }}</span>
+                        </div>
+                        <button @click="deleteHistory(item.id)" class="delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-history"></i>
+                        <p>暂无浏览历史</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'badges'" class="badges-list">
+                    <div v-for="badge in detailData" :key="badge.id" class="badge-item">
+                        <div class="badge-icon">
+                            <i :class="badge.icon || 'fas fa-medal'"></i>
+                        </div>
+                        <div class="badge-info">
+                            <h3>{{ badge.name }}</h3>
+                            <p>{{ badge.description }}</p>
+                        </div>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-medal"></i>
+                        <p>暂无徽章</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'achievement'" class="achievement-info">
+                    <div class="achievement-points">
+                        <i class="fas fa-trophy"></i>
+                        <span class="points-value">{{ stats.achievement_points }}</span>
+                        <span class="points-label">成就分</span>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'certification'" class="certification-info">
+                    <div v-if="detailData" class="certification-card">
+                        <div class="certification-icon">
+                            <i class="fas fa-certificate"></i>
+                        </div>
+                        <div class="certification-details">
+                            <h3>{{ detailData.type || '未认证' }}</h3>
+                            <p>{{ detailData.description || '暂无认证信息' }}</p>
+                            <span class="certification-time">{{ formatTime(detailData.created_at) }}</span>
+                        </div>
+                    </div>
+                    <div v-else class="empty-state">
+                        <i class="fas fa-certificate"></i>
+                        <p>暂未认证</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'applications'" class="applications-list">
+                    <div v-for="app in detailData" :key="app.id" class="app-item">
+                        <div class="app-icon">
+                            <i :class="app.icon || 'fas fa-cube'"></i>
+                        </div>
+                        <div class="app-info">
+                            <h3>{{ app.name }}</h3>
+                            <p>{{ app.description }}</p>
+                        </div>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-th-large"></i>
+                        <p>暂无应用</p>
+                    </div>
+                </div>
+
+                <div v-if="detailType === 'games'" class="games-list">
+                    <div v-for="game in detailData" :key="game.id" class="game-item">
+                        <div class="game-icon">
+                            <i :class="game.icon || 'fas fa-gamepad'"></i>
+                        </div>
+                        <div class="game-info">
+                            <h3>{{ game.name }}</h3>
+                            <p>{{ game.description }}</p>
+                        </div>
+                    </div>
+                    <div v-if="detailData.length === 0" class="empty-state">
+                        <i class="fas fa-gamepad"></i>
+                        <p>暂无游戏</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/mobile/mobileauthcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobileservices.js"></script>
+</body>
+</html>

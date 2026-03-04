@@ -1,0 +1,204 @@
+<!-- 任务详情页 -->
+<view class="container">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading">
+    <view class="loading-spinner"></view>
+    <text>加载中...</text>
+  </view>
+
+  <!-- 任务详情内容 -->
+  <view wx:else class="task-detail">
+    <!-- 任务头部 -->
+    <view class="task-header" style="border-color: {{getQuadrantColor(task.quadrant)}};">
+      <view class="task-title-section">
+        <text class="task-title">{{task.title}}</text>
+        <view class="task-status {{task.completed ? 'completed' : 'pending'}}">
+          {{task.completed ? '已完成' : '进行中'}}
+        </view>
+      </view>
+      
+      <!-- 任务元信息 -->
+      <view class="task-meta">
+        <view class="meta-item">
+          <text class="meta-label">创建：</text>
+          <text class="meta-value">{{task.created_at || '未知'}}</text>
+        </view>
+        <view class="meta-item">
+          <text class="meta-label">更新：</text>
+          <text class="meta-value">{{task.updated_at || '未知'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 任务信息卡片 -->
+    <view class="info-cards">
+
+      <!-- 象限信息 -->
+      <view class="info-card quadrant-card" style="border-color: {{getQuadrantColor(task.quadrant)}};">
+        <text class="card-title">所属象限</text>
+        <view class="card-content">
+          <text class="quadrant-name">{{tools.getQuadrantName(task.quadrant)}}</text>
+          <view class="quadrant-color" style="background: {{getQuadrantColor(task.quadrant)}};"></view>
+        </view>
+      </view>
+ 
+      <!-- 优先级信息 -->
+      <view class="info-card priority-card" style="border-color: {{getPriorityColor(task.priority)}};">
+        <text class="card-title">优先级</text>
+        <view class="card-content">
+          <text class="priority-name">{{getPriorityName(task.priority)}}</text>
+          <view class="priority-color" style="background: {{getPriorityColor(task.priority)}};"></view>
+        </view>
+      </view>
+
+      <!-- 截止时间 -->
+      <view class="info-card deadline-card {{task.deadline ? 'has-deadline' : 'no-deadline'}}">
+        <text class="card-title">截止时间</text>
+        <view class="card-content">
+          <text class="deadline-text">{{formatDate(task.deadline)}}</text>
+          <text class="deadline-icon">⏰</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 任务描述 -->
+    <view class="content-section">
+      <text class="section-title">任务描述</text>
+      <view class="content-content {{task.content ? '' : 'empty'}}">
+        <text>{{task.content || '暂无描述'}}</text>
+      </view>
+    </view>
+
+
+
+    <!-- 操作按钮 -->
+    <view class="action-buttons">
+      <!-- 状态切换按钮 -->
+      <button 
+        class="action-btn status-btn {{task.completed ? 'undo' : 'complete'}}"
+        bindtap="toggleStatus"
+      >
+        {{task.completed ? '标记未完成' : '标记完成'}}
+      </button>
+
+      <!-- 编辑/保存按钮 -->
+      <button 
+        class="action-btn edit-btn {{editing ? 'save' : 'edit'}}"
+        bindtap="{{editing ? 'saveEdit' : 'toggleEdit'}}"
+      >
+        {{editing ? '保存修改' : '编辑任务'}}
+      </button>
+
+      <!-- 其他操作 -->
+      <view class="secondary-actions">
+        <button class="secondary-btn copy-btn" bindtap="copyTaskInfo">
+          <text>复制信息</text>
+        </button>
+        <button class="secondary-btn delete-btn" bindtap="deleteTask">
+          <text>删除任务</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- 编辑表单 -->
+    <view class="edit-form {{editing ? 'show' : ''}}">
+      <view class="form-header">
+        <text>编辑任务</text>
+      </view>
+      
+      <view class="form-body">
+        <!-- 任务标题 -->
+        <view class="form-group">
+          <text class="form-label">任务标题</text>
+          <input 
+            class="form-input"
+            placeholder="请输入任务标题"
+            value="{{editForm.title}}"
+            bindinput="onTitleInput"
+            maxlength="50"
+          />
+        </view>
+
+        <!-- 任务描述 -->
+        <view class="form-group">
+          <text class="form-label">任务描述</text>
+          <textarea 
+            class="form-textarea"
+            placeholder="请输入任务描述（可选）"
+            value="{{editForm.content}}"
+            bindinput="onDescriptionInput"
+            maxlength="200"
+          />
+        </view>
+       
+
+        <!-- 所属象限 -->
+        <view class="form-group">
+          <text class="form-label">所属象限</text>
+          <picker 
+            range="{{quadrantOptions}}"
+            value="{{editForm.quadrant}}"
+            bindchange="onQuadrantChange"
+          >
+            <view class="form-picker">
+              <text>{{quadrantOptions[editForm.quadrant]}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+
+        <!-- 优先级 -->
+        <view class="form-group">
+          <text class="form-label">优先级</text>
+          <picker 
+            range="{{priorityOptions}}"
+            value="{{editForm.priority}}"
+            bindchange="onPriorityChange"
+          >
+            <view class="form-picker">
+              <text>{{priorityOptions[editForm.priority]}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+
+        <!-- 截止日期 -->
+        <view class="form-group">
+          <text class="form-label">截止日期</text>
+          <picker 
+            mode="date"
+            value="{{editForm.deadline}}"
+            start=""
+            bindchange="onDateChange"
+          >
+            <view class="form-picker">
+              <text>{{editForm.deadline || '选择日期'}}</text>
+              <text class="picker-arrow">▼</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 返回按钮 -->
+  <view class="back-btn" bindtap="goBack">
+    <text class="back-icon">←</text>
+    <text>返回列表</text>
+  </view>
+</view>
+
+<wxs module="tools">
+function getQuadrantName(quadrant) {
+  switch(quadrant) {
+    case 0: return '第一象限';
+    case 1: return '第二象限';
+    case 2: return '第三象限';
+    case 3: return '第四象限';
+    default: return '未知象限';
+  }
+}
+module.exports = {
+  getQuadrantName: getQuadrantName
+}
+</wxs>

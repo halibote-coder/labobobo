@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单详情 - 购物平台</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .order-detail-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 15px;
+        }
+        
+        .back-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div id="shopOrderDetailApp">
+        <div class="order-detail-container">
+            <button class="back-btn" @click="goBack">
+                <i class="fas fa-arrow-left"></i> 返回
+            </button>
+            
+            <div class="order-header">
+                <h1 class="order-title">订单详情</h1>
+                <div class="order-status" :class="getStatusClass(order.status)">
+                    {{ getStatusText(order.status) }}
+                </div>
+            </div>
+            
+            <div v-if="loading" class="loading">
+                <i class="fas fa-spinner fa-spin"></i> 加载中...
+            </div>
+            
+            <div v-if="!loading && order">
+                <!-- 订单基本信息 -->
+                <div class="section">
+                    <div class="section-title">订单信息</div>
+                    <div class="order-info">
+                        <div class="info-row">
+                            <span class="label">订单号：</span>
+                            <span class="value">{{ order.order_no }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">下单时间：</span>
+                            <span class="value">{{ formatTime(order.created_at) }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">支付时间：</span>
+                            <span class="value">{{ order.pay_time ? formatTime(order.pay_time) : '未支付' }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">支付方式：</span>
+                            <span class="value">{{ order.pay_type || '未支付' }}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 收货信息 -->
+                <div class="section">
+                    <div class="section-title">收货信息</div>
+                    <div class="address-info">
+                        <div class="consignee">{{ order.consignee }}</div>
+                        <div class="phone">{{ order.phone }}</div>
+                        <div class="address">{{ order.address }}</div>
+                    </div>
+                </div>
+                
+                <!-- 商品信息 -->
+                <div class="section">
+                    <div class="section-title">商品信息</div>
+                    <div class="order-products">
+                        <div class="product-item" v-for="item in order.items" :key="item.id">
+                            <img :src="item.product_image" :alt="item.product_name" class="product-image">
+                            <div class="product-info">
+                                <div class="product-name">{{ item.product_name }}</div>
+                                <div class="product-attributes" v-if="Object.keys(item.attributes).length > 0">
+                                    {{ formatAttributes(item.attributes) }}
+                                </div>
+                                <div class="product-price">¥{{ item.price }}</div>
+                                <div class="product-quantity">x{{ item.quantity }}</div>
+                            </div>
+                            <div class="product-total">¥{{ (item.price * item.quantity).toFixed(2) }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 订单金额 -->
+                <div class="section">
+                    <div class="section-title">订单金额</div>
+                    <div class="order-summary">
+                        <div class="summary-row">
+                            <span>商品金额：</span>
+                            <span>¥{{ order.total_amount }}</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>运费：</span>
+                            <span>¥0.00</span>
+                        </div>
+                        <div class="summary-row summary-total">
+                            <span>实付金额：</span>
+                            <span>¥{{ order.pay_amount }}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 订单操作 -->
+                <div class="order-actions" v-if="order.status === 0">
+                    <button class="btn-pay" @click="payOrder">立即支付</button>
+                    <button class="btn-cancel" @click="cancelOrder">取消订单</button>
+                </div>
+                <div class="order-actions" v-else-if="order.status === 2">
+                    <button class="btn-confirm" @click="confirmOrder">确认收货</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/axios-config.js') }}"></script>
+    <script>
+        const app = new Vue({
+            el: '#shopOrderDetailApp',
+            methods: {
+                goBack() {
+                    window.history.back();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

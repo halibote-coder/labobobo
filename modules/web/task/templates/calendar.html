@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日历视图 - 四象限任务管理系统</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/tasks.css">
+</head>
+<body>
+{% raw %}
+<div id="calendarApp" v-cloak>
+    <app-sidebar>
+    </app-sidebar>
+
+    <div class="calendar-page">
+        <div class="page-container">
+            <header class="calendar-header">
+                <div class="calendar-header-left">
+                    <h1><i class="fas fa-calendar-alt"></i> 日历视图</h1>
+                </div>
+
+                <div class="calendar-header-right">
+                    <span class="user-info">
+                        <i class="fa-user">{{ currentUser.username }}</i>
+                    </span>
+                    <button @click="logout" class="btn-secondary">
+                        <i class="fas fa-sign-out-alt"></i> 退出
+                    </button>
+                </div>
+            </header>
+
+            <div class="calendar-controls">
+                <button @click="previousMonth" class="calendar-nav-btn">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <div class="calendar-title">
+                    <h2>{{ currentYear }}年 {{ currentMonth }}月</h2>
+                </div>
+                <button @click="nextMonth" class="calendar-nav-btn">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+                <button @click="goToToday" class="btn-secondary btn-small">
+                    <i class="fas fa-calendar-day"></i> 今天
+                </button>
+            </div>
+
+            <div class="calendar-stats">
+                <div class="calendar-stat-card">
+                    <div class="calendar-stat-icon total">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="calendar-stat-content">
+                        <h3>{{ monthTasks.length }}</h3>
+                        <p>本月任务</p>
+                    </div>
+                </div>
+
+                <div class="calendar-stat-card">
+                    <div class="calendar-stat-icon completed">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="calendar-stat-content">
+                        <h3>{{ completedCount }}</h3>
+                        <p>已完成</p>
+                    </div>
+                </div>
+
+                <div class="calendar-stat-card">
+                    <div class="calendar-stat-icon pending">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="calendar-stat-content">
+                        <h3>{{ pendingCount }}</h3>
+                        <p>待完成</p>
+                    </div>
+                </div>
+
+                <div class="calendar-stat-card">
+                    <div class="calendar-stat-icon overdue">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="calendar-stat-content">
+                        <h3>{{ overdueCount }}</h3>
+                        <p>已逾期</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="calendar-grid">
+                <div class="calendar-weekdays">
+                    <div v-for="weekday in weekdays" :key="weekday" class="calendar-weekday">
+                        {{ weekday }}
+                    </div>
+                </div>
+
+                <div class="calendar-days">
+                    <div v-for="day in calendarDays" 
+                         :key="day.date.getTime()" 
+                         class="calendar-day"
+                         :class="{
+                                'other-month': day.isOtherMonth,
+                                'today': day.isToday,
+                                'has-tasks': day.tasks.length > 0,
+                                'has-completed': day.hasCompleted,
+                                'has-overdue': day.hasOverdue
+                             }"
+                         @click="selectDate(day)">
+                        <div class="calendar-day-number">{{ day.day }}</div>
+                        <div v-if="day.tasks.length > 0" class="calendar-day-tasks">
+                            <div v-for="(task, index) in day.tasks.slice(0, 3)" 
+                                 :key="task.id" 
+                                 class="calendar-day-task"
+                                 :class="{
+                                        'completed': task.completed,
+                                        'quadrant-1': task.quadrant === '1',
+                                        'quadrant-2': task.quadrant === '2',
+                                        'quadrant-3': task.quadrant === '3',
+                                        'quadrant-4': task.quadrant === '4'
+                                     }">
+                                <div class="task-dot"></div>
+                                <span class="task-title">{{ task.title }}</span>
+                            </div>
+                            <div v-if="day.tasks.length > 3" class="calendar-day-more">
+                                +{{ day.tasks.length - 3 }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="selectedDate" class="calendar-day-detail">
+                <div class="day-detail-header">
+                    <h3>{{ formatDate(selectedDate) }} 的任务</h3>
+                    <button @click="closeDayDetail" class="close-btn">&times;</button>
+                </div>
+                <div class="day-detail-content">
+                    <div v-if="selectedDateTasks.length === 0" class="empty-tasks">
+                        <i class="fas fa-inbox"></i>
+                        <p>当天没有任务</p>
+                    </div>
+                    <div v-for="task in selectedDateTasks" 
+                         :key="task.id" 
+                         class="day-detail-task"
+                         :class="{
+                                completed: task.completed,
+                                'quadrant-1': task.quadrant === '1',
+                                'quadrant-2': task.quadrant === '2',
+                                'quadrant-3': task.quadrant === '3',
+                                'quadrant-4': task.quadrant === '4'
+                             }">
+                        <div class="task-checkbox">
+                            <input type="checkbox" 
+                                   :checked="task.completed" 
+                                   @change="toggleTaskCompletion(task)"
+                                   :disabled="isTaskLoading(task.id)"
+                                   class="task-checkbox">
+                        </div>
+                        <div class="task-info">
+                            <div class="task-title">{{ task.title }}</div>
+                            <div v-if="task.content" class="task-content">{{ task.content }}</div>
+                            <div class="task-meta">
+                                <span class="task-quadrant" :class="'quadrant-' + task.quadrant">
+                                    <i :class="getQuadrantIcon(task.quadrant)"></i>
+                                    {{ getQuadrantName(task.quadrant) }}
+                                </span>
+                                <span v-if="isOverdue(task.due_date)" class="task-overdue">
+                                    <i class="fas fa-exclamation-circle"></i> 已逾期
+                                </span>
+                            </div>
+                        </div>
+                        <div class="task-actions">
+                            <button @click="editTask(task)" class="action-btn edit" title="编辑任务">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button @click="deleteTask(task.id)" class="action-btn delete" title="删除任务">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button @click="showTaskModal = true" class="add-task-fab">
+                <i class="fas fa-plus"></i>
+            </button>
+
+            <app-footer>
+            </app-footer>
+        </div>
+    </div>
+
+    <div v-if="showTaskModal" class="modal-overlay" v-cloak>
+        <div class="modal">
+            <div class="modal-header">
+                <h3>{{ editingTask ? '编辑任务' : '添加新任务' }}</h3>
+                <button @click="closeTaskModal" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>任务标题 <span class="required">*</span></label>
+                    <input type="text" v-model="taskForm.title" placeholder="输入任务标题" ref="taskTitleInput">
+                </div>
+                <div class="form-group">
+                    <label>任务描述</label>
+                    <textarea v-model="taskForm.content" rows="3" placeholder="输入任务描述（可选）"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>所属象限 <span class="required">*</span></label>
+                        <div class="quadrant-selector">
+                            <div v-for="q in quadrants" :key="q.id"
+                                 class="quadrant-option"
+                                 :class="{ selected: taskForm.quadrant === q.id }"
+                                 @click="taskForm.quadrant = q.id">
+                                <div class="quadrant-icon" :class="'quadrant-' + q.id">
+                                    <i :class="q.icon"></i>
+                                </div>
+                                <span>{{ q.name }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>截止日期 <span class="required">*</span></label>
+                        <input type="date" v-model="taskForm.due_date" ref="dueDateInput">
+                    </div>
+                </div>
+
+                <div class="form-group" v-if="editingTask">
+                    <label class="checkbox-label">
+                        <input type="checkbox" v-model="taskForm.completed">
+                        <span class="checkbox-custom"></span>
+                        标记为已完成
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="closeTaskModal" class="btn-secondary">取消</button>
+                <button @click="saveTask" class="btn-primary">
+                    {{ editingTask ? '更新任务' : '添加任务' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/authcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/sidebar.js"></script>
+<script src="/static/js/footer.js"></script>
+
+<script>
+new Vue({
+    el: '#calendarApp',
+    data: {
+        isAuthenticated: false,
+        currentUser: authInfo.user,
+        token: null,
+
+        currentYear: new Date().getFullYear(),
+        currentMonth: new Date().getMonth() + 1,
+
+        monthTasks: [],
+        loadingTasks: {},
+
+        weekdays: ['日', '一', '二', '三', '四', '五', '六'],
+
+        selectedDate: null,
+        selectedDateTasks: [],
+
+        showTaskModal: false,
+        editingTask: null,
+        taskForm: {
+            id: null,
+            title: '',
+            content: '',
+            quadrant: '1',
+            due_date: '',
+            completed: false
+        },
+
+        quadrants: [
+            {id: '1', name: '重要且紧急', icon: 'fas fa-exclamation-triangle'},
+            {id: '2', name: '重要不紧急', icon: 'fas fa-star'},
+            {id: '3', name: '紧急不重要', icon: 'fas fa-clock'},
+            {id: '4', name: '不紧急不重要', icon: 'fas fa-coffee'}
+        ]
+    },
+    computed: {
+        calendarDays() {
+            const year = this.currentYear;
+            const month = this.currentMonth;
+
+            const firstDay = new Date(year, month - 1, 1);
+            const lastDay = new Date(year, month, 0);
+
+            const startDayOfWeek = firstDay.getDay();
+            const daysInMonth = lastDay.getDate();
+
+            const days = [];
+
+            const prevMonthLastDay = new Date(year, month - 1, 0).getDate();
+            for (let i = startDayOfWeek - 1; i >= 0; i--) {
+                const day = prevMonthLastDay - i;
+                const date = new Date(year, month - 2, day);
+                days.push({
+                    day: day,
+                    date: date,
+                    isOtherMonth: true,
+                    isToday: false,
+                    tasks: []
+                });
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month - 1, day);
+                const today = new Date();
+                const isToday = date.getDate() === today.getDate() &&
+                               date.getMonth() === today.getMonth() &&
+                               date.getFullYear() === today.getFullYear();
+
+                const dayTasks = this.getTasksForDate(date);
+                const hasCompleted = dayTasks.some(task => task.completed);
+                const hasOverdue = dayTasks.some(task => !task.completed && this.isOverdue(task.due_date));
+
+                days.push({
+                    day: day,
+                    date: date,
+                    isOtherMonth: false,
+                    isToday: isToday,
+                    tasks: dayTasks,
+                    hasCompleted: hasCompleted,
+                    hasOverdue: hasOverdue
+                });
+            }
+
+            const totalCells = days.length;
+            const remainingCells = (7 - (totalCells % 7)) % 7;
+            for (let day = 1; day <= remainingCells; day++) {
+                const date = new Date(year, month, day);
+                days.push({
+                    day: day,
+                    date: date,
+                    isOtherMonth: true,
+                    isToday: false,
+                    tasks: []
+                });
+            }
+
+            return days;
+        },
+
+        completedCount() {
+            return this.monthTasks.filter(task => task.completed).length;
+        },
+
+        pendingCount() {
+            return this.monthTasks.filter(task => !task.completed).length;
+        },
+
+        overdueCount() {
+            return this.monthTasks.filter(task => !task.completed && this.isOverdue(task.due_date)).length;
+        }
+    },
+    created() {
+        axios.defaults.headers.common['Authorization'] = `Bearer ${Auth.getToken()}`;
+        axios.defaults.baseURL = '/';
+        this.isAuthenticated = true;
+        this.loadMonthTasks();
+    },
+    mounted() {
+        this.showTaskModal = false;
+
+        this.$watch(() => this.showTaskModal, (val) => {
+            if (val) {
+                this.$nextTick(() => {
+                    const input = this.$refs.taskTitleInput;
+                    if (input) input.focus();
+                });
+            }
+        });
+    },
+    watch: {
+        currentYear() {
+            this.loadMonthTasks();
+        },
+        currentMonth() {
+            this.loadMonthTasks();
+        }
+    },
+    methods: {
+        logout() {
+            Auth.logout();
+        },
+
+        async loadMonthTasks() {
+            try {
+                const response = await axios.get('/tasks/calendar/tasks', {
+                    params: {
+                        year: this.currentYear,
+                        month: this.currentMonth
+                    }
+                });
+                if (response.data.code === 0) {
+                    this.monthTasks = response.data.data.tasks;
+                } else {
+                    window.showNotification('加载月度任务失败: ' + response.data.message, 'error');
+                }
+            } catch (error) {
+                console.error('加载月度任务失败:', error);
+                window.showNotification('加载月度任务失败', 'error');
+            }
+        },
+
+        getTasksForDate(date) {
+            const dateStr = this.formatDateForComparison(date);
+            return this.monthTasks.filter(task => {
+                const taskDate = new Date(task.due_date);
+                const taskDateStr = this.formatDateForComparison(taskDate);
+                return taskDateStr === dateStr;
+            });
+        },
+
+        formatDateForComparison(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        },
+
+        formatDate(date) {
+            if (!date) return '';
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        },
+
+        previousMonth() {
+            if (this.currentMonth === 1) {
+                this.currentMonth = 12;
+                this.currentYear--;
+            } else {
+                this.currentMonth--;
+            }
+        },
+
+        nextMonth() {
+            if (this.currentMonth === 12) {
+                this.currentMonth = 1;
+                this.currentYear++;
+            } else {
+                this.currentMonth++;
+            }
+        },
+
+        goToToday() {
+            const today = new Date();
+            this.currentYear = today.getFullYear();
+            this.currentMonth = today.getMonth() + 1;
+        },
+
+        selectDate(day) {
+            if (day.isOtherMonth) {
+                const date = day.date;
+                this.currentYear = date.getFullYear();
+                this.currentMonth = date.getMonth() + 1;
+            }
+            this.selectedDate = day.date;
+            this.selectedDateTasks = day.tasks;
+        },
+
+        closeDayDetail() {
+            this.selectedDate = null;
+            this.selectedDateTasks = [];
+        },
+
+        async toggleTaskCompletion(task) {
+            this.$set(this.loadingTasks, task.id, true);
+
+            try {
+                const updatedTask = {
+                    ...task,
+                    completed: !task.completed
+                };
+
+                await axios.put(`/tasks/updatetask/${task.id}`, updatedTask);
+
+                const index = this.monthTasks.findIndex(t => t.id === task.id);
+                if (index !== -1) {
+                    this.$set(this.monthTasks, index, updatedTask);
+                }
+
+                if (this.selectedDate) {
+                    const selectedIndex = this.selectedDateTasks.findIndex(t => t.id === task.id);
+                    if (selectedIndex !== -1) {
+                        this.$set(this.selectedDateTasks, selectedIndex, updatedTask);
+                    }
+                }
+
+                const status = updatedTask.completed ? '已完成' : '未完成';
+                window.showNotification(`任务"${task.title}"已标记为${status}`, 'success');
+
+            } catch (error) {
+                console.error('更新任务状态失败:', error);
+                window.showNotification('更新任务状态失败', 'error');
+                await this.loadMonthTasks();
+            } finally {
+                this.$set(this.loadingTasks, task.id, false);
+            }
+        },
+
+        editTask(task) {
+            this.editingTask = task;
+            this.taskForm = {
+                id: task.id,
+                title: task.title,
+                content: task.content || '',
+                quadrant: task.quadrant,
+                due_date: this.formatDate(new Date(task.due_date)),
+                completed: task.completed
+            };
+            this.showTaskModal = true;
+        },
+
+        async deleteTask(taskId) {
+            if (!confirm('确定要删除这个任务吗？')) return;
+
+            try {
+                await axios.delete(`/tasks/deletetask/${taskId}`);
+                await this.loadMonthTasks();
+                if (this.selectedDate) {
+                    this.selectedDateTasks = this.selectedDateTasks.filter(t => t.id !== taskId);
+                }
+                window.showNotification('任务删除成功', 'success');
+            } catch (error) {
+                console.error('删除任务失败:', error);
+                window.showNotification('删除任务失败', 'error');
+            }
+        },
+
+        async saveTask() {
+            try {
+                if (!this.taskForm.title.trim()) {
+                    window.showNotification('请输入任务标题', 'warning');
+                    return;
+                }
+
+                if (!this.taskForm.due_date) {
+                    window.showNotification('请选择截止日期', 'warning');
+                    return;
+                }
+
+                if (this.editingTask) {
+                    await axios.put(`/tasks/list/${this.taskForm.id}`, this.taskForm);
+                    window.showNotification('任务更新成功', 'success');
+                } else {
+                    await axios.post('/tasks/list', this.taskForm);
+                    window.showNotification('任务添加成功', 'success');
+                }
+
+                await this.loadMonthTasks();
+                this.closeTaskModal();
+
+            } catch (error) {
+                console.error('保存任务失败:', error);
+                window.showNotification('保存任务失败: ' + (error.response?.data?.message || '未知错误'), 'error');
+            }
+        },
+
+        closeTaskModal() {
+            this.showTaskModal = false;
+            this.editingTask = null;
+            this.taskForm = {
+                id: null,
+                title: '',
+                content: '',
+                quadrant: '1',
+                due_date: '',
+                completed: false
+            };
+        },
+
+        getQuadrantName(quadrant) {
+            const quadrantNames = {
+                '1': '重要且紧急',
+                '2': '重要不紧急',
+                '3': '紧急不重要',
+                '4': '不紧急不重要'
+            };
+            return quadrantNames[quadrant] || '';
+        },
+
+        getQuadrantIcon(quadrant) {
+            const quadrantIcons = {
+                '1': 'fas fa-exclamation-triangle',
+                '2': 'fas fa-star',
+                '3': 'fas fa-clock',
+                '4': 'fas fa-coffee'
+            };
+            return quadrantIcons[quadrant] || 'fas fa-question-circle';
+        },
+
+        isOverdue(dueDate) {
+            if (!dueDate) return false;
+            const today = new Date();
+            const due = new Date(dueDate);
+            return due < today && due.toDateString() !== today.toDateString();
+        },
+
+        isTaskLoading(taskId) {
+            return this.loadingTasks[taskId] || false;
+        }
+    }
+});
+</script>
+</body>
+</html>

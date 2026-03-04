@@ -1,0 +1,4 @@
+# JWT配置
+from config.settings import JWT_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY
+
+__all__ = ['JWT_SECRET', 'TOKEN_EXPIRY', 'REFRESH_TOKEN_EXPIRY']

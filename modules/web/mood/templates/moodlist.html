@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>朋友圈 - 心情发布模块</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mood.css') }}">
+</head>
+<body>
+{% raw %}
+<div id="moodApp" v-cloak>
+    <app-sidebar ></app-sidebar>
+     <nav class="main-nav"><div class="nav-container"><a href="/" class="nav-brand"><i class="fas fa-heart"></i>
+                朋友圈
+            </a> <div class="nav-links"><a href="/mood/index" class="nav-link active">动态</a> <a href="/friends/index" class="nav-link">好友</a> <a href="/user/index" class="nav-link">个人主页</a></div></div></nav>
+
+    <div :class="{'dark-theme': isDarkMode}">
+        <div class="mood-app">
+
+            <!-- 头部 -->
+            <header class="mood-header">
+                <h1><i class="fas fa-heart"></i> 朋友圈心情</h1>
+                <div class="user-info">
+                    <img
+                        :src="currentUser.avatar || 'https://picsum.photos/50'"
+                        :alt="currentUser.username"
+                        class="user-avatar"
+                        @mouseenter="showCurrentUserPopover"
+                        @mouseleave="hidePopover"
+                    >
+                    <div>
+                        <div class="username">{{ currentUser.username }}</div>
+                        <div class="user-email" style="font-size: 12px; color: #999;">{{ currentUser.email }}</div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 头像悬浮卡片 -->
+            <div
+                v-if="showPopover"
+                class="avatar-popover"
+                :style="popoverStyle"
+                @mouseenter="handlePopoverMouseEnter"
+                @mouseleave="hidePopover"
+            >
+                <div class="popover-header">
+                    <img
+                        :src="popoverUser.avatar || 'https://picsum.photos/60'"
+                        :alt="popoverUser.username"
+                        class="popover-avatar"
+                    >
+                    <div class="popover-user-info">
+                        <div class="popover-username">{{ popoverUser.username }}</div>
+                        <div class="popover-email">{{ popoverUser.email || '暂无邮箱' }}</div>
+                        <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                            加入时间: {{ formatJoinTime(popoverUser.join_time) }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="popover-stats">
+                    <div class="stat-item">
+                        <div class="stat-value">{{ popoverUser.moods_count || 0 }}</div>
+                        <div class="stat-label">动态</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">{{ popoverUser.followers_count || 0 }}</div>
+                        <div class="stat-label">粉丝</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">{{ popoverUser.following_count || 0 }}</div>
+                        <div class="stat-label">关注</div>
+                    </div>
+                </div>
+
+                <div class="popover-actions">
+                   <a :href="`/user/visit?userid=${popoverUser.id}`">
+                       <button
+                        class="popover-btn primary"
+                    >
+                       <i class="fas fa-user-circle"></i> 个人主页</a>
+                    </button>
+                    <button
+                        v-if="!popoverUser.is_current_user && !popoverUser.is_friend"
+                        class="popover-btn secondary"
+                        @click="addFriend(popoverUser)"
+                        :disabled="popoverUser.friend_status === 'pending'"
+                    >
+                        <i :class="getFriendButtonIcon(popoverUser.friend_status)"></i>
+                        {{ getFriendButtonText(popoverUser.friend_status) }}
+                    </button>
+                    <button
+                        v-if="!popoverUser.is_current_user && popoverUser.is_friend"
+                        class="popover-btn secondary"
+                        @click="sendMessage(popoverUser)"
+                    >
+                        <i class="fas fa-comment"></i> 发消息
+                    </button>
+                </div>
+            </div>
+
+            <!-- 发布区域 -->
+            <div class="mood-publish-area">
+                <div class="publish-form">
+                    <textarea
+                        v-model="newMood.content"
+                        @input="handleContentInput"
+                        placeholder="分享你的心情..."
+                        class="content-input"
+                        maxlength="500"
+                        :disabled="isPublishing"
+                    ></textarea>
+
+                    <div class="char-counter">{{ newMood.content.length }}/500</div>
+
+                    <!-- 图片预览 -->
+                    <div v-if="newMood.images.length > 0" class="image-upload-area">
+                        <div class="image-preview-grid">
+                            <div v-for="(img, index) in newMood.images" :key="index" class="image-preview-item">
+                                <img :src="img.url || img" :alt="'图片' + (index + 1)">
+                                <button class="remove-image-btn" @click="removeImage(index)">×</button>
+                            </div>
+                        </div>
+                        <div v-if="uploadProgress > 0 && uploadProgress < 100" class="upload-progress">
+                            <div class="progress-bar" :style="{width: uploadProgress + '%'}"></div>
+                        </div>
+                    </div>
+
+                    <div class="publish-actions">
+                        <div class="publish-options">
+                            <label class="option-btn" :class="{'disabled': isPublishing || newMood.images.length >= 9}">
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    @change="handleImageUpload"
+                                    style="display: none;"
+                                    :disabled="isPublishing || newMood.images.length >= 9"
+                                    id="imageInput"
+                                    name="images[]"
+                                >
+                                <i class="fas fa-camera"></i>
+                                <span>图片 ({{ newMood.images.length }}/9)</span>
+                            </label>
+                            <button class="option-btn" @click="getLocation" :disabled="isPublishing">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>{{ newMood.location || '位置' }}</span>
+                            </button>
+                            <div class="emoji-option" :class="{'disabled': isPublishing}">
+                                <button class="option-btn" @click="toggleEmojiMenu" :disabled="isPublishing">
+                                    <i class="far fa-smile"></i>
+                                    <span>表情</span>
+                                </button>
+                                <div v-if="showEmojiMenu" class="emoji-menu">
+                                    <div class="emoji-category">
+                                        <div class="emoji-grid">
+                                            <button 
+                                                v-for="emoji in emojiList" 
+                                                :key="emoji.code"
+                                                @click="selectEmoji(emoji)"
+                                                class="emoji-item"
+                                            >
+                                                {{ emoji.char }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="visibility-option" :class="{'disabled': isPublishing}">
+                                <button class="option-btn" @click="toggleVisibilityMenu" :disabled="isPublishing">
+                                    <i :class="getVisibilityIcon(newMood.visibility)"></i>
+                                    <span>{{ getVisibilityText(newMood.visibility) }}</span>
+                                </button>
+                                <div v-if="showVisibilityMenu" class="visibility-menu">
+                                    <button 
+                                        v-for="option in visibilityOptions" 
+                                        :key="option.value"
+                                        @click="selectVisibility(option.value)"
+                                        class="visibility-option-item"
+                                        :class="{'active': newMood.visibility === option.value}"
+                                    >
+                                        <i :class="option.icon"></i>
+                                        <span>{{ option.text }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button
+                            class="publish-submit-btn"
+                            @click="publishMood"
+                            :disabled="!canPublish || isPublishing"
+                        >
+                            <span v-if="!isPublishing">发布</span>
+                            <span v-else><i class="fas fa-spinner fa-spin"></i> 发布中...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 心情列表 -->
+            <div class="moods-list">
+                <div v-if="isLoading" class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 加载中...
+                </div>
+
+                <div v-else-if="moods.length === 0" class="empty-state">
+                    <i class="fas fa-comment-dots"></i>
+                    <h3>还没有心情动态</h3>
+                    <p>发布第一条心情，分享你的生活</p>
+                </div>
+
+                <div v-else>
+                    <div v-for="mood in moods" :key="mood.id" class="mood-item">
+                        <!-- 心情头部信息 -->
+                        <div class="mood-header-info">
+                            <img
+                                :src="mood.avatar || 'https://picsum.photos/50'"
+                                :alt="mood.username"
+                                class="mood-user-avatar"
+                                @mouseenter="showUserPopover($event, mood)"
+                                @mouseleave="hidePopover"
+                            >
+                            <div class="mood-user-info">
+                                <div class="mood-username">{{ mood.username }}</div>
+                                <div class="mood-meta">
+                                    <span>{{ formatTime(mood.created_at) }}</span>
+                                    <span v-if="mood.location" class="location-info">
+                                        <i class="fas fa-map-marker-alt"></i> {{ mood.location }}
+                                    </span>
+                                    <span v-if="mood.visibility" class="visibility-info" :title="getVisibilityText(mood.visibility)">
+                                        <i :class="getVisibilityIcon(mood.visibility)"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 心情内容 -->
+                        <div class="mood-content">
+                            <p class="mood-content-text">{{ mood.content }}</p>
+
+                            <!-- 心情图片 -->
+                            <div v-if="mood.images && mood.images.length > 0" class="mood-images">
+                                <div
+                                    v-for="(img, index) in mood.images"
+                                    :key="index"
+                                    class="mood-image-item"
+                                    @click="previewImage(img)"
+                                >
+                                    <img :src="img" :alt="'心情图片' + (index + 1)">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 心情操作 -->
+                        <div class="mood-actions">
+                            <button
+                                :class="['action-btn', { liked: mood.is_liked, disabled: isLiking === mood.id }]"
+                                @click="toggleLike(mood)"
+                            >
+                                <i class="fas fa-heart"></i>
+                                <span>{{ mood.likes || 0 }}</span>
+                            </button>
+                            <button
+                                class="action-btn"
+                                @click="toggleCommentInput(mood)"
+                            >
+                                <i class="fas fa-comment"></i>
+                                <span>评论 ({{ mood.comments_count || 0 }})</span>
+                            </button>
+                        </div>
+
+                        <!-- 评论输入框 -->
+                        <div v-if="mood.showCommentInput" class="comments-section">
+                            <div class="comment-input-container">
+                                <input
+                                    v-model="mood.commentInput"
+                                    @keyup.enter="addComment(mood)"
+                                    placeholder="写下你的评论..."
+                                    class="comment-input"
+                                >
+                                <button
+                                    class="comment-submit-btn"
+                                    @click="addComment(mood)"
+                                    :disabled="!mood.commentInput.trim()"
+                                >
+                                    发送
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 评论列表 -->
+                        <div v-if="mood.comments && mood.comments.length > 0" class="comments-list">
+                            <div v-for="comment in mood.comments" :key="comment.id" class="comment-item">
+                                <img
+                                    :src="comment.avatar || 'https://picsum.photos/30'"
+                                    :alt="comment.username"
+                                    class="comment-avatar"
+                                    @mouseenter="showUserPopover($event, comment)"
+                                    @mouseleave="hidePopover"
+                                >
+                                <div class="comment-content">
+                                    <div class="comment-user-info">
+                                        <span class="comment-username">{{ comment.username }}</span>
+                                        <span style="font-size: 11px; color: #999;">{{ formatTime(comment.created_at) }}</span>
+                                    </div>
+                                    <p class="comment-text">{{ comment.content }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加载更多提示 -->
+            <div v-if="hasMore && moods.length > 0" class="load-more">
+                <button
+                    class="load-more-btn"
+                    @click="loadMore"
+                    :disabled="isLoadingMore"
+                >
+                    <span v-if="!isLoadingMore">加载更多</span>
+                    <span v-else><i class="fas fa-spinner fa-spin"></i> 加载中...</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <button class="theme-toggle" @click="toggleTheme">
+            <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+        </button>
+
+        <!-- 图片预览模态框 -->
+        <div v-if="previewImage" class="image-preview-modal" @click.self="previewImage = null">
+            <img :src="previewImage" alt="图片预览">
+            <button class="close-preview-btn" @click="previewImage = null">×</button>
+        </div>
+
+        <!-- 好友模态框 -->
+        <div v-if="showFriendModal" class="modal-overlay" @click.self="closeFriendModal">
+            <div class="modal friend-modal">
+                <div class="modal-header">
+                    <h3 style="margin: 0;">好友信息</h3>
+                    <button class="close-btn" @click="closeFriendModal">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="friend-info">
+                        <img
+                            :src="selectedFriend.avatar || 'https://picsum.photos/100'"
+                            :alt="selectedFriend.username"
+                            class="friend-avatar"
+                        >
+                        <div class="friend-name">{{ selectedFriend.username }}</div>
+                        <div class="friend-bio">{{ selectedFriend.bio || '这个人很懒，什么都没有留下' }}</div>
+                        <div class="friend-details">
+                            <div class="detail-item">
+                                <div class="detail-value">{{ selectedFriend.moods_count || 0 }}</div>
+                                <div class="detail-label">动态</div>
+                            </div>
+                            <div class="detail-item">
+                                <div class="detail-value">{{ selectedFriend.followers_count || 0 }}</div>
+                                <div class="detail-label">粉丝</div>
+                            </div>
+                            <div class="detail-item">
+                                <div class="detail-value">{{ selectedFriend.following_count || 0 }}</div>
+                                <div class="detail-label">关注</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary" @click="closeFriendModal">取消</button>
+                    <button
+                        v-if="!selectedFriend.is_current_user && !selectedFriend.is_friend"
+                        class="btn-primary"
+                        @click="confirmAddFriend(selectedFriend)"
+                        :disabled="selectedFriend.friend_status === 'pending'"
+                    >
+                        {{ selectedFriend.friend_status === 'pending' ? '等待验证' : '添加好友' }}
+                    </button>
+                    <button
+                        v-if="!selectedFriend.is_current_user && selectedFriend.is_friend"
+                        class="btn-primary"
+                        @click="sendMessage(selectedFriend)"
+                    >
+                        发送消息
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endraw %}
+
+<script src="{{ url_for('static', filename='js/lib/vue.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lib/axios.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/axios-config.js') }}"></script>
+<!-- 引用公共侧边栏 脚本 -->
+<script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<!-- 引入认证检查脚本 -->
+<script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+<!-- 引入消息提醒脚本 -->
+<script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+
+<script>
+// 主Vue应用
+new Vue({
+    el: '#moodApp',
+    data() {
+        return {
+            // 调试模式
+            debugMode: false,
+
+            // 主题设置
+            isDarkMode: false,
+
+            // 头像悬浮框
+            showPopover: false,
+            popoverUser: {
+                id: null,
+                username: '',
+                avatar: '',
+                email: '',
+                bio: '',
+                moods_count: 0,
+                followers_count: 0,
+                following_count: 0,
+                is_friend: false,
+                friend_status: 'none', // none, pending, friend
+                is_current_user: false,
+                join_time: null
+            },
+            popoverStyle: {
+                top: '0px',
+                left: '0px'
+            },
+            popoverTimeout: null,
+            popoverDelay: 300, // 延迟显示/隐藏的时间（毫秒）
+
+            // 好友模态框
+            showFriendModal: false,
+            selectedFriend: {
+                id: null,
+                username: '',
+                avatar: '',
+                bio: '',
+                moods_count: 0,
+                followers_count: 0,
+                following_count: 0,
+                is_friend: false,
+                friend_status: 'none',
+                is_current_user: false
+            },
+
+            // 加载状态
+            isLoading: false,
+            isLoadingMore: false,
+            isPublishing: false,
+            isLiking: null,
+            isUploading: false,
+            uploadProgress: 0,
+
+            // 分页相关
+            page: 1,
+            pageSize: 10,
+            hasMore: true,
+
+            // 当前用户信息
+            currentUser: {
+                id: '',
+                username: '',
+                email: '',
+                avatar: '',
+                bio: '',
+                moods_count: 0,
+                followers_count: 0,
+                following_count: 0
+            },
+
+            // 新心情数据
+            newMood: {
+                content: '',
+                images: [], // 存放图片对象 {url: '', file: File, isUploaded: false}
+                location: '',
+                visibility: 'public', // 可见性：public(全部可见), friends(好友可见), private(仅自己可见)
+                commentInput: ''
+            },
+            
+            // 可见性选项
+            showVisibilityMenu: false,
+            visibilityOptions: [
+                { value: 'public', text: '全部可见', icon: 'fas fa-globe' },
+                { value: 'friends', text: '好友可见', icon: 'fas fa-user-friends' },
+                { value: 'private', text: '仅自己可见', icon: 'fas fa-lock' }
+            ],
+
+            // 表情包选项
+            showEmojiMenu: false,
+            emojiList: [
+                { char: '😀', code: 'grinning_face' },
+                { char: '😃', code: 'grinning_face_with_big_eyes' },
+                { char: '😄', code: 'grinning_face_with_smiling_eyes' },
+                { char: '😁', code: 'beaming_face_with_smiling_eyes' },
+                { char: '😆', code: 'grinning_squinting_face' },
+                { char: '😅', code: 'grinning_face_with_sweat' },
+                { char: '😂', code: 'face_with_tears_of_joy' },
+                { char: '🤣', code: 'rolling_on_the_floor_laughing' },
+                { char: '😊', code: 'smiling_face_with_smiling_eyes' },
+                { char: '😇', code: 'smiling_face_with_halo' },
+                { char: '🙂', code: 'slightly_smiling_face' },
+                { char: '🙃', code: 'upside_down_face' },
+                { char: '😉', code: 'winking_face' },
+                { char: '😌', code: 'smiling_face_with_three_hearts' },
+                { char: '😍', code: 'smiling_face_with_heart_eyes' },
+                { char: '🥰', code: 'face_blowing_a_kiss' },
+                { char: '😘', code: 'face_throwing_a_kiss' },
+                { char: '😗', code: 'kissing_face' },
+                { char: '😙', code: 'kissing_face_with_smiling_eyes' },
+                { char: '😚', code: 'kissing_face_with_closed_eyes' },
+                { char: '😋', code: 'face_savoring_food' },
+                { char: '😛', code: 'face_with_tongue' },
+                { char: '😝', code: 'winking_face_with_tongue' },
+                { char: '😜', code: 'zipper_mouth_face' },
+                { char: '🤪', code: 'zany_face' },
+                { char: '🤨', code: 'face_with_raised_eyebrow' },
+                { char: '🧐', code: 'face_with_monocle' },
+                { char: '🤓', code: 'nerd_face' },
+                { char: '😎', code: 'smiling_face_with_sunglasses' },
+                { char: '🤩', code: 'star_struck' },
+                { char: '🥳', code: 'partying_face' },
+                { char: '😏', code: 'smirking_face' },
+                { char: '😒', code: 'unamused_face' },
+                { char: '😞', code: 'disappointed_face' },
+                { char: '😔', code: 'pensive_face' },
+                { char: '😟', code: 'worried_face' },
+                { char: '😕', code: 'confused_face' },
+                { char: '🙁', code: 'slightly_frowning_face' },
+                { char: '☹️', code: 'frowning_face' },
+                { char: '😣', code: 'persevering_face' },
+                { char: '😖', code: 'confounded_face' },
+                { char: '😫', code: 'tired_face' },
+                { char: '😩', code: 'weary_face' },
+                { char: '😤', code: 'face_with_steam_from_nose' },
+                { char: '😠', code: 'angry_face' },
+                { char: '😡', code: 'pouting_face' },
+                { char: '🤬', code: 'face_with_symbols_on_mouth' },
+                { char: '😳', code: 'flushed_face' },
+                { char: '😨', code: 'fearful_face' },
+                { char: '😰', code: 'anxious_face_with_sweat' },
+                { char: '😥', code: 'sad_but_relieved_face' },
+                { char: '😓', code: 'downcast_face_with_sweat' },
+                { char: '🤗', code: 'hugging_face' },
+                { char: '🤭', code: 'face_with_hand_over_mouth' },
+                { char: '🤫', code: 'shushing_face' },
+                { char: '🤔', code: 'thinking_face' },
+                { char: '🤐', code: 'zipper_mouth_face' },
+                { char: '🤨', code: 'face_with_raised_eyebrow' },
+                { char: '😐', code: 'neutral_face' },
+                { char: '😑', code: 'expressionless_face' },
+                { char: '😶', code: 'face_without_mouth' },
+                { char: '😏', code: 'smirking_face' },
+                { char: '😒', code: 'unamused_face' },
+                { char: '🙄', code: 'face_with_rolling_eyes' },
+                { char: '😬', code: 'grimacing_face' },
+                { char: '😔', code: 'pensive_face' },
+                { char: '😌', code: 'relieved_face' },
+                { char: '😪', code: 'sleepy_face' },
+                { char: '😴', code: 'sleeping_face' },
+                { char: '🤤', code: 'drooling_face' },
+                { char: '😵', code: 'dizzy_face' },
+                { char: '😵‍💫', code: 'face_with_spiral_eyes' },
+                { char: '🤯', code: 'exploding_head' },
+                { char: '🤠', code: 'cowboy_hat_face' },
+                { char: '🥳', code: 'partying_face' },
+                { char: '😎', code: 'smiling_face_with_sunglasses' },
+                { char: '🤓', code: 'nerd_face' },
+                { char: '🧐', code: 'face_with_monocle' },
+                { char: '😇', code: 'smiling_face_with_halo' },
+                { char: '😈', code: 'smiling_face_with_horns' },
+                { char: '👿', code: 'angry_face_with_horns' },
+                { char: '👹', code: 'ogre' },
+                { char: '👺', code: 'goblin' },
+                { char: '🤡', code: 'clown_face' },
+                { char: '👻', code: 'ghost' },
+                { char: '💀', code: 'skull' },
+                { char: '☠️', code: 'skull_and_crossbones' },
+                { char: '👽', code: 'alien' },
+                { char: '👾', code: 'alien_monster' },
+                { char: '🤖', code: 'robot_face' },
+                { char: '🎃', code: 'jack-o-lantern' },
+                { char: '😺', code: 'grinning_cat' },
+                { char: '😸', code: 'grinning_cat_with_smiling_eyes' },
+                { char: '😹', code: 'cat_with_tears_of_joy' },
+                { char: '😻', code: 'smiling_cat_with_heart_eyes' },
+                { char: '😼', code: 'cat_with_wry_smile' },
+                { char: '😽', code: 'kissing_cat' },
+                { char: '🙀', code: 'weary_cat' },
+                { char: '😿', code: 'crying_cat' },
+                { char: '😾', code: 'pouting_cat' }
+            ],
+
+            // 心情列表
+            moods: [],
+
+            // 图片预览
+            previewImage: null
+        }
+    },
+
+    computed: {
+        canPublish() {
+            return this.newMood.content.trim().length > 0 && !this.isPublishing
+        }
+    },
+
+    mounted() {
+        this.initData()
+
+        // 加载保存的主题设置
+        const savedTheme = localStorage.getItem('mood-theme')
+        if (savedTheme === 'dark') {
+            this.isDarkMode = true
+        }
+
+        // 设置默认用户（测试用）
+        this.currentUser = {
+            id: 5,
+            username: '测试用户',
+            email: 'test@example.com',
+            avatar: 'https://picsum.photos/50',
+            bio: '这个人很懒，什么都没有留下',
+            moods_count: 15,
+            followers_count: 120,
+            following_count: 45,
+            join_time: '2023-01-15T10:30:00Z'
+        }
+    },
+
+    methods: {
+        // 初始化数据
+        async initData() {
+            this.isLoading = true
+            try {
+                await Promise.all([
+                    this.loadCurrentUser(),
+                    this.loadMoods()
+                ])
+            } catch (error) {
+                console.error('初始化数据失败:', error)
+                window.showNotification('数据加载失败，请检查网络连接', 'error')
+            } finally {
+                this.isLoading = false
+            }
+        },
+
+
+
+        // 加载用户信息
+        async loadCurrentUser(userId = null) {
+            try {
+                let url = '/user/listuser'
+                if (userId) {
+                    url = `/user/listuser/${userId}`
+                }
+
+                const response = await axios.get(url)
+                console.log('用户信息响应:', response.data)
+
+                if (response.data && response.data.code === 0) {
+                    this.currentUser = response.data.data
+
+                    // 更新页面标题
+                    document.title = `${this.currentUser.username}的个人主页 - 朋友圈`
+
+                    // 如果是查看好友，检查是否是当前用户
+                    if (response.data.data.is_current_user !== undefined) {
+                        this.isCurrentUser = response.data.data.is_current_user
+                    }
+
+                    // 如果有好友状态信息，更新
+                    if (response.data.data.friend_status) {
+                        this.friendStatus = {
+                            is_friend: response.data.data.is_friend || false,
+                            status: response.data.data.friend_status,
+                            is_current_user: this.isCurrentUser
+                        }
+                    }
+                } else {
+                    throw new Error(response.data.message || '加载失败')
+                }
+            } catch (error) {
+                console.error('加载用户信息失败:', error)
+                window.showNotification('加载用户信息失败: ' + error.message, 'error')
+
+                // 设置默认数据
+                this.currentUser = {
+                    id: userId || 0,
+                    username: '用户不存在',
+                    email: '',
+                    avatar: '',
+                    bio: '用户不存在或已被删除',
+                    moods_count: 0,
+                    followers_count: 0,
+                    following_count: 0,
+                    created_at: '',
+                    gender: '',
+                    location: '',
+                    occupation: '',
+                    website: ''
+                }
+            }
+        },
+
+
+        // 显示当前用户的悬浮卡片
+        showCurrentUserPopover(event) {
+            this.popoverTimeout = setTimeout(() => {
+                this.showPopover = true
+                this.popoverUser = {
+                    ...this.currentUser,
+                    is_current_user: true,
+                    is_friend: false
+                }
+                this.updatePopoverPosition(event)
+            }, 100)
+        },
+
+        // 显示其他用户的悬浮卡片
+        async showUserPopover(event, user) {
+            this.popoverTimeout = setTimeout(async () => {
+                try {
+                    // 获取用户的详细信息
+                    const response = await axios.get(`/user/listuser/${user.user_id || user.id}`)
+
+                    if (response.data && response.data.code === 0) {
+                        this.popoverUser = {
+                            ...response.data.data,
+                            is_current_user: (response.data.data.id === this.currentUser.id)
+                        }
+
+                        // 判断是否已经是好友
+                        this.popoverUser.friend_status = await this.checkFriendStatus(this.popoverUser.id)
+                        this.popoverUser.is_friend = this.popoverUser.friend_status === 'friend'
+
+                        this.showPopover = true
+                        this.updatePopoverPosition(event)
+                    }
+                } catch (error) {
+                    console.error('获取用户信息失败:', error)
+                    // 如果API调用失败，使用基本信息
+                    this.popoverUser = {
+                        id: user.user_id || user.id,
+                        username: user.username,
+                        avatar: user.avatar || 'https://picsum.photos/60',
+                        email: user.email || '',
+                        is_current_user: ((user.user_id || user.id) === this.currentUser.id),
+                        moods_count: 0,
+                        followers_count: 0,
+                        following_count: 0
+                    }
+
+                    // 检查好友状态
+                    this.popoverUser.friend_status = await this.checkFriendStatus(this.popoverUser.id)
+                    this.popoverUser.is_friend = this.popoverUser.friend_status === 'friend'
+
+                    this.showPopover = true
+                    this.updatePopoverPosition(event)
+                }
+            }, 100)
+        },
+
+        // 更新悬浮卡片位置
+        updatePopoverPosition(event) {
+            if (!event) return
+
+            const popoverWidth = 280
+            const popoverHeight = 280
+            const padding = 10
+
+            let top = event.clientY + padding
+            let left = event.clientX + padding
+
+            // 检查是否会超出屏幕右侧
+            if (left + popoverWidth > window.innerWidth) {
+                left = event.clientX - popoverWidth - padding
+            }
+
+            // 检查是否会超出屏幕底部
+            if (top + popoverHeight > window.innerHeight) {
+                top = event.clientY - popoverHeight - padding
+            }
+
+            // 确保不会超出屏幕顶部
+            if (top < 0) {
+                top = padding
+            }
+
+            // 确保不会超出屏幕左侧
+            if (left < 0) {
+                left = padding
+            }
+
+            this.popoverStyle = {
+                top: `${top}px`,
+                left: `${left}px`
+            }
+        },
+
+        // 鼠标进入悬浮卡片
+        handlePopoverMouseEnter() {
+            clearTimeout(this.popoverTimeout)
+        },
+
+        // 隐藏悬浮卡片
+        hidePopover() {
+            this.popoverTimeout = setTimeout(() => {
+                this.showPopover = false
+            }, this.popoverDelay)
+        },
+
+        // 取消隐藏悬浮卡片
+        cancelHidePopover() {
+            clearTimeout(this.popoverTimeout)
+        },
+
+        // 检查好友状态
+        async checkFriendStatus(userId) {
+            try {
+                const response = await axios.get(`/friend/status/${userId}`)
+                if (response.data && response.data.code === 0) {
+                    return response.data.data.status // 'none', 'pending', 'friend'
+                }
+            } catch (error) {
+                console.error('检查好友状态失败:', error)
+            }
+            return 'none'
+        },
+
+        // 获取好友按钮文本
+        getFriendButtonText(status) {
+            switch(status) {
+                case 'pending': return '等待验证'
+                case 'friend': return '已是好友'
+                default: return '加好友'
+            }
+        },
+
+        // 获取好友按钮图标
+        getFriendButtonIcon(status) {
+            switch(status) {
+                case 'pending': return 'fas fa-clock'
+                case 'friend': return 'fas fa-check-circle'
+                default: return 'fas fa-user-plus'
+            }
+        },
+
+        // 查看用户主页
+        viewUserProfile(user) {
+            this.selectedFriend = { ...user }
+            this.showFriendModal = true
+            this.showPopover = false
+
+            // 这里可以跳转到用户主页，或者显示更多详情
+            console.log('查看用户主页:', user.username)
+        },
+
+        // 关闭好友模态框
+        closeFriendModal() {
+            this.showFriendModal = false
+        },
+
+        // 添加好友
+        async addFriend(user) {
+            if (user.friend_status === 'pending') {
+                window.showNotification('好友请求已发送，请等待对方验证', 'info')
+                return
+            }
+
+            try {
+                const response = await axios.post('/friend/request', {
+                    friend_id: user.id
+                })
+
+                if (response.data && response.data.code === 0) {
+                    user.friend_status = 'pending'
+                    window.showNotification('好友请求已发送', 'success')
+                } else {
+                    throw new Error(response.data.message || '添加好友失败')
+                }
+            } catch (error) {
+                console.error('添加好友失败:', error)
+                window.showNotification('添加好友失败: ' + error.message, 'error')
+            }
+        },
+
+        // 确认添加好友
+        async confirmAddFriend(user) {
+            await this.addFriend(user)
+            this.showFriendModal = false
+        },
+
+        // 发送消息
+        sendMessage(user) {
+            window.showNotification(`跳转到与 ${user.username} 的聊天界面`, 'info')
+            // 这里可以跳转到聊天界面
+            console.log('发送消息给:', user.username)
+        },
+
+        // 格式化加入时间
+        formatJoinTime(joinTime) {
+            if (!joinTime) return '未知'
+
+            const date = new Date(joinTime)
+            return date.toLocaleDateString('zh-CN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            })
+        },
+
+        // 切换表情包菜单
+        toggleEmojiMenu() {
+            this.showEmojiMenu = !this.showEmojiMenu
+            this.showVisibilityMenu = false
+        },
+
+        // 选择表情包
+        selectEmoji(emoji) {
+            this.newMood.content += emoji.char
+            this.showEmojiMenu = false
+        },
+
+        // 加载心情列表
+        async loadMoods() {
+            try {
+                const response = await axios.get('/mood/listmood', {
+                    params: {
+                        page: this.page,
+                        pageSize: this.pageSize
+                    }
+                })
+
+                console.log('加载心情列表响应:', response.data)
+
+                if (response.data && response.data.code === 0) {
+                    const newMoods = response.data.data.moods
+
+                    // 如果是第一页，替换数据
+                    if (this.page === 1) {
+                        this.moods = newMoods.map(mood => ({
+                            ...mood,
+                            commentInput: '',
+                            showCommentInput: false
+                        }))
+                    } else {
+                        // 如果不是第一页，追加数据
+                        this.moods = [
+                            ...this.moods,
+                            ...newMoods.map(mood => ({
+                                ...mood,
+                                commentInput: '',
+                                showCommentInput: false
+                            }))
+                        ]
+                    }
+
+                    // 判断是否还有更多数据
+                    this.hasMore = newMoods.length >= this.pageSize
+                } else {
+                    throw new Error('加载失败: 返回数据格式不正确')
+                }
+            } catch (error) {
+                console.error('加载心情列表失败:', error)
+                throw error
+            }
+        },
+
+        // 加载更多
+        async loadMore() {
+            this.isLoadingMore = true
+            this.page++
+
+            try {
+                await this.loadMoods()
+            } catch (error) {
+                console.error('加载更多失败:', error)
+                this.page-- // 回滚页码
+                window.showNotification('加载更多失败', 'error')
+            } finally {
+                this.isLoadingMore = false
+            }
+        },
+
+        // 处理内容输入
+        handleContentInput() {
+            // 可以在这里添加实时字数检查或其他处理
+        },
+
+        // 处理图片上传
+        async handleImageUpload(event) {
+            const files = Array.from(event.target.files)
+            console.log('选择的文件数量:', files.length)
+
+            if (this.newMood.images.length + files.length > 9) {
+                window.showNotification('最多只能上传9张图片', 'warning')
+                return
+            }
+
+            this.isUploading = true
+            this.uploadProgress = 0
+
+            try {
+                // 先预览所有图片
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i]
+
+                    // 检查文件类型
+                    if (!file.type.startsWith('image/')) {
+                        window.showNotification(`文件 ${file.name} 不是图片文件`, 'warning')
+                        continue
+                    }
+
+                    // 检查文件大小（限制5MB）
+                    if (file.size > 5 * 1024 * 1024) {
+                        window.showNotification(`图片 ${file.name} 太大，请选择小于5MB的图片`, 'warning')
+                        continue
+                    }
+
+                    // 先预览图片
+                    const previewUrl = URL.createObjectURL(file)
+                    this.newMood.images.push({
+                        url: previewUrl,
+                        file: file,
+                        isUploaded: false,
+                        filename: file.name
+                    })
+                }
+
+                window.showNotification(`已选择${files.length}张图片，可以继续选择或直接发布`, 'success')
+            } catch (error) {
+                console.error('图片处理失败:', error)
+                window.showNotification('图片处理失败', 'error')
+            } finally {
+                this.isUploading = false
+                this.uploadProgress = 0
+                // 清空文件输入
+                event.target.value = ''
+            }
+        },
+
+        // 移除图片
+        removeImage(index) {
+            this.newMood.images.splice(index, 1)
+        },
+
+        // 获取位置
+        getLocation() {
+            if (!navigator.geolocation) {
+                window.showNotification('浏览器不支持地理位置功能', 'warning')
+                return
+            }
+
+            window.showNotification('正在获取位置...', 'info')
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    try {
+                        // 调用服务器接口获取位置信息
+                        const response = await axios.get('/mood/location')
+
+                        if (response.data && response.data.code === 0) {
+                            this.newMood.location = response.data.data.address
+                            window.showNotification('位置获取成功', 'success')
+                        } else {
+                            throw new Error('获取位置信息失败')
+                        }
+                    } catch (error) {
+                        console.error('获取位置信息失败:', error)
+                        this.newMood.location = '未知位置'
+                        window.showNotification('获取位置信息失败', 'error')
+                    }
+                },
+                (error) => {
+                    console.error('获取位置失败:', error)
+                    let message = '获取位置失败'
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            message = '用户拒绝了位置请求'
+                            break
+                        case error.POSITION_UNAVAILABLE:
+                            message = '位置信息不可用'
+                            break
+                        case error.TIMEOUT:
+                            message = '获取位置超时'
+                            break
+                    }
+                    window.showNotification(message, 'error')
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            )
+        },
+
+        // 发布心情
+        async publishMood() {
+            if (!this.newMood.content.trim()) {
+                window.showNotification('请输入心情内容', 'warning')
+                return
+            }
+
+            this.isPublishing = true
+
+            try {
+                const formData = new FormData()
+                formData.append('content', this.newMood.content.trim())
+
+                if (this.newMood.location) {
+                    formData.append('location', this.newMood.location)
+                }
+
+                // 添加可见性选项
+                formData.append('visibility', this.newMood.visibility)
+
+                console.log('开始发布心情，图片数量:', this.newMood.images.length)
+
+                // 收集已上传的图片URL
+                const uploadedImages = []
+
+                // 处理所有图片
+                for (let i = 0; i < this.newMood.images.length; i++) {
+                    const img = this.newMood.images[i]
+
+                    if (img.isUploaded) {
+                        // 已上传的图片，只传URL
+                        uploadedImages.push(img.url)
+                    } else if (img.file) {
+                        // 未上传的图片，传文件
+                        formData.append('images[]', img.file, img.filename || `image_${i}.jpg`)
+                    }
+                }
+
+                // 将已上传的图片URL作为JSON字符串传递
+                if (uploadedImages.length > 0) {
+                    formData.append('uploaded_images', JSON.stringify(uploadedImages))
+                }
+
+                const response = await axios.post('/mood/insertmood', formData, {
+                    headers: {
+                        'Content-Type': 'multipart/form-data'
+                    },
+                    onUploadProgress: (progressEvent) => {
+                        if (progressEvent.lengthComputable) {
+                            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+                            this.uploadProgress = percentCompleted
+                        }
+                    }
+                })
+
+                console.log('发布响应:', response.data)
+
+                if (response.data && response.data.code === 0) {
+                    const newMood = response.data.data.mood || response.data.data
+                    newMood.commentInput = ''
+                    newMood.showCommentInput = false
+                    newMood.comments_count = newMood.comments_count || 0
+                    newMood.likes = newMood.likes || 0
+                    newMood.views = newMood.views || 0
+                    if (!newMood.comments) {
+                        newMood.comments = []
+                    }
+                    this.moods.unshift(newMood)
+
+                    // 清空发布表单
+                    this.newMood = {
+                        content: '',
+                        images: [],
+                        location: '',
+                        commentInput: ''
+                    }
+
+                    this.uploadProgress = 0
+
+                    window.showNotification('发布成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '发布失败')
+                }
+            } catch (error) {
+                console.error('发布心情失败:', error)
+                window.showNotification('发布失败: ' + (error.message || '网络错误'), 'error')
+            } finally {
+                this.isPublishing = false
+                this.uploadProgress = 0
+            }
+        },
+
+        // 点赞/取消点赞
+        async toggleLike(mood) {
+            if (this.isLiking === mood.id) return
+
+            this.isLiking = mood.id
+
+            try {
+                const response = await axios.post(`/mood/insertlike/${mood.id}`)
+
+                if (response.data && response.data.code === 0) {
+                    // 更新心情的点赞状态
+                    const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+                    if (moodIndex !== -1) {
+                        this.moods[moodIndex].likes = response.data.data.likes
+                        this.moods[moodIndex].is_liked = response.data.data.is_liked
+                    }
+                } else {
+                    throw new Error(response.data.message || '操作失败')
+                }
+            } catch (error) {
+                console.error('点赞操作失败:', error)
+                window.showNotification('操作失败: ' + error.message, 'error')
+            } finally {
+                this.isLiking = null
+            }
+        },
+
+        // 切换评论输入框显示
+        toggleCommentInput(mood) {
+            const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+            if (moodIndex !== -1) {
+                this.$set(this.moods[moodIndex], 'showCommentInput', !this.moods[moodIndex].showCommentInput)
+                this.$set(this.moods[moodIndex], 'commentInput', '')
+            }
+        },
+
+        // 添加评论
+        async addComment(mood) {
+            if (!mood.commentInput.trim()) {
+                return
+            }
+
+            try {
+                const response = await axios.post(`/mood/insertcomment/${mood.id}`, {
+                    content: mood.commentInput.trim()
+                })
+
+                if (response.data && response.data.code === 0) {
+                    // 添加评论到心情
+                    const moodIndex = this.moods.findIndex(m => m.id === mood.id)
+                    if (moodIndex !== -1) {
+                        if (!this.moods[moodIndex].comments) {
+                            this.$set(this.moods[moodIndex], 'comments', [])
+                        }
+                        this.moods[moodIndex].comments.push(response.data.data)
+                        this.moods[moodIndex].commentInput = ''
+                        this.moods[moodIndex].showCommentInput = false
+
+                        // 更新评论数量
+                        this.moods[moodIndex].comments_count = (this.moods[moodIndex].comments_count || 0) + 1
+                    }
+
+                    window.showNotification('评论成功', 'success')
+                } else {
+                    throw new Error(response.data.message || '评论失败')
+                }
+            } catch (error) {
+                console.error('添加评论失败:', error)
+                window.showNotification('评论失败: ' + error.message, 'error')
+            }
+        },
+
+        // 预览图片
+        previewImage(imgUrl) {
+            this.previewImage = imgUrl
+        },
+
+        // 格式化时间
+        formatTime(time) {
+            if (!time) return ''
+
+            const date = new Date(time)
+            const now = new Date()
+            const diffMs = now - date
+            const diffMins = Math.floor(diffMs / 60000)
+            const diffHours = Math.floor(diffMs / 3600000)
+            const diffDays = Math.floor(diffMs / 86400000)
+
+            if (diffMins < 1) {
+                return '刚刚'
+            } else if (diffMins < 60) {
+                return `${diffMins}分钟前`
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`
+            } else if (diffDays < 7) {
+                return `${diffDays}天前`
+            } else {
+                return date.toLocaleDateString('zh-CN', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                })
+            }
+        },
+
+        // 切换主题
+        toggleTheme() {
+            this.isDarkMode = !this.isDarkMode
+            localStorage.setItem('mood-theme', this.isDarkMode ? 'dark' : 'light')
+        },
+
+        // 切换可见性菜单
+        toggleVisibilityMenu() {
+            this.showVisibilityMenu = !this.showVisibilityMenu
+        },
+
+        // 选择可见性选项
+        selectVisibility(visibility) {
+            this.newMood.visibility = visibility
+            this.showVisibilityMenu = false
+        },
+
+        // 获取可见性图标
+        getVisibilityIcon(visibility) {
+            const option = this.visibilityOptions.find(opt => opt.value === visibility)
+            return option ? option.icon : 'fas fa-globe'
+        },
+
+        // 获取可见性文本
+        getVisibilityText(visibility) {
+            const option = this.visibilityOptions.find(opt => opt.value === visibility)
+            return option ? option.text : '全部可见'
+        },
+
+    }
+})
+</script>
+
+
+</body>
+</html>
