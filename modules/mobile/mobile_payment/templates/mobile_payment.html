@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>支付</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile_payment.css">
+</head>
+<body>
+<div id="mobilePaymentApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>收银台</h1>
+        </div>
+        <div class="header-right"></div>
+    </header>
+
+    <!-- 加载状态 -->
+    <div v-if="loading" class="loading-container">
+        <div class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+    </div>
+
+    <!-- 支付内容 -->
+    <div v-else-if="order" class="payment-container">
+        <!-- 订单信息 -->
+        <div class="order-info-section">
+            <div class="order-amount">
+                <span class="currency">¥</span>
+                <span class="amount">{{ order.pay_amount }}</span>
+            </div>
+            <div class="order-no">订单号：{{ order.order_no }}</div>
+            <div class="order-time">下单时间：{{ formatTime(order.created_at) }}</div>
+        </div>
+
+        <!-- 支付方式选择 -->
+        <div class="payment-methods-section">
+            <div class="section-title">选择支付方式</div>
+            
+            <div class="payment-method-item" 
+                 :class="{ active: selectedPayType === 'wechat' }"
+                 @click="selectPayType('wechat')">
+                <div class="method-icon wechat">
+                    <i class="fab fa-weixin"></i>
+                </div>
+                <div class="method-info">
+                    <div class="method-name">微信支付</div>
+                    <div class="method-desc">推荐使用微信支付</div>
+                </div>
+                <div class="method-check">
+                    <i class="fas fa-check-circle" v-if="selectedPayType === 'wechat'"></i>
+                    <i class="far fa-circle" v-else></i>
+                </div>
+            </div>
+
+            <div class="payment-method-item" 
+                 :class="{ active: selectedPayType === 'alipay' }"
+                 @click="selectPayType('alipay')">
+                <div class="method-icon alipay">
+                    <i class="fab fa-alipay"></i>
+                </div>
+                <div class="method-info">
+                    <div class="method-name">支付宝</div>
+                    <div class="method-desc">安全快捷的支付方式</div>
+                </div>
+                <div class="method-check">
+                    <i class="fas fa-check-circle" v-if="selectedPayType === 'alipay'"></i>
+                    <i class="far fa-circle" v-else></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 支付按钮 -->
+        <div class="payment-action-section">
+            <button @click="handlePayment" 
+                    :disabled="paying" 
+                    class="btn-pay">
+                <span v-if="!paying">立即支付 ¥{{ order.pay_amount }}</span>
+                <span v-else>
+                    <i class="fas fa-spinner fa-spin"></i>
+                    支付中...
+                </span>
+            </button>
+            <button @click="cancelPayment" class="btn-cancel">
+                取消支付
+            </button>
+        </div>
+
+        <!-- 支付说明 -->
+        <div class="payment-tips">
+            <div class="tips-title">支付说明</div>
+            <ul class="tips-list">
+                <li>请在15分钟内完成支付，超时订单将自动取消</li>
+                <li>支付成功后，系统将自动更新订单状态</li>
+                <li>如有问题请联系客服</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 错误提示 -->
+    <div v-else class="error-container">
+        <div class="error-icon">
+            <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <div class="error-message">{{ errorMessage }}</div>
+        <button @click="goBack" class="btn-back">返回</button>
+    </div>
+</div>
+
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script>
+    const mobilePaymentApp = new Vue({
+        el: '#mobilePaymentApp',
+        data: {
+            loading: true,
+            paying: false,
+            order: null,
+            selectedPayType: 'wechat',
+            errorMessage: '',
+            token: localStorage.getItem('token') || ''
+        },
+        mounted() {
+            this.loadOrderInfo();
+        },
+        methods: {
+            async loadOrderInfo() {
+                try {
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const orderId = urlParams.get('order_id');
+
+                    if (!orderId) {
+                        this.errorMessage = '订单ID不能为空';
+                        this.loading = false;
+                        return;
+                    }
+
+                    const token = localStorage.getItem('token');
+                    if (!token) {
+                        this.errorMessage = '请先登录';
+                        this.loading = false;
+                        setTimeout(() => {
+                            window.location.href = '/mobile/auth/signup';
+                        }, 2000);
+                        return;
+                    }
+
+                    const response = await axios.get('/api/shop/order/' + orderId, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+
+                    if (response.data.code === 0) {
+                        this.order = response.data.data.order;
+                        this.loading = false;
+                    } else {
+                        this.errorMessage = response.data.message || '加载订单信息失败';
+                        this.loading = false;
+                    }
+                } catch (error) {
+                    console.error('加载订单信息失败:', error);
+                    if (error.response && error.response.status === 401) {
+                        this.errorMessage = '请先登录';
+                        setTimeout(() => {
+                            window.location.href = '/mobile/auth/signup';
+                        }, 2000);
+                    } else {
+                        this.errorMessage = '加载订单信息失败';
+                    }
+                    this.loading = false;
+                }
+            },
+
+            selectPayType(payType) {
+                this.selectedPayType = payType;
+            },
+
+            async handlePayment() {
+                if (this.paying) return;
+
+                this.paying = true;
+
+                try {
+                    const response = await axios.post('/mobile/payment/create', {
+                        order_id: this.order.id,
+                        pay_type: this.selectedPayType
+                    }, {
+                        headers: { 'Authorization': `Bearer ${this.token}` }
+                    });
+
+                    if (response.data.code === 0) {
+                        const paymentData = response.data.data;
+                        
+                        if (this.selectedPayType === 'wechat') {
+                            this.callWechatPay(paymentData.pay_info);
+                        } else if (this.selectedPayType === 'alipay') {
+                            this.callAlipay(paymentData.pay_info);
+                        }
+                    } else {
+                        window.showNotification(response.data.message || '创建支付失败', 'error');
+                        this.paying = false;
+                    }
+                } catch (error) {
+                    console.error('创建支付失败:', error);
+                    window.showNotification('创建支付失败', 'error');
+                    this.paying = false;
+                }
+            },
+
+            callWechatPay(payInfo) {
+                if (typeof WeixinJSBridge !== 'undefined') {
+                    WeixinJSBridge.invoke('getBrandWCPayRequest', {
+                        appId: payInfo.appid,
+                        timeStamp: payInfo.timestamp,
+                        nonceStr: payInfo.noncestr,
+                        package: payInfo.package,
+                        signType: 'MD5',
+                        paySign: payInfo.sign
+                    }, (res) => {
+                        this.paying = false;
+                        if (res.err_msg == 'get_brand_wcpay_request:ok') {
+                            window.showNotification('支付成功', 'success');
+                            setTimeout(() => {
+                                this.goBack();
+                            }, 1500);
+                        } else {
+                            window.showNotification('支付失败', 'error');
+                        }
+                    });
+                } else {
+                    window.showNotification('请在微信中打开', 'error');
+                    this.paying = false;
+                }
+            },
+
+            callAlipay(payInfo) {
+                if (typeof AlipayJSBridge !== 'undefined') {
+                    AlipayJSBridge.call('tradePay', {
+                        orderStr: payInfo.order_string
+                    }, (result) => {
+                        this.paying = false;
+                        if (result.resultCode == '9000') {
+                            window.showNotification('支付成功', 'success');
+                            setTimeout(() => {
+                                this.goBack();
+                            }, 1500);
+                        } else {
+                            window.showNotification('支付失败', 'error');
+                        }
+                    });
+                } else {
+                    window.showNotification('请在支付宝中打开', 'error');
+                    this.paying = false;
+                }
+            },
+
+            cancelPayment() {
+                window.confirmDialog('确定要取消支付吗？', () => {
+                    this.goBack();
+                });
+            },
+
+            goBack() {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = '/mobile';
+                }
+            },
+
+            formatTime(timestamp) {
+                if (!timestamp) return '';
+                const date = new Date(timestamp);
+                return date.toLocaleString('zh-CN');
+            }
+        }
+    });
+</script>
+</body>
+</html>
