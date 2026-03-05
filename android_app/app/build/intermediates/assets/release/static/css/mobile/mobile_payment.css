@@ -1,0 +1,327 @@
+.mobile-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.header-left,
+.header-right {
+    width: 80px;
+    display: flex;
+    align-items: center;
+}
+
+.header-center {
+    flex: 1;
+    text-align: center;
+}
+
+.header-center h1 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.header-back-btn {
+    color: white;
+    font-size: 20px;
+    padding: 8px;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.header-btn {
+    color: white;
+    font-size: 18px;
+    padding: 8px;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.loading-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding-top: 56px;
+}
+
+.loading {
+    text-align: center;
+    color: #999;
+}
+
+.loading i {
+    font-size: 32px;
+    margin-bottom: 12px;
+    color: #667eea;
+}
+
+.loading p {
+    font-size: 14px;
+}
+
+.payment-container {
+    padding-top: 56px;
+    min-height: 100vh;
+    background: #f5f5f5;
+}
+
+.order-info-section {
+    background: white;
+    padding: 32px 20px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.order-amount {
+    margin-bottom: 16px;
+}
+
+.order-amount .currency {
+    font-size: 24px;
+    color: #333;
+    font-weight: 500;
+}
+
+.order-amount .amount {
+    font-size: 48px;
+    color: #333;
+    font-weight: 700;
+}
+
+.order-no {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 8px;
+}
+
+.order-time {
+    font-size: 12px;
+    color: #999;
+}
+
+.payment-methods-section {
+    background: white;
+    padding: 20px;
+    margin-bottom: 12px;
+}
+
+.section-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 16px;
+}
+
+.payment-method-item {
+    display: flex;
+    align-items: center;
+    padding: 16px;
+    border: 2px solid #f0f0f0;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.payment-method-item:last-child {
+    margin-bottom: 0;
+}
+
+.payment-method-item.active {
+    border-color: #667eea;
+    background: rgba(102, 126, 234, 0.05);
+}
+
+.payment-method-item:active {
+    transform: scale(0.98);
+}
+
+.method-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.method-icon.wechat {
+    background: #07c160;
+    color: white;
+    font-size: 24px;
+}
+
+.method-icon.alipay {
+    background: #1677ff;
+    color: white;
+    font-size: 24px;
+}
+
+.method-info {
+    flex: 1;
+}
+
+.method-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 4px;
+}
+
+.method-desc {
+    font-size: 12px;
+    color: #999;
+}
+
+.method-check {
+    font-size: 20px;
+    color: #667eea;
+}
+
+.method-check .far {
+    color: #ddd;
+}
+
+.payment-action-section {
+    padding: 20px;
+}
+
+.btn-pay {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    transition: all 0.3s ease;
+}
+
+.btn-pay:active {
+    opacity: 0.8;
+    transform: scale(0.98);
+}
+
+.btn-pay:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-cancel {
+    width: 100%;
+    padding: 16px;
+    background: #f5f5f5;
+    color: #666;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.btn-cancel:active {
+    background: #e8e8e8;
+    transform: scale(0.98);
+}
+
+.payment-tips {
+    background: white;
+    padding: 20px;
+    margin: 0 12px 20px;
+    border-radius: 12px;
+}
+
+.tips-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+}
+
+.tips-list {
+    padding-left: 20px;
+}
+
+.tips-list li {
+    font-size: 12px;
+    color: #666;
+    margin-bottom: 8px;
+    position: relative;
+}
+
+.tips-list li::before {
+    content: '•';
+    position: absolute;
+    left: -12px;
+    color: #667eea;
+}
+
+.error-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+    padding-top: 56px;
+}
+
+.error-icon {
+    font-size: 64px;
+    color: #ff4d4f;
+    margin-bottom: 20px;
+}
+
+.error-message {
+    font-size: 16px;
+    color: #666;
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+.btn-back {
+    padding: 12px 32px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.btn-back:active {
+    opacity: 0.8;
+    transform: scale(0.98);
+}
+
+@media (max-width: 375px) {
+    .order-amount .amount {
+        font-size: 40px;
+    }
+    
+    .payment-method-item {
+        padding: 12px;
+    }
+    
+    .method-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
+}

@@ -1,0 +1,617 @@
+"""
+机器人用户服务层
+"""
+import random
+import datetime
+import time
+from flask_bcrypt import Bcrypt
+from config.database import BaseMySql
+from modules.shared.robot_users.robot_users_models import RobotUsersModel
+from modules.shared.ai_robot.ai_robot_services import AIRobotService
+
+
+class RobotUsersService:
+    """机器人用户业务逻辑服务"""
+
+    def __init__(self):
+        self.robot_users_model = RobotUsersModel()
+        self.db = BaseMySql()
+        self.bcrypt = Bcrypt()
+
+    def format_response(self, data=None, message='success', has_more=False):
+        """格式化响应"""
+        return {
+            'code': 0,
+            'message': message,
+            'data': data,
+            'has_more': has_more
+        }
+
+    def format_error(self, code, message):
+        """格式化错误响应"""
+        return {
+            'code': code,
+            'message': message,
+            'data': None
+        }
+
+    def create_robot_users(self, count=10):
+        """创建机器人用户"""
+        created_robots = []
+        
+        first_names = ['小明', '小红', '阿强', '小美', '老王', '小李', '小张', '阿华', '小陈', '阿明', 
+                     '小刘', '小黄', '小赵', '小周', '小吴', '小郑', '小孙', '小林', '小何', '小高', '小马',
+                     '阿杰', '小娜', '小波', '小芳', '阿军', '小燕', '小刚', '小娟', '阿伟', '小敏',
+                     '小辉', '小婷', '阿勇', '小丽', '小涛', '小霞', '阿超', '小慧', '小鹏', '小云']
+        
+        last_names = ['伟', '芳', '娜', '杰', '强', '敏', '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云',
+                    '明', '红', '华', '波', '军', '燕', '刚', '娟', '伟', '芳', '娜', '杰', '强', '敏', '辉', '婷']
+        
+        personalities = ['friendly', 'humorous', 'quiet', 'active', 'thoughtful', 'outgoing', 'calm', 'energetic', 
+                     'creative', 'practical', 'optimistic', 'sincere', 'gentle', 'confident', 'humble']
+        
+        professions = {
+            'programmer': {
+                'name': '程序员',
+                'prompt': '你是一名程序员，请分享一些关于编程、技术、代码、软件开发、技术学习、程序员生活等相关的内容，不要太正式，要自然一些，像在朋友圈分享一样'
+            },
+            'designer': {
+                'name': '设计师',
+                'prompt': '你是一名设计师，请分享一些关于设计、创意、美学、设计灵感、设计工具、设计师日常等相关的内容，要自然有趣'
+            },
+            'teacher': {
+                'name': '教师',
+                'prompt': '你是一名教师，请分享一些关于教育、教学、学生、学习心得、教师生活、校园趣事等相关的内容，要温暖有趣'
+            },
+            'doctor': {
+                'name': '医生',
+                'prompt': '你是一名医生，请分享一些关于健康、医疗、医学知识、医生日常、医患故事等相关的内容，要专业但亲切'
+            },
+            'chef': {
+                'name': '厨师',
+                'prompt': '你是一名厨师，请分享一些关于美食、烹饪、菜谱、食材、厨房技巧、美食文化等相关的内容，要诱人有趣'
+            },
+            'photographer': {
+                'name': '摄影师',
+                'prompt': '你是一名摄影师，请分享一些关于摄影技巧、照片作品、拍摄经历、光影美学、摄影器材等相关的内容，要有艺术感'
+            },
+            'writer': {
+                'name': '作家',
+                'prompt': '你是一名作家，请分享一些关于写作、阅读、文学创作、灵感、书籍推荐等相关的内容，要有文采'
+            },
+            'athlete': {
+                'name': '运动员',
+                'prompt': '你是一名运动员，请分享一些关于运动、健身、训练、比赛、体育精神、健康生活等相关的内容，要充满活力'
+            },
+            'musician': {
+                'name': '音乐人',
+                'prompt': '你是一名音乐人，请分享一些关于音乐创作、乐器、演出、音乐欣赏、音乐文化等相关的内容，要有音乐感'
+            },
+            'traveler': {
+                'name': '旅行者',
+                'prompt': '你是一名旅行者，请分享一些关于旅行经历、风景、美食、文化、旅行攻略等相关的内容，要让人向往'
+            }
+        }
+        
+        bios = [
+            '热爱生活，喜欢分享美好瞬间',
+            '喜欢摄影和旅行，记录生活中的点点滴滴',
+            '美食爱好者，喜欢探索各种美味',
+            '运动达人，享受健康生活',
+            '文艺青年，喜欢阅读和写作',
+            '技术控，对新鲜事物充满好奇',
+            '音乐发烧友，喜欢分享好音乐',
+            '电影爱好者，喜欢评论和推荐',
+            '户外运动爱好者，喜欢徒步和露营',
+            '宠物爱好者，家里有可爱的猫咪',
+            '园艺爱好者，喜欢种植花草',
+            '烹饪达人，喜欢尝试新菜谱',
+            '健身达人，坚持锻炼身体',
+            '游戏玩家，喜欢分享游戏心得',
+            '时尚达人，关注流行趋势',
+            '读书爱好者，喜欢分享读书笔记',
+            '摄影爱好者，喜欢拍风景和人像',
+            '旅行爱好者，喜欢探索世界',
+            '美食博主，喜欢分享食谱'
+        ]
+        
+        for i in range(count):
+            first_name = random.choice(first_names)
+            last_name = random.choice(last_names)
+            username = f'{first_name}{last_name}'
+            email = f'{username.lower()}@example.com'
+            password = 'robot123456'
+            
+            profession_key = random.choice(list(professions.keys()))
+            profession_name = professions[profession_key]['name']
+            
+            hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
+            
+            user_data = {
+                'username': username,
+                'email': email,
+                'password_hash': hashed_password,
+                'avatar': f'https://picsum.photos/50',
+                'bio': random.choice(bios),
+                'location': random.choice(['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '南京', '重庆', '苏州', '天津', '青岛', '大连', '厦门', '长沙', '郑州']),
+                'gender': random.choice([0, 1, 2]),
+                'created_at': datetime.datetime.now(),
+                'updated_at': datetime.datetime.now()
+            }
+            
+            user_id = self.db.insert('users', user_data)
+            
+            if user_id:
+                avatar_url = f'https://picsum.photos/{user_id}'
+                self.db.update('users', {'avatar': avatar_url}, where='id = %s', where_params=(user_id,))
+            
+            robot_config_data = {
+                'robot_id': user_id,
+                'robot_name': f'{first_name}',
+                'personality': random.choice(personalities),
+                'profession': profession_key,
+                'activity_level': random.choice(['low', 'medium', 'high']),
+                'daily_post_limit': random.randint(3, 5),
+                'daily_like_limit': random.randint(15, 25),
+                'daily_comment_limit': random.randint(8, 12),
+                'daily_follow_limit': random.randint(10, 20),
+                'status': 'active'
+            }
+            
+            self.robot_users_model.create_robot_config(robot_config_data)
+            
+            created_robots.append({
+                'user_id': user_id,
+                'username': username,
+                'email': email,
+                'password': password
+            })
+        
+        return self.format_response(
+            message=f'成功创建{count}个机器人用户',
+            data={'robots': created_robots}
+        )
+
+    def get_daily_post_count(self, robot_id):
+        """获取今日发动态数量"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_id, today)
+        return stats['posts_count'] if stats else 0
+
+    def get_daily_like_count(self, robot_id):
+        """获取今日点赞数量"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_id, today)
+        return stats['likes_count'] if stats else 0
+
+    def get_daily_comment_count(self, robot_id):
+        """获取今日评论数量"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_id, today)
+        return stats['comments_count'] if stats else 0
+
+    def can_post_today(self, robot_config):
+        """检查今天是否还能发动态"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_config['robot_id'], today)
+        current_count = stats['posts_count'] if stats else 0
+        return current_count < robot_config['daily_post_limit']
+
+    def can_like_today(self, robot_config):
+        """检查今天是否还能点赞"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_config['robot_id'], today)
+        current_count = stats['likes_count'] if stats else 0
+        return current_count < robot_config['daily_like_limit']
+
+    def can_comment_today(self, robot_config):
+        """检查今天是否还能评论"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_config['robot_id'], today)
+        current_count = stats['comments_count'] if stats else 0
+        return current_count < robot_config['daily_comment_limit']
+
+    def can_follow_today(self, robot_config):
+        """检查今天是否还能关注"""
+        today = datetime.datetime.now().date()
+        stats = self.robot_users_model.get_daily_stats(robot_config['robot_id'], today)
+        current_count = stats['follows_count'] if stats else 0
+        return current_count < robot_config['daily_follow_limit']
+
+    def post_mood(self, robot_config, api_key):
+        """发布动态"""
+        if not self.can_post_today(robot_config):
+            return {'success': False, 'message': '今日发动态数量已达上限'}
+        
+        ai_service = AIRobotService()
+        
+        try:
+            profession = robot_config.get('profession', 'general')
+            generation_result = ai_service.generate_professional_content(api_key, profession)
+            
+            if not generation_result['success']:
+                self.robot_users_model.log_activity(
+                    robot_config['id'],
+                    'post',
+                    content='',
+                    status='failed',
+                    error_message=generation_result.get('error')
+                )
+                return {'success': False, 'message': f'生成内容失败: {generation_result.get("error")}'}
+            
+            mood_data = {
+                'user_id': robot_config['robot_id'],
+                'content': generation_result['content'],
+                'created_at': datetime.datetime.now(),
+                'updated_at': datetime.datetime.now()
+            }
+            
+            mood_id = self.db.insert('mood', mood_data)
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'posts_count'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'post',
+                target_id=mood_id,
+                content=generation_result['content'],
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_post_time(robot_config['robot_id'])
+            
+            return {
+                'success': True,
+                'mood_id': mood_id,
+                'content': generation_result['content'],
+                'message': '动态发布成功'
+            }
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'post',
+                content='',
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'发布动态失败: {str(e)}'}
+
+    def like_mood(self, robot_config, mood_id):
+        """点赞动态"""
+        if not self.can_like_today(robot_config):
+            return {'success': False, 'message': '今日点赞数量已达上限'}
+        
+        mood = self.db.select_one('mood', where='id = %s', where_params=(mood_id,))
+        if not mood:
+            return {'success': False, 'message': '动态不存在'}
+        
+        if mood['user_id'] == robot_config['robot_id']:
+            return {'success': False, 'message': '不能给自己的动态点赞'}
+        
+        existing_like = self.db.select_one(
+            'mood_likes',
+            where='mood_id = %s AND user_id = %s',
+            where_params=(mood_id, robot_config['robot_id'])
+        )
+        
+        if existing_like:
+            return {'success': False, 'message': '已经点赞过了'}
+        
+        try:
+            self.db.insert(
+                'mood_likes',
+                {
+                    'mood_id': mood_id,
+                    'user_id': robot_config['robot_id'],
+                    'created_at': datetime.datetime.now()
+                }
+            )
+            
+            self.db.increment('mood', 'likes', where='id = %s', where_params=(mood_id,))
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'likes_count'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'like',
+                target_id=mood_id,
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_like_time(robot_config['robot_id'])
+            
+            return {'success': True, 'message': '点赞成功'}
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'like',
+                target_id=mood_id,
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'点赞失败: {str(e)}'}
+
+    def comment_mood(self, robot_config, mood_id, content):
+        """评论动态"""
+        if not self.can_comment_today(robot_config):
+            return {'success': False, 'message': '今日评论数量已达上限'}
+        
+        mood = self.db.select_one('mood', where='id = %s', where_params=(mood_id,))
+        if not mood:
+            return {'success': False, 'message': '动态不存在'}
+        
+        if mood['user_id'] == robot_config['robot_id']:
+            return {'success': False, 'message': '不能给自己的动态评论'}
+        
+        try:
+            comment_data = {
+                'mood_id': mood_id,
+                'user_id': robot_config['robot_id'],
+                'content': content,
+                'created_at': datetime.datetime.now()
+            }
+            
+            comment_id = self.db.insert('mood_comments', comment_data)
+            self.db.increment('mood', 'comments', where='id = %s', where_params=(mood_id,))
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'comments_count'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'comment',
+                target_id=mood_id,
+                content=content,
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_comment_time(robot_config['robot_id'])
+            
+            return {'success': True, 'comment_id': comment_id, 'message': '评论成功'}
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'comment',
+                target_id=mood_id,
+                content=content,
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'评论失败: {str(e)}'}
+
+    def follow_user(self, robot_config, target_user_id):
+        """关注用户"""
+        if not self.can_follow_today(robot_config):
+            return {'success': False, 'message': '今日关注数量已达上限'}
+        
+        if robot_config['robot_id'] == target_user_id:
+            return {'success': False, 'message': '不能关注自己'}
+        
+        existing = self.db.select_one(
+            'user_follows',
+            where='user_id = %s AND following_id = %s',
+            where_params=(robot_config['robot_id'], target_user_id)
+        )
+        
+        if existing:
+            return {'success': False, 'message': '已经关注过了'}
+        
+        try:
+            follow_data = {
+                'user_id': robot_config['robot_id'],
+                'following_id': target_user_id,
+                'created_at': datetime.datetime.now()
+            }
+            
+            self.db.insert('user_follows', follow_data)
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'follows_count'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'follow',
+                target_id=target_user_id,
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_follow_time(robot_config['robot_id'])
+            
+            return {'success': True, 'message': '关注成功'}
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'follow',
+                target_id=target_user_id,
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'关注失败: {str(e)}'}
+
+    def send_friend_request(self, robot_config, target_user_id):
+        """发送好友请求"""
+        if robot_config['robot_id'] == target_user_id:
+            return {'success': False, 'message': '不能添加自己为好友'}
+        
+        existing = self.db.select_one(
+            'user_friends',
+            where='(user_id = %s AND friend_id = %s) OR (user_id = %s AND friend_id = %s)',
+            where_params=(robot_config['robot_id'], target_user_id, target_user_id, robot_config['robot_id'])
+        )
+        
+        if existing:
+            return {'success': False, 'message': '已经是好友或已发送请求'}
+        
+        try:
+            self.db.insert(
+                'user_friends',
+                {
+                    'user_id': robot_config['robot_id'],
+                    'friend_id': target_user_id,
+                    'status': 'pending',
+                    'message': '你好，想和你成为好友',
+                    'created_at': datetime.datetime.now()
+                }
+            )
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'friends_added'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'add_friend',
+                target_id=target_user_id,
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_friend_action_time(robot_config['robot_id'])
+            
+            return {'success': True, 'message': '好友请求已发送'}
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'add_friend',
+                target_id=target_user_id,
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'发送好友请求失败: {str(e)}'}
+
+    def accept_friend_request(self, robot_config, request_id):
+        """接受好友请求"""
+        request = self.db.select_one(
+            'user_friends',
+            where='id = %s AND friend_id = %s AND status = %s',
+            where_params=(request_id, robot_config['robot_id'], 'pending')
+        )
+        
+        if not request:
+            return {'success': False, 'message': '好友请求不存在'}
+        
+        try:
+            self.db.update(
+                'user_friends',
+                {'status': 'accepted'},
+                where='id = %s',
+                where_params=(request_id,)
+            )
+            
+            today = datetime.datetime.now().date()
+            self.robot_users_model.increment_daily_stat(
+                robot_config['robot_id'],
+                today,
+                'friends_accepted'
+            )
+            
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'accept_friend',
+                target_id=request['user_id'],
+                status='success'
+            )
+            
+            self.robot_users_model.update_last_friend_action_time(robot_config['robot_id'])
+            
+            return {'success': True, 'message': '好友请求已接受'}
+            
+        except Exception as e:
+            self.robot_users_model.log_activity(
+                robot_config['id'],
+                'accept_friend',
+                target_id=request['user_id'],
+                status='failed',
+                error_message=str(e)
+            )
+            return {'success': False, 'message': f'接受好友请求失败: {str(e)}'}
+
+    def get_all_users(self):
+        """获取所有用户"""
+        return self.db.query('SELECT id, username, avatar FROM users WHERE id > 0 LIMIT 100')
+
+    def get_random_mood(self, exclude_user_id=None):
+        """获取随机动态"""
+        query = 'SELECT * FROM mood'
+        params = []
+        
+        if exclude_user_id:
+            query += ' WHERE user_id != %s'
+            params.append(exclude_user_id)
+        
+        query += ' ORDER BY RAND() LIMIT 1'
+        
+        return self.db.query_one(query, tuple(params))
+
+    def get_recent_moods(self, limit=10, exclude_user_id=None):
+        """获取最近的动态"""
+        query = 'SELECT * FROM mood'
+        params = []
+        
+        if exclude_user_id:
+            query += ' WHERE user_id != %s'
+            params.append(exclude_user_id)
+        
+        query += ' ORDER BY created_at DESC LIMIT %s'
+        params.append(limit)
+        
+        return self.db.query(query, tuple(params))
+
+    def get_pending_friend_requests(self, robot_user_id):
+        """获取待处理的好友请求"""
+        return self.db.select(
+            'user_friends',
+            where='friend_id = %s AND status = %s',
+            where_params=(robot_user_id, 'pending'),
+            order_by='created_at DESC'
+        )
+
+    def get_comment_templates(self):
+        """获取评论模板"""
+        return [
+            '说得真好！',
+            '完全赞同你的观点',
+            '这个想法很棒',
+            '非常有道理',
+            '学到了很多',
+            '太有共鸣了',
+            '写得真好',
+            '感谢分享',
+            '支持你！',
+            '继续加油',
+            '这个观点很有意思',
+            '深有同感',
+            '说得对',
+            '好文！',
+            '受教了',
+            '非常有帮助',
+            '说出了我的心声',
+            '赞同',
+            '很有道理',
+            '继续努力'
+        ]
