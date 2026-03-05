@@ -49,6 +49,8 @@ class MobileMoodService:
         for mood in moods:
             likes_count = self.mobile_mood_model.get_likes_count(mood['id'])
             mood['likes_count'] = likes_count
+            comments_count = self.mobile_mood_model.get_comments_count(mood['id'])
+            mood['comments_count'] = comments_count
 
             if current_user_id:
                 like = self.mobile_mood_model.check_like(mood['id'], current_user_id)
@@ -86,6 +88,8 @@ class MobileMoodService:
 
         likes_count = self.mobile_mood_model.get_likes_count(mood_id)
         mood['likes_count'] = likes_count
+        comments_count = self.mobile_mood_model.get_comments_count(mood_id)
+        mood['comments_count'] = comments_count
 
         if user_id:
             like = self.mobile_mood_model.check_like(mood_id, user_id)
@@ -198,6 +202,22 @@ class MobileMoodService:
             return self.format_error(400, '已经点赞过了')
 
         self.mobile_mood_model.like_mood(mood_id, user_id)
+        
+        if mood.get('user_id') != user_id:
+            sender = self.db.select_one('users', fields=['username'], where='id = %s', where_params=(user_id,))
+            sender_name = sender.get('username', '用户') if sender else '用户'
+            message_data = {
+                'sender_id': user_id,
+                'receiver_id': mood['user_id'],
+                'subject': '点赞通知',
+                'content': f'{sender_name}点赞了你的动态',
+                'is_read': 0,
+                'is_deleted_by_sender': 0,
+                'is_deleted_by_receiver': 0,
+                'created_at': datetime.datetime.now()
+            }
+            self.db.insert('messages', message_data)
+        
         return self.format_response(message='点赞成功')
 
     def unlike_mood(self, user_id, mood_id):
@@ -209,7 +229,7 @@ class MobileMoodService:
         self.mobile_mood_model.unlike_mood(mood_id, user_id)
         return self.format_response(message='取消点赞成功')
 
-    def get_comments(self, mood_id, page=1, page_size=10):
+    def get_comments(self, mood_id, page=1, page_size=10, user_id=None):
         """获取评论列表"""
         offset = (page - 1) * page_size
         comments = self.mobile_mood_model.get_comments(mood_id, page_size, offset)
@@ -219,11 +239,19 @@ class MobileMoodService:
             if comment.get('created_at'):
                 if hasattr(comment['created_at'], 'strftime'):
                     comment['created_at'] = comment['created_at'].strftime('%Y-%m-%d %H:%M:%S')
+            
+            if user_id:
+                comment['is_liked'] = bool(self.mobile_mood_model.check_comment_like(comment['id'], user_id))
+            else:
+                comment['is_liked'] = False
+            
+            comment['likes'] = self.mobile_mood_model.get_comment_likes_count(comment['id'])
 
         has_more = len(comments) == page_size and (page * page_size) < total
 
         return self.format_response(data={
             'comments': comments,
+            'comments_count': total,
             'has_more': has_more,
             'total': total
         })
@@ -260,6 +288,20 @@ class MobileMoodService:
         if comment and comment.get('created_at'):
             if hasattr(comment['created_at'], 'strftime'):
                 comment['created_at'] = comment['created_at'].strftime('%Y-%m-%d %H:%M:%S')
+
+        if mood.get('user_id') != user_id:
+            sender_name = comment.get('username', '用户') if comment else '用户'
+            message_data = {
+                'sender_id': user_id,
+                'receiver_id': mood['user_id'],
+                'subject': '评论通知',
+                'content': f'{sender_name}评论了你的动态：{content.strip()[:50]}{"..." if len(content.strip()) > 50 else ""}',
+                'is_read': 0,
+                'is_deleted_by_sender': 0,
+                'is_deleted_by_receiver': 0,
+                'created_at': datetime.datetime.now()
+            }
+            self.db.insert('messages', message_data)
 
         return self.format_response(data=comment, message='评论成功')
 

@@ -560,6 +560,7 @@ new Vue({
                 const result = await response.json();
                 if (result.code === 0) {
                     mood.comments = result.data.comments || [];
+                    mood.comments_count = result.data.comments_count || result.data.total || 0;
                 }
             } catch (error) {
                 console.error('加载评论失败:', error);

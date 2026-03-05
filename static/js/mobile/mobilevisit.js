@@ -17,6 +17,8 @@ new Vue({
         hasMore: false,
         currentPage: 1,
         isFollowing: false,
+        friendStatus: 'none',
+        isFriend: false,
 
         showImagePreview: false,
         showMessageModal: false,
@@ -76,6 +78,8 @@ new Vue({
                         following_count: userResult.data.following_count || 0
                     };
                     this.isFollowing = userResult.data.is_following || false;
+                    this.friendStatus = userResult.data.friend_status || 'none';
+                    this.isFriend = userResult.data.is_friend || false;
                 }
 
                 if (moodsResult.code === 0) {
@@ -129,6 +133,33 @@ new Vue({
             }
         },
 
+        async sendFriendRequest() {
+            try {
+                const response = await fetch('/mobile/friends/insertfriendrequest', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${this.token}`
+                    },
+                    body: JSON.stringify({
+                        friend_id: this.userId,
+                        message: ''
+                    })
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    this.friendStatus = 'pending';
+                    window.showNotification('好友请求已发送', 'success');
+                } else {
+                    window.showNotification(result.message || '发送失败', 'error');
+                }
+            } catch (error) {
+                console.error('发送好友请求失败:', error);
+                window.showNotification('发送失败', 'error');
+            }
+        },
+
         formatTime(timeString) {
             if (!timeString) return '';
             const date = new Date(timeString);
@@ -179,8 +210,10 @@ new Vue({
 
         showComments(mood) {
             mood.showComments = !mood.showComments;
-            if (mood.showComments && (!mood.comments || mood.comments.length === 0)) {
-                this.loadComments(mood);
+            if (mood.showComments) {
+                if (!mood.comments || mood.comments.length === 0) {
+                    this.loadComments(mood);
+                }
             }
         },
 
@@ -195,6 +228,7 @@ new Vue({
                 const result = await response.json();
                 if (result.code === 0) {
                     mood.comments = result.data.comments || [];
+                    mood.comments_count = result.data.comments_count || result.data.total || 0;
                 }
             } catch (error) {
                 console.error('加载评论失败:', error);

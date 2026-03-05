@@ -56,10 +56,16 @@
                     <i v-if="user.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
                 </h2>
                 <p class="profile-email">{{ user.email || '' }}</p>
-                <button v-if="!isCurrentUser" @click="toggleFollow" class="follow-btn" :class="{ following: isFollowing }">
-                    <i :class="isFollowing ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
-                    {{ isFollowing ? '已关注' : '关注' }}
-                </button>
+                <div class="profile-buttons" v-if="!isCurrentUser">
+                    <button @click="toggleFollow" class="follow-btn" :class="{ following: isFollowing }">
+                        <i :class="isFollowing ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
+                        {{ isFollowing ? '已关注' : '关注' }}
+                    </button>
+                    <button @click="handleFriendAction" class="friend-btn" :class="getFriendButtonClass()">
+                        <i :class="getFriendButtonIcon()"></i>
+                        {{ getFriendButtonText() }}
+                    </button>
+                </div>
             </div>
         </div>
 

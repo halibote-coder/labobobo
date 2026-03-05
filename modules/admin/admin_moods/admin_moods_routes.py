@@ -1,5 +1,5 @@
 """
-管理员动态管理模块路由
+管理员心情管理模块路由
 """
 import datetime
 from flask import Blueprint, request, jsonify, render_template
@@ -12,7 +12,7 @@ db = BaseMySql()
 
 @bp.route('/')
 def index():
-    """动态管理页面"""
+    """心情管理页面"""
     return render_template('moods.html')
 
 
@@ -33,7 +33,8 @@ def get_moods():
 
         if search:
             where_conditions.append('(content LIKE %s OR tags LIKE %s)')
-            where_params.extend([f'%{search}%', f'%{search}%'])
+            search_pattern = f'%{search}%'
+            where_params.extend([search_pattern, search_pattern])
 
         if visibility:
             where_conditions.append('visibility = %s')
@@ -43,13 +44,12 @@ def get_moods():
 
         total = db.count('mood', where=where_clause, where_params=tuple(where_params) if where_params else None)
 
-        where_params.extend([page_size, offset])
         moods = db.select_join(
             table='mood m',
             joins=[{'table': 'users u', 'on': 'm.user_id = u.id', 'type': 'LEFT'}],
             fields='m.*, u.username, u.email',
             where=where_clause,
-            where_params=tuple(where_params),
+            where_params=tuple(where_params) if where_params else None,
             order_by='m.created_at DESC',
             limit=page_size,
             offset=offset
@@ -68,14 +68,14 @@ def get_moods():
     except Exception as e:
         return jsonify({
             'code': 500,
-            'message': f'获取动态列表失败: {str(e)}'
+            'message': f'获取心情列表失败: {str(e)}'
         }), 500
 
 
 @bp.route('/', methods=['POST'])
 @admin_required
 def create_mood():
-    """创建动态"""
+    """创建心情"""
     try:
         data = request.get_json()
 
@@ -103,9 +103,6 @@ def create_mood():
             'mood_type': mood_type,
             'visibility': visibility,
             'tags': tags,
-            'views': 0,
-            'likes': 0,
-            'comments': 0,
             'created_at': datetime.datetime.now()
         }
 
@@ -119,14 +116,14 @@ def create_mood():
     except Exception as e:
         return jsonify({
             'code': 500,
-            'message': f'创建动态失败: {str(e)}'
+            'message': f'创建心情失败: {str(e)}'
         }), 500
 
 
 @bp.route('/<int:mood_id>', methods=['GET'])
 @admin_required
 def get_mood(mood_id):
-    """获取单个动态详情"""
+    """获取单个心情详情"""
     try:
         mood = db.select_join_one(
             table='mood m',
@@ -139,10 +136,8 @@ def get_mood(mood_id):
         if not mood:
             return jsonify({
                 'code': 404,
-                'message': '动态不存在'
+                'message': '心情不存在'
             }), 404
-
-        db.increment('mood', 'views', where='id = %s', where_params=(mood_id,))
 
         return jsonify({
             'code': 0,
@@ -152,19 +147,19 @@ def get_mood(mood_id):
     except Exception as e:
         return jsonify({
             'code': 500,
-            'message': f'获取动态详情失败: {str(e)}'
+            'message': f'获取心情详情失败: {str(e)}'
         }), 500
 
 
 @bp.route('/<int:mood_id>', methods=['PUT'])
 @admin_required
 def update_mood(mood_id):
-    """更新动态"""
+    """更新心情"""
     try:
         data = request.get_json()
 
         update_data = {}
-        for field in ['content', 'visibility', 'status']:
+        for field in ['content', 'mood_type', 'visibility', 'tags']:
             if field in data:
                 update_data[field] = data[field]
 
@@ -179,14 +174,14 @@ def update_mood(mood_id):
     except Exception as e:
         return jsonify({
             'code': 500,
-            'message': f'更新动态失败: {str(e)}'
+            'message': f'更新心情失败: {str(e)}'
         }), 500
 
 
 @bp.route('/<int:mood_id>', methods=['DELETE'])
 @admin_required
 def delete_mood(mood_id):
-    """删除动态"""
+    """删除心情"""
     try:
         db.delete_one('mood', where='id = %s', where_params=(mood_id,))
         return jsonify({
@@ -196,5 +191,5 @@ def delete_mood(mood_id):
     except Exception as e:
         return jsonify({
             'code': 500,
-            'message': f'删除动态失败: {str(e)}'
+            'message': f'删除心情失败: {str(e)}'
         }), 500

@@ -55,7 +55,6 @@
                     <i v-if="user.member_level === 'platinum'" class="fas fa-crown member-badge-small platinum"></i>
                     <i v-if="user.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
                 </h2>
-                <p class="profile-email">{{ user.email || '' }}</p>
                 <button v-if="!isCurrentUser" @click="toggleFollow" class="follow-btn" :class="{ following: isFollowing }">
                     <i :class="isFollowing ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
                     {{ isFollowing ? '已关注' : '关注' }}
@@ -89,120 +88,53 @@
             </div>
         </div>
 
-        <!-- 动态列表 -->
-        <div class="profile-moods">
-            <h3>TA的动态</h3>
-            <div v-if="loading" class="loading-state">
-                <i class="fas fa-spinner fa-spin"></i>
-                <p>加载中...</p>
-            </div>
-
-            <div v-else-if="moods.length === 0" class="empty-state">
-                <i class="fas fa-inbox"></i>
-                <p>暂无动态</p>
-            </div>
-
-            <div v-else>
-                <div v-for="mood in moods" 
-                     :key="mood.id" 
-                     class="mood-item">
-                    
-                    <div class="mood-header">
-                        <img :src="mood.avatar || 'https://picsum.photos/50'" 
-                             :alt="mood.username" 
-                             class="user-avatar">
-                        <div class="user-info">
-                            <div class="username">{{ mood.username }}</div>
-                            <div class="time">{{ formatTime(mood.created_at) }}</div>
-                        </div>
-                    </div>
-
-                    <div class="mood-content">
-                        <p>{{ mood.content }}</p>
-                        <div v-if="mood.location" class="location">
-                            <i class="fas fa-map-marker-alt"></i>
-                            {{ mood.location }}
-                        </div>
-                    </div>
-
-                    <div v-if="mood.images && mood.images.length > 0" class="mood-images" :class="'grid-' + mood.images.length">
-                        <div v-for="(image, index) in mood.images" 
-                             :key="index" 
-                             class="image-item"
-                             @click="previewImage(mood.images, index)">
-                            <img :src="image" :alt="`图片${index + 1}`">
-                        </div>
-                    </div>
-
-                    <div class="mood-actions">
-                        <div class="action-item" @click="toggleLike(mood)">
-                            <i :class="mood.is_liked ? 'fas fa-heart' : 'far fa-heart'" 
-                               :class="{ liked: mood.is_liked }"></i>
-                            <span>{{ mood.likes_count || 0 }}</span>
-                        </div>
-                        <div class="action-item" @click="showComments(mood)">
-                            <i class="far fa-comment"></i>
-                            <span>{{ mood.comments_count || 0 }}</span>
-                        </div>
-                        <div class="action-item">
-                            <i class="far fa-eye"></i>
-                            <span>{{ mood.views || 0 }}</span>
-                        </div>
-                    </div>
-
-                    <!-- 评论列表 -->
-                    <div v-if="mood.showComments && mood.comments && mood.comments.length > 0" class="comments-list">
-                        <div v-for="comment in mood.comments" 
-                             :key="comment.id" 
-                             class="comment-item">
-                            <img :src="comment.avatar || 'https://picsum.photos/30'" 
-                                 :alt="comment.username" 
-                                 class="comment-avatar">
-                            <div class="comment-content">
-                                <div class="comment-header">
-                                    <span class="comment-username">{{ comment.username }}</span>
-                                    <span class="comment-time">{{ formatTime(comment.created_at) }}</span>
-                                </div>
-                                <p class="comment-text">{{ comment.content }}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 评论输入框 -->
-                    <div v-if="mood.showComments" class="comment-input-wrapper">
-                        <input type="text" 
-                               v-model="mood.newComment" 
-                               placeholder="写评论..."
-                               @keyup.enter="addComment(mood)"
-                               class="comment-input">
-                        <button @click="addComment(mood)" class="comment-send">
-                            <i class="fas fa-paper-plane"></i>
-                        </button>
-                    </div>
+        <div class="profile-menu" v-if="isCurrentUser">
+            <div class="menu-item" @click="goToProfileEdit">
+                <div class="menu-item-content">
+                    <i class="fas fa-user"></i>
+                    <span>个人资料</span>
                 </div>
-
-                <!-- 加载更多 -->
-                <div v-if="loadingMore" class="loading-more">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <span>加载中...</span>
+                <i class="fas fa-chevron-right menu-arrow"></i>
+            </div>
+            <div class="menu-item" @click="goToCertification">
+                <div class="menu-item-content">
+                    <i class="fas fa-certificate"></i>
+                    <span>身份认证</span>
                 </div>
+                <i class="fas fa-chevron-right menu-arrow"></i>
+            </div>
+            <div class="menu-item" @click="goToPayment">
+                <div class="menu-item-content">
+                    <i class="fas fa-crown"></i>
+                    <span>会员充值</span>
+                </div>
+                <i class="fas fa-chevron-right menu-arrow"></i>
+            </div>
+            <div class="menu-item" @click="goToHelp">
+                <div class="menu-item-content">
+                    <i class="fas fa-headset"></i>
+                    <span>客服帮助</span>
+                </div>
+                <i class="fas fa-chevron-right menu-arrow"></i>
+            </div>
+            <div class="menu-item" @click="goToFeedback">
+                <div class="menu-item-content">
+                    <i class="fas fa-comment-dots"></i>
+                    <span>意见反馈</span>
+                </div>
+                <i class="fas fa-chevron-right menu-arrow"></i>
+            </div>
+            <div class="menu-item" @click="goToSettings">
+                <div class="menu-item-content">
+                    <i class="fas fa-cog"></i>
+                    <span>设置与隐私</span>
+                </div>
+                <i class="fas fa-chevron-right menu-arrow"></i>
             </div>
         </div>
     </div>
 
-    <!-- 图片预览弹窗 -->
-    <div v-if="showImagePreview" class="image-preview-modal" @click="closeImagePreview">
-        <div class="preview-container">
-            <img :src="previewImages[currentImageIndex]" class="preview-image">
-            <button v-if="previewImages.length > 1" @click.stop="prevImage" class="preview-nav prev">
-                <i class="fas fa-chevron-left"></i>
-            </button>
-            <button v-if="previewImages.length > 1" @click.stop="nextImage" class="preview-nav next">
-                <i class="fas fa-chevron-right"></i>
-            </button>
-            <div class="preview-counter">{{ currentImageIndex + 1 }} / {{ previewImages.length }}</div>
-        </div>
-    </div>
+
 
     <!-- 头像上传弹窗 -->
     <div v-if="showAvatarUpload" class="mobile-modal">

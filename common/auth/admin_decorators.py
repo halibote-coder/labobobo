@@ -1,8 +1,7 @@
 from functools import wraps
 from flask import jsonify, request
 import jwt
-
-SECRET_KEY = 'your-secret-key-change-in-production'
+from config import JWT_SECRET
 
 
 def admin_required(f):
@@ -19,7 +18,7 @@ def admin_required(f):
         try:
             token = auth_header.split(' ')[1] if auth_header.startswith('Bearer ') else auth_header
             
-            payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+            payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
             
             return f(*args, **kwargs)
         except jwt.ExpiredSignatureError:

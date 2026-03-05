@@ -41,7 +41,16 @@ def save_avatar(file):
 @bp.route('/index')
 def index():
     """移动端用户主页"""
+    user_id = request.args.get('userid')
+    if user_id:
+        return render_template('mobile_visit.html')
     return render_template('mobile_user_profile.html')
+
+
+@bp.route('/edit')
+def edit():
+    """编辑个人资料"""
+    return render_template('mobile_edit_profile.html')
 
 
 @bp.route('/visit', methods=['GET'])
@@ -50,7 +59,7 @@ def visit():
     user_id = request.args.get('userid')
     if not user_id:
         return jsonify({'code': 400, 'message': '用户ID不能为空'}), 400
-    return render_template('mobile_user_profile.html')
+    return render_template('mobile_visit.html')
 
 
 @bp.route('/profile', methods=['GET'])
@@ -369,12 +378,27 @@ def get_user_profile(current_user, user_id):
             )
             is_following = existing_follow is not None
 
+        # 检查好友状态
+        friend_status = 'none'
+        is_friend = False
+        if current_user_id != user_id:
+            friend = db.select_one(
+                'user_friends',
+                where='((user_id = %s AND friend_id = %s) OR (user_id = %s AND friend_id = %s))',
+                where_params=(current_user_id, user_id, user_id, current_user_id)
+            )
+            if friend:
+                friend_status = friend.get('status', 'none')
+                is_friend = friend_status == 'accepted'
+
         stats = {
             'moods_count': moods_count,
             'following_count': following_count,
             'followers_count': followers_count,
             'friends_count': friends_count,
-            'is_following': is_following
+            'is_following': is_following,
+            'friend_status': friend_status,
+            'is_friend': is_friend
         }
 
         profile_data = dict(user)

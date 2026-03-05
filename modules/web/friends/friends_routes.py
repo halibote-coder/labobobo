@@ -159,27 +159,28 @@ def send_friend_request(current_user):
 
         result = friends_service.send_friend_request(user_id, friend_id, message)
 
-
-        
-
-
         if result['code'] != 0:
-
-
             return jsonify(result), 400
 
-
-        
-
-
         sender = db.select_one('users', fields=['username', 'avatar'], where='id = %s', where_params=(user_id,))
-
-
         result['data']['sender'] = sender
-
-
         
+        sender_name = sender.get('username', '用户') if sender else '用户'
+        message_content = f'{sender_name} 请求添加您为好友'
+        if message:
+            message_content += f'，附言：{message}'
 
+        notification = {
+            'sender_id': user_id,
+            'receiver_id': friend_id,
+            'subject': '好友申请',
+            'content': message_content,
+            'is_read': 0,
+            'is_deleted_by_sender': 0,
+            'is_deleted_by_receiver': 0,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+        db.insert('messages', notification)
 
         return jsonify(result)
 

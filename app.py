@@ -42,6 +42,7 @@ from modules.shared.index.index_routes import bp as index_bp
 from modules.shared.weuser.weuser_routes import bp as weuser_bp
 from modules.shared.api.api_routes import bp as api_bp
 from modules.shared.ai_robot.ai_robot_routes import ai_robot_bp
+from modules.shared.robot_users.robot_users_routes import robot_users_bp
 
 from modules.web.feedback.feedback_routes import bp as feedback_bp
 from modules.web.employee_admin.employee_admin_routes import bp as employee_admin_bp
@@ -99,6 +100,7 @@ def create_app():
     app.register_blueprint(api_bp)
     app.register_blueprint(feedback_bp)
     app.register_blueprint(ai_robot_bp)
+    app.register_blueprint(robot_users_bp)
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_auth_bp)
@@ -144,6 +146,12 @@ def create_app():
         return render_template('sitemap.html',
                                title='网站地图',
                                routes=routes)
+
+    @app.route('/robot_users/control')
+    def robot_users_control():
+        """机器人用户控制面板"""
+        return render_template('robot_users_control.html',
+                               title='机器人用户管理')
 
     return app
 

@@ -19,7 +19,8 @@ class AdminModel:
         
         if search:
             where_conditions.append('(username LIKE %s OR email LIKE %s)')
-            where_params.extend([f'%{search}%', f'%{search}%'])
+            search_pattern = f'%{search}%'
+            where_params.extend([search_pattern, search_pattern])
         
         if status:
             where_conditions.append('status = %s')
@@ -29,8 +30,7 @@ class AdminModel:
         
         total = self.db.count('admins', where=where_clause, where_params=tuple(where_params) if where_params else None)
         
-        where_params.extend([page_size, offset])
-        admins = self.db.select('admins', where=where_clause, where_params=tuple(where_params), order_by='created_at DESC', limit=page_size, offset=offset)
+        admins = self.db.select('admins', where=where_clause, where_params=tuple(where_params) if where_params else None, order_by='created_at DESC', limit=page_size, offset=offset)
         
         return admins, total
     
@@ -53,5 +53,3 @@ class AdminModel:
     def delete_admin(self, admin_id):
         """删除管理员"""
         return self.db.delete_one('admins', where='id = %s', where_params=(admin_id,))
-
-

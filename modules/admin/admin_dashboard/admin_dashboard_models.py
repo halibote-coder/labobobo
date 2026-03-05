@@ -36,8 +36,8 @@ class AdminDashboardModel:
         query = '''
             SELECT
                 COUNT(*) as total,
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active,
-                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive
+                SUM(CASE WHEN email_verified = 1 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN email_verified = 0 THEN 1 ELSE 0 END) as inactive
             FROM users
         '''
         return self.db.query_one(query)

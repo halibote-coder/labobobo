@@ -33,18 +33,18 @@ def get_users():
 
         if search:
             where_conditions.append('(username LIKE %s OR email LIKE %s)')
-            where_params.extend([f'%{search}%', f'%{search}%'])
+            search_pattern = f'%{search}%'
+            where_params.extend([search_pattern, search_pattern])
 
         if status:
-            where_conditions.append('status = %s')
-            where_params.append(status)
+            where_conditions.append('email_verified = %s')
+            where_params.append(1 if status == 'active' else 0)
 
         where_clause = ' AND '.join(where_conditions) if where_conditions else '1=1'
 
         total = db.count('users', where=where_clause, where_params=tuple(where_params) if where_params else None)
 
-        where_params.extend([page_size, offset])
-        users = db.select('users', where=where_clause, where_params=tuple(where_params), order_by='created_at DESC', limit=page_size, offset=offset)
+        users = db.select('users', where=where_clause, where_params=tuple(where_params) if where_params else None, order_by='created_at DESC', limit=page_size, offset=offset)
 
         return jsonify({
             'code': 0,
@@ -73,12 +73,11 @@ def create_user():
         username = data.get('username', '')
         email = data.get('email', '')
         password = data.get('password', '')
-        bio = data.get('bio', '')
         gender = data.get('gender', 'other')
         location = data.get('location', '')
         occupation = data.get('occupation', '')
         website = data.get('website', '')
-        status = data.get('status', 'active')
+        bio = data.get('bio', '')
 
         if not username:
             return jsonify({
@@ -106,13 +105,11 @@ def create_user():
             'username': username,
             'email': email,
             'password_hash': password_hash,
-            'bio': bio,
             'gender': gender,
             'location': location,
             'occupation': occupation,
             'website': website,
-            'status': status,
-            'achievement_points': 0,
+            'bio': bio,
             'created_at': datetime.datetime.now()
         }
 
@@ -163,7 +160,7 @@ def update_user(user_id):
         data = request.get_json()
 
         update_data = {}
-        for field in ['username', 'email', 'bio', 'gender', 'location', 'occupation', 'website', 'status']:
+        for field in ['username', 'email', 'gender', 'location', 'occupation', 'website', 'bio']:
             if field in data:
                 update_data[field] = data[field]
 

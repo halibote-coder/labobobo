@@ -1,14 +1,11 @@
 """
 管理员仪表盘模块路由
 """
-from flask import Blueprint, render_template, redirect, url_for, jsonify
-from config.database import BaseMySql
+from flask import Blueprint, render_template, jsonify
 from modules.admin.admin_dashboard.admin_dashboard_services import AdminDashboardService
 from common.auth.admin_decorators import admin_required
 
 bp = Blueprint('admin_dashboard', __name__, url_prefix='/admin', template_folder='templates')
-admin_dashboard_service = AdminDashboardService()
-db = BaseMySql()
 
 
 @bp.route('/dashboard')
@@ -22,6 +19,7 @@ def dashboard():
 def get_stats():
     """获取统计数据"""
     try:
+        admin_dashboard_service = AdminDashboardService()
         result = admin_dashboard_service.get_stats()
         return jsonify(result)
     except Exception as e:
@@ -36,6 +34,7 @@ def get_stats():
 def get_activities():
     """获取活动记录"""
     try:
+        admin_dashboard_service = AdminDashboardService()
         result = admin_dashboard_service.get_activities()
         return jsonify(result)
     except Exception as e:

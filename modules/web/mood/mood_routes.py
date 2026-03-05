@@ -1466,14 +1466,25 @@ def like_mood(current_user, mood_id):
 
 
         else:
-
-
             db.insert('mood_likes', {'mood_id': mood_id, 'user_id': user_id, 'created_at': datetime.datetime.now()})
-
-
             db.increment('mood', 'likes', where='id = %s', where_params=(mood_id,))
-
-
+            
+            mood = db.select_one('mood', where='id = %s', where_params=(mood_id,))
+            if mood and mood.get('user_id') != user_id:
+                sender = db.select_one('users', fields=['username'], where='id = %s', where_params=(user_id,))
+                sender_name = sender.get('username', '用户') if sender else '用户'
+                message_data = {
+                    'sender_id': user_id,
+                    'receiver_id': mood['user_id'],
+                    'subject': '点赞通知',
+                    'content': f'{sender_name}点赞了你的动态',
+                    'is_read': 0,
+                    'is_deleted_by_sender': 0,
+                    'is_deleted_by_receiver': 0,
+                    'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }
+                db.insert('messages', message_data)
+            
             return jsonify({'code': 0, 'message': '点赞成功', 'data': {'is_liked': True}})
 
 
@@ -1559,28 +1570,27 @@ def comment_mood(current_user, mood_id):
 
 
         comment_id = db.insert('mood_comments', comment)
-
-
         db.increment('mood', 'comments', where='id = %s', where_params=(mood_id,))
 
-
-
-
-
         user_info = db.select_one('users', fields=['username', 'avatar'], where='id = %s', where_params=(user_id,))
-
-
         if user_info:
-
-
             comment.update(user_info)
-
-
         comment['id'] = comment_id
-
-
-
-
+        
+        mood = db.select_one('mood', where='id = %s', where_params=(mood_id,))
+        if mood and mood.get('user_id') != user_id:
+            sender_name = user_info.get('username', '用户') if user_info else '用户'
+            message_data = {
+                'sender_id': user_id,
+                'receiver_id': mood['user_id'],
+                'subject': '评论通知',
+                'content': f'{sender_name}评论了你的动态：{content[:50]}{"..." if len(content) > 50 else ""}',
+                'is_read': 0,
+                'is_deleted_by_sender': 0,
+                'is_deleted_by_receiver': 0,
+                'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            }
+            db.insert('messages', message_data)
 
         return jsonify({'code': 0, 'message': '评论成功', 'data': comment})
 

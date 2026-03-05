@@ -85,7 +85,7 @@ class MobileMoodModel:
         return self.db.select_join(
             table='mood_comments mc',
             joins=[{'table': 'users u', 'on': 'mc.user_id = u.id', 'type': 'LEFT'}],
-            fields='mc.*, u.username, u.avatar',
+            fields='mc.*, u.username, u.avatar, u.is_verified, u.member_level',
             where='mc.mood_id = %s',
             where_params=(mood_id,),
             order_by='mc.created_at DESC',
@@ -116,6 +116,10 @@ class MobileMoodModel:
     def check_comment_like(self, comment_id, user_id):
         """检查是否点赞评论"""
         return self.db.select_one('mood_comment_likes', where='comment_id = %s AND user_id = %s', where_params=(comment_id, user_id))
+
+    def get_comment_likes_count(self, comment_id):
+        """获取评论点赞数"""
+        return self.db.count('mood_comment_likes', where='comment_id = %s', where_params=(comment_id,))
 
     def increment_comments(self, mood_id):
         """增加评论数"""

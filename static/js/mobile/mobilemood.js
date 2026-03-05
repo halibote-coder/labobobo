@@ -112,7 +112,7 @@ new Vue({
         },
 
         goToProfile() {
-            window.location.href = `/mobile/user/index`;
+            window.location.href = `/mobile/user/index?userid=${this.currentUser.id}`;
         },
 
         goToTasks() {
@@ -544,13 +544,16 @@ new Vue({
 
         showComments(mood) {
             mood.showComments = !mood.showComments;
-            if (mood.showComments && (!mood.comments || mood.comments.length === 0)) {
-                this.loadComments(mood);
+            if (mood.showComments) {
+                if (!mood.comments || mood.comments.length === 0) {
+                    this.loadComments(mood);
+                }
             }
         },
 
         async loadComments(mood) {
             try {
+                mood.loadingComments = true;
                 const response = await fetch(`/mobile/mood/listcomment/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -560,9 +563,12 @@ new Vue({
                 const result = await response.json();
                 if (result.code === 0) {
                     mood.comments = result.data.comments || [];
+                    mood.comments_count = result.data.comments_count || result.data.total || 0;
                 }
             } catch (error) {
                 console.error('加载评论失败:', error);
+            } finally {
+                mood.loadingComments = false;
             }
         },
 
@@ -1203,7 +1209,7 @@ new Vue({
         },
 
         viewUserProfile(userId) {
-            window.location.href = `/mobile/user/index?userid=${userId}`;
+            window.location.href = `/mobile/user/visit?userid=${userId}`;
         }
     }
 });

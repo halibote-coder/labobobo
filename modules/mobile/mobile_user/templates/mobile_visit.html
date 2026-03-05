@@ -43,8 +43,11 @@
                     <i v-if="user.member_level === 'platinum'" class="fas fa-crown member-badge platinum"></i>
                     <i v-if="user.member_level === 'black'" class="fas fa-crown member-badge black"></i>
                 </h2>
-                <p class="profile-email">{{ user.email || '' }}</p>
                 <div class="profile-actions">
+                    <button v-if="!isFriend" @click="sendFriendRequest" class="friend-btn" :class="{ pending: friendStatus === 'pending' }">
+                        <i :class="friendStatus === 'pending' ? 'fas fa-clock' : 'fas fa-user-plus'"></i>
+                        {{ friendStatus === 'pending' ? '已发送' : '加为好友' }}
+                    </button>
                     <button @click="toggleFollow" class="follow-btn" :class="{ following: isFollowing }">
                         <i :class="isFollowing ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
                         {{ isFollowing ? '已关注' : '关注' }}

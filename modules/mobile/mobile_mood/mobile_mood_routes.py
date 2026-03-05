@@ -70,7 +70,15 @@ def get_moods(current_user):
 @token_required
 def get_moods_alias(current_user):
     """获取动态列表（别名路由）"""
-    return get_moods()
+    try:
+        page = request.args.get('page', 1, type=int)
+        page_size = request.args.get('pageSize', 20, type=int)
+        userid = request.args.get('userid', type=int)
+
+        result = mobile_mood_service.get_moods(page, page_size, userid, current_user['id'])
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
 
 
 @bp.route('/listmood/<int:mood_id>', methods=['GET'])
@@ -178,7 +186,7 @@ def unlike_mood(current_user, mood_id):
 @token_required
 def get_comments(current_user, mood_id):
     try:
-        result = mobile_mood_service.get_comments(mood_id)
+        result = mobile_mood_service.get_comments(mood_id, user_id=current_user['id'])
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'获取评论失败: {str(e)}'}), 500

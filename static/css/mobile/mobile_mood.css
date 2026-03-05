@@ -328,6 +328,12 @@
     margin-bottom: 12px;
 }
 
+.mood-header .avatar-wrapper {
+    position: relative;
+    width: 40px;
+    height: 40px;
+}
+
 .user-avatar {
     width: 40px;
     height: 40px;
@@ -553,6 +559,36 @@
 
 .comment-action.liked i {
     color: #ef4444;
+}
+
+.loading-comments {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 20px;
+    color: #999;
+    font-size: 14px;
+}
+
+.loading-comments i {
+    font-size: 16px;
+}
+
+.no-comments {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    color: #999;
+    font-size: 14px;
+}
+
+.no-comments i {
+    font-size: 32px;
+    margin-bottom: 8px;
+    opacity: 0.5;
 }
 
 .replying-to {
@@ -1361,4 +1397,59 @@
 
 .mood-actions-menu {
     position: relative;
+}
+
+.profile-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.follow-btn, .friend-btn {
+    flex: 1;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.2s;
+}
+
+.follow-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.follow-btn.following {
+    background: #f5f5f5;
+    color: #666;
+}
+
+.friend-btn.add {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.friend-btn.pending {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.friend-btn.friend {
+    background: #f5f5f5;
+    color: #666;
+}
+
+.friend-btn.disabled {
+    background: #f5f5f5;
+    color: #999;
+    cursor: not-allowed;
+}
+
+.follow-btn:active, .friend-btn:active {
+    transform: scale(0.98);
+    opacity: 0.8;
 }

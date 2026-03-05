@@ -44,6 +44,7 @@ new Vue({
         touchStartTime: 0,
         touchStartX: 0,
         touchStartY: 0,
+        isSwiping: false,
 
         selectedQuadrant: '',
         sortBy: 'due_date',
@@ -619,6 +620,7 @@ new Vue({
             this.touchStartX = event.touches[0].clientX;
             this.touchStartY = event.touches[0].clientY;
             this.longPressTask = task;
+            this.isSwiping = false;
             
             this.longPressTimer = setTimeout(() => {
                 this.showLongPressMenu = true;
@@ -632,6 +634,7 @@ new Vue({
             const moveY = Math.abs(currentY - this.touchStartY);
             
             if (moveX > 10 || moveY > 10) {
+                this.isSwiping = true;
                 clearTimeout(this.longPressTimer);
             }
         },
@@ -640,7 +643,7 @@ new Vue({
             clearTimeout(this.longPressTimer);
             
             const touchDuration = Date.now() - this.touchStartTime;
-            if (touchDuration < this.longPressThreshold) {
+            if (touchDuration < this.longPressThreshold && !this.isSwiping) {
                 this.viewTaskDetail(task);
             }
         },

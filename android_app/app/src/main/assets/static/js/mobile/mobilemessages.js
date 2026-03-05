@@ -87,7 +87,7 @@ new Vue({
         async loadMessages() {
             this.loading = true;
             try {
-                const endpoint = this.currentTab === 'inbox' ? '/mobile/messages/listmessage' : '/mobile/messages/listmessage/sent';
+                const endpoint = this.currentTab === 'inbox' ? '/mobile/messages/listmessage/inbox' : '/mobile/messages/listmessage/sent';
                 let url = `${endpoint}?page=${this.page}&pageSize=${this.pageSize}`;
                 
                 if (this.currentTab === 'inbox' && this.readFilter !== null) {

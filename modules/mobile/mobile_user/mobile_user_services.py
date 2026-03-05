@@ -132,6 +132,20 @@ class MobileUserService:
             return self.format_error(400, '已经关注该用户')
 
         self.mobile_user_model.create_follow(user_id, following_id)
+        
+        sender = self.db.select_one('users', fields=['username'], where='id = %s', where_params=(user_id,))
+        sender_name = sender.get('username', '用户') if sender else '用户'
+        message_data = {
+            'sender_id': user_id,
+            'receiver_id': following_id,
+            'subject': '关注通知',
+            'content': f'{sender_name}关注了你',
+            'is_read': 0,
+            'is_deleted_by_sender': 0,
+            'is_deleted_by_receiver': 0,
+            'created_at': datetime.datetime.now()
+        }
+        self.db.insert('messages', message_data)
 
         return self.format_response(message='关注成功')
 

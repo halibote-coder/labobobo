@@ -79,19 +79,19 @@
                         <!-- 查看他人时的操作按钮 -->
                         <template v-else>
                             <button
-                                :class="getFriendButtonClass()"
-                                @click="handleFriendAction"
-                                :disabled="isFriendButtonDisabled()"
-                            >
-                                <i :class="getFriendButtonIcon()"></i> {{ getFriendButtonText() }}
-                            </button>
-
-                            <button
                                 :class="is_following ? 'profile-btn secondary' : 'profile-btn primary'"
                                 @click="handleFollowAction"
                             >
                                 <i :class="is_following ? 'fas fa-user-check' : 'fas fa-user-plus'"></i>
                                 {{ is_following ? '已关注' : '关注' }}
+                            </button>
+
+                            <button
+                                :class="getFriendButtonClass()"
+                                @click="handleFriendAction"
+                                :disabled="isFriendButtonDisabled()"
+                            >
+                                <i :class="getFriendButtonIcon()"></i> {{ getFriendButtonText() }}
                             </button>
 
                             <template v-if="friendStatus.is_friend">

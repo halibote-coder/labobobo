@@ -33,7 +33,8 @@ def get_tasks():
 
         if search:
             where_conditions.append('(title LIKE %s OR description LIKE %s)')
-            where_params.extend([f'%{search}%', f'%{search}%'])
+            search_pattern = f'%{search}%'
+            where_params.extend([search_pattern, search_pattern])
 
         if status:
             where_conditions.append('completed = %s')
@@ -43,13 +44,12 @@ def get_tasks():
 
         total = db.count('tasks', where=where_clause, where_params=tuple(where_params) if where_params else None)
 
-        where_params.extend([page_size, offset])
         tasks = db.select_join(
             table='tasks t',
             joins=[{'table': 'users u', 'on': 't.user_id = u.id', 'type': 'LEFT'}],
             fields='t.*, u.username, u.email',
             where=where_clause,
-            where_params=tuple(where_params),
+            where_params=tuple(where_params) if where_params else None,
             order_by='t.created_at DESC',
             limit=page_size,
             offset=offset
