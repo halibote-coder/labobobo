@@ -42,8 +42,7 @@ def save_avatar(file):
 def index():
     """移动端用户主页"""
     user_id = request.args.get('userid')
-    if user_id:
-        return render_template('mobile_visit.html')
+
     return render_template('mobile_user_profile.html')
 
 
