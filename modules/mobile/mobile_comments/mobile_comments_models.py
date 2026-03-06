@@ -22,7 +22,7 @@ class MobileCommentsModel:
     def get_user_comments(self, user_id, limit=20, offset=0):
         """获取用户评论"""
         comments = self.db.select(
-            '''SELECT mc.*, m.content as mood_content, u.username as mood_username
+            '''SELECT mc.*, m.content as mood_content, u.username as mood_username, u.is_verified, u.member_level
                FROM mood_comments mc 
                LEFT JOIN mood m ON mc.mood_id = m.id 
                LEFT JOIN users u ON m.user_id = u.id

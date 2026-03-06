@@ -69,7 +69,7 @@ class MobileTasksService:
         """创建任务"""
         task_data['user_id'] = user_id
         
-        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed'}
+        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed', 'user_id'}
         filtered_task_data = {k: v for k, v in task_data.items() if k in allowed_fields}
         
         due_date = filtered_task_data.get('due_date')
@@ -79,9 +79,6 @@ class MobileTasksService:
             except ValueError:
                 filtered_task_data['due_date'] = None
         
-        filtered_task_data['created_at'] = datetime.datetime.now()
-        filtered_task_data['updated_at'] = datetime.datetime.now()
-
         task_id = self.mobile_tasks_model.create_task(filtered_task_data)
         
         task = self.mobile_tasks_model.get_task(task_id, user_id)
@@ -114,8 +111,8 @@ class MobileTasksService:
                 'quadrant': task_data.get('quadrant', '1'),
                 'due_date': task_data.get('due_date', ''),
                 'completed': task_data.get('completed', False),
-                'created_at': filtered_task_data.get('created_at', datetime.datetime.now()).strftime('%Y-%m-%d %H:%M:%S') if hasattr(filtered_task_data.get('created_at'), 'strftime') else '',
-                'updated_at': filtered_task_data.get('updated_at', datetime.datetime.now()).strftime('%Y-%m-%d %H:%M:%S') if hasattr(filtered_task_data.get('updated_at'), 'strftime') else ''
+                'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'updated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             }
             return self.format_response(data=formatted_task, message='创建成功')
 
@@ -124,10 +121,8 @@ class MobileTasksService:
         task = self.mobile_tasks_model.get_task(task_id, user_id)
         if not task:
             return self.format_error(404, '任务不存在')
-
-        update_data['updated_at'] = datetime.datetime.now()
         
-        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed'}
+        allowed_fields = {'title', 'content', 'quadrant', 'due_date', 'completed', 'updated_at'}
         filtered_update_data = {k: v for k, v in update_data.items() if k in allowed_fields}
         
         due_date = filtered_update_data.get('due_date')
@@ -136,6 +131,8 @@ class MobileTasksService:
                 filtered_update_data['due_date'] = datetime.datetime.strptime(due_date, '%Y-%m-%d').date()
             except ValueError:
                 filtered_update_data['due_date'] = None
+        
+        filtered_update_data['updated_at'] = datetime.datetime.now()
         
         self.mobile_tasks_model.update_task(task_id, user_id, filtered_update_data)
         

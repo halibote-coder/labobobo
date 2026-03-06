@@ -545,15 +545,13 @@ new Vue({
         showComments(mood) {
             mood.showComments = !mood.showComments;
             if (mood.showComments) {
-                if (!mood.comments || mood.comments.length === 0) {
-                    this.loadComments(mood);
-                }
+                this.loadComments(mood);
             }
         },
 
         async loadComments(mood) {
             try {
-                mood.loadingComments = true;
+                this.$set(mood, 'loadingComments', true);
                 const response = await fetch(`/mobile/mood/listcomment/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -562,13 +560,13 @@ new Vue({
 
                 const result = await response.json();
                 if (result.code === 0) {
-                    mood.comments = result.data.comments || [];
-                    mood.comments_count = result.data.comments_count || result.data.total || 0;
+                    this.$set(mood, 'comments', result.data.comments || []);
+                    this.$set(mood, 'comments_count', result.data.comments_count || result.data.total || 0);
                 }
             } catch (error) {
                 console.error('加载评论失败:', error);
             } finally {
-                mood.loadingComments = false;
+                this.$set(mood, 'loadingComments', false);
             }
         },
 

@@ -253,7 +253,7 @@ new Vue({
         },
 
         goToFeedback() {
-            window.location.href = '/feedback';
+            window.location.href = '/mobile/feedback';
         },
 
         goToSettings() {

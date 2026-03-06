@@ -21,7 +21,7 @@ class MobileBrowsingHistoryModel:
     def get_user_browsing_history(self, user_id, limit=20, offset=0):
         """获取用户浏览历史"""
         history = self.db.select(
-            '''SELECT bh.*, m.content as mood_content, u.username as mood_username
+            '''SELECT bh.*, m.content as mood_content, u.username as mood_username, u.is_verified, u.member_level
                FROM browsing_history bh 
                LEFT JOIN moods m ON bh.mood_id = m.id 
                LEFT JOIN users u ON m.user_id = u.id

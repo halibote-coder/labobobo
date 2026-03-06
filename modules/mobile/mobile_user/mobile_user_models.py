@@ -57,7 +57,7 @@ class MobileUserModel:
         offset = (page - 1) * page_size
 
         query = '''
-            SELECT u.id, u.username, u.avatar, u.bio, u.location,
+            SELECT u.id, u.username, u.avatar, u.bio, u.location, u.is_verified, u.member_level,
                    uf.created_at as follow_time
             FROM user_follows uf
             JOIN users u ON uf.user_id = u.id
@@ -73,7 +73,7 @@ class MobileUserModel:
         offset = (page - 1) * page_size
 
         query = '''
-            SELECT u.id, u.username, u.avatar, u.bio, u.location,
+            SELECT u.id, u.username, u.avatar, u.bio, u.location, u.is_verified, u.member_level,
                    uf.created_at as follow_time
             FROM user_follows uf
             JOIN users u ON uf.following_id = u.id

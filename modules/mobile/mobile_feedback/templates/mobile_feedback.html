@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>问题反馈</title>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile_feedback.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileFeedbackApp" v-cloak>
+    <!-- 顶部导航栏 -->
+    <header class="mobile-header">
+        <div class="header-left">
+            <button @click="goBack" class="header-back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+        <div class="header-center">
+            <h1>问题反馈</h1>
+        </div>
+        <div class="header-right">
+            <button @click="showAddFeedback = true" class="header-btn">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 反馈列表 -->
+    <div class="mobile-content">
+        <div v-if="loading" class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>加载中...</p>
+        </div>
+
+        <div v-else-if="feedbacks.length === 0" class="empty-state">
+            <i class="fas fa-comment-dots"></i>
+            <p>暂无反馈</p>
+        </div>
+
+        <div v-else class="feedback-list">
+            <div v-for="feedback in feedbacks" 
+                 :key="feedback.id" 
+                 class="feedback-item"
+                 @click="viewFeedback(feedback)">
+                <div class="feedback-header">
+                    <div class="feedback-type" :class="'type-' + feedback.type">
+                        <i :class="getTypeIcon(feedback.type)"></i>
+                        <span>{{ getTypeName(feedback.type) }}</span>
+                    </div>
+                    <div class="feedback-time">{{ formatTime(feedback.created_at) }}</div>
+                </div>
+                <div class="feedback-content">
+                    <p>{{ feedback.content }}</p>
+                </div>
+                <div class="feedback-status" :class="'status-' + feedback.status">
+                    <i class="fas fa-circle"></i>
+                    <span>{{ getStatusName(feedback.status) }}</span>
+                </div>
+                <button @click.stop="deleteFeedback(feedback)" class="delete-btn">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div v-if="hasMore && !loadingMore" @click="loadMore" class="load-more-btn">
+            加载更多
+        </div>
+        <div v-if="loadingMore" class="loading-more">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>加载中...</span>
+        </div>
+    </div>
+
+    <!-- 添加反馈弹窗 -->
+    <div v-if="showAddFeedback" class="mobile-modal">
+        <div class="modal-overlay" @click="showAddFeedback = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>提交反馈</h3>
+                <button @click="showAddFeedback = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>反馈类型 *</label>
+                    <select v-model="feedbackForm.type" class="form-select">
+                        <option value="">请选择反馈类型</option>
+                        <option value="bug">问题反馈</option>
+                        <option value="feature">功能建议</option>
+                        <option value="question">问题咨询</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>反馈内容 *</label>
+                    <textarea v-model="feedbackForm.content" 
+                              placeholder="请详细描述您的问题或建议..."
+                              class="form-textarea"
+                              rows="6"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showAddFeedback = false" class="btn-cancel">取消</button>
+                <button @click="submitFeedback" class="btn-confirm" :disabled="submitting">
+                    <span v-if="!submitting">提交</span>
+                    <span v-else>
+                        <i class="fas fa-spinner fa-spin"></i>
+                        提交中...
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 反馈详情弹窗 -->
+    <div v-if="showDetailModal && selectedFeedback" class="mobile-modal">
+        <div class="modal-overlay" @click="showDetailModal = false"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>反馈详情</h3>
+                <button @click="showDetailModal = false" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="feedback-detail">
+                    <div class="detail-item">
+                        <label>反馈类型</label>
+                        <div class="detail-value">
+                            <i :class="getTypeIcon(selectedFeedback.type)"></i>
+                            <span>{{ getTypeName(selectedFeedback.type) }}</span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <label>反馈内容</label>
+                        <div class="detail-value">{{ selectedFeedback.content }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <label>提交时间</label>
+                        <div class="detail-value">{{ formatTime(selectedFeedback.created_at) }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <label>处理状态</label>
+                        <div class="detail-value status" :class="'status-' + selectedFeedback.status">
+                            <i class="fas fa-circle"></i>
+                            <span>{{ getStatusName(selectedFeedback.status) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button @click="showDetailModal = false" class="btn-cancel">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/lib/axios.min.js"></script>
+<script src="/static/js/axios-config.js"></script>
+<script src="/static/js/mobile/mobileauthcheck.js"></script>
+<script src="/static/js/notification.js"></script>
+<script src="/static/js/mobile/mobilefeedback.js"></script>
+</body>
+</html>
