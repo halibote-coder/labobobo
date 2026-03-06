@@ -39,6 +39,8 @@ from modules.shared.api.api_routes import bp as api_bp
 from modules.web.feedback.feedback_routes import bp as feedback_bp
 from modules.web.employee_admin.employee_admin_routes import bp as employee_admin_bp
 
+from modules.restart.restart_routes import restart_bp
+
 from config import DEBUG, SECRET_KEY, DEV_DEBUG
 
 load_dotenv()
@@ -85,6 +87,7 @@ def create_app():
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(feedback_bp)
+    app.register_blueprint(restart_bp)
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_auth_bp)
