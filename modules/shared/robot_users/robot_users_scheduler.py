@@ -25,6 +25,7 @@ class RobotUsersScheduler:
         
         self.api_key = api_key
         self.running = True
+        self.service.api_key = api_key
         self.thread = threading.Thread(target=self._run_scheduler, daemon=True)
         self.thread.start()
         
@@ -185,13 +186,10 @@ class RobotUsersScheduler:
         if not mood:
             return
         
-        comment_templates = self.service.get_comment_templates()
-        content = random.choice(comment_templates)
-        
-        result = self.service.comment_mood(robot_config, mood['id'], content)
+        result = self.service.comment_mood(robot_config, mood['id'], None)
         
         if result['success']:
-            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {robot['username']} 评论了动态 {mood['id']}: {content}")
+            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {robot['username']} 评论了动态 {mood['id']}")
         else:
             print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {robot['username']} 评论失败: {result['message']}")
 

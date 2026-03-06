@@ -619,7 +619,7 @@ new Vue({
             const moveX = Math.abs(currentX - this.touchStartX);
             const moveY = Math.abs(currentY - this.touchStartY);
             
-            if (moveX > 10 || moveY > 10) {
+            if (moveX > 5 || moveY > 5) {
                 this.isSwiping = true;
                 clearTimeout(this.longPressTimer);
             }
@@ -629,7 +629,12 @@ new Vue({
             clearTimeout(this.longPressTimer);
             
             const touchDuration = Date.now() - this.touchStartTime;
-            if (touchDuration < this.longPressThreshold && !this.isSwiping) {
+            const currentX = event.changedTouches[0].clientX;
+            const currentY = event.changedTouches[0].clientY;
+            const moveX = Math.abs(currentX - this.touchStartX);
+            const moveY = Math.abs(currentY - this.touchStartY);
+            
+            if (touchDuration < this.longPressThreshold && !this.isSwiping && moveX < 5 && moveY < 5) {
                 this.viewTaskDetail(task);
             }
         },

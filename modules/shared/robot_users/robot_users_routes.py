@@ -50,6 +50,7 @@ def list_robots():
             robot['today_posts'] = stats['posts_count'] if stats else 0
             robot['today_likes'] = stats['likes_count'] if stats else 0
             robot['today_comments'] = stats['comments_count'] if stats else 0
+            robot['today_follows'] = stats.get('follows_count', 0) if stats else 0
             robot['today_friends_added'] = stats['friends_added'] if stats else 0
             robot['today_friends_accepted'] = stats['friends_accepted'] if stats else 0
         
@@ -246,6 +247,7 @@ def get_stats():
         total_today_likes = 0
         total_today_comments = 0
         total_today_follows = 0
+        total_today_friends_added = 0
         
         for robot in robots:
             daily_stats = service.robot_users_model.get_daily_stats(robot['robot_id'], today)
@@ -254,11 +256,13 @@ def get_stats():
                 total_today_likes += daily_stats['likes_count']
                 total_today_comments += daily_stats['comments_count']
                 total_today_follows += daily_stats.get('follows_count', 0)
+                total_today_friends_added += daily_stats.get('friends_added', 0)
         
         stats['today_posts'] = total_today_posts
         stats['today_likes'] = total_today_likes
         stats['today_comments'] = total_today_comments
         stats['today_follows'] = total_today_follows
+        stats['today_friends_added'] = total_today_friends_added
         
         return jsonify({
             'code': 0,

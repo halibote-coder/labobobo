@@ -190,3 +190,12 @@ class RobotUsersModel:
         '''
         params = robot_ids + [robot_user_id, robot_user_id, robot_user_id]
         return self.db.query(query, params)
+
+    def update_emotional_state(self, robot_id, new_state):
+        """更新机器人的情绪状态"""
+        return self.db.update(
+            'robot_users_config',
+            {'emotional_state': new_state},
+            where='robot_id = %s',
+            where_params=(robot_id,)
+        )
