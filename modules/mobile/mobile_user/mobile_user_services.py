@@ -50,10 +50,80 @@ class MobileUserService:
             'gender': user.get('gender', 0),
             'birthday': user.get('birthday', ''),
             'location': user.get('location', ''),
+            'occupation': user.get('occupation', ''),
+            'website': user.get('website', ''),
             'created_at': user['created_at'].strftime('%Y-%m-%d %H:%M:%S') if user.get('created_at') else ''
         }
 
         return self.format_response(data={'user': user_data})
+
+    def get_user_profile(self, current_user_id, user_id):
+        """获取指定用户的资料"""
+        user = self.mobile_user_model.get_user(user_id)
+
+        if not user:
+            return self.format_error(404, '用户不存在')
+
+        user_data = {
+            'id': user['id'],
+            'username': user['username'],
+            'email': user['email'],
+            'avatar': user.get('avatar', ''),
+            'bio': user.get('bio', ''),
+            'gender': user.get('gender', 0),
+            'location': user.get('location', ''),
+            'occupation': user.get('occupation', ''),
+            'website': user.get('website', ''),
+            'achievement_points': user.get('achievement_points', 0),
+            'is_verified': user.get('is_verified', 0),
+            'member_level': user.get('member_level', 'normal'),
+            'created_at': user['created_at'].strftime('%Y-%m-%d %H:%M:%S') if user.get('created_at') else '',
+            'updated_at': user['updated_at'].strftime('%Y-%m-%d %H:%M:%S') if user.get('updated_at') else ''
+        }
+
+        moods_count = self.db.count('mood', where='user_id = %s', where_params=(user_id,))
+        following_count = self.db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+        followers_count = self.db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+        friends_count = self.db.count(
+            'user_friends',
+            where='(user_id = %s OR friend_id = %s) AND status = %s',
+            where_params=(user_id, user_id, 'accepted')
+        )
+
+        is_following = False
+        if current_user_id != user_id:
+            existing_follow = self.db.select_one(
+                'user_follows',
+                where='user_id = %s AND following_id = %s',
+                where_params=(current_user_id, user_id)
+            )
+            is_following = existing_follow is not None
+
+        friend_status = 'none'
+        is_friend = False
+        if current_user_id != user_id:
+            friend = self.db.select_one(
+                'user_friends',
+                where='((user_id = %s AND friend_id = %s) OR (user_id = %s AND friend_id = %s))',
+                where_params=(current_user_id, user_id, user_id, current_user_id)
+            )
+            if friend:
+                friend_status = friend.get('status', 'none')
+                is_friend = friend_status == 'accepted'
+
+        stats = {
+            'moods_count': moods_count,
+            'following_count': following_count,
+            'followers_count': followers_count,
+            'friends_count': friends_count,
+            'is_following': is_following,
+            'friend_status': friend_status,
+            'is_friend': is_friend
+        }
+
+        user_data.update(stats)
+
+        return self.format_response(data=user_data)
 
     def update_profile(self, user_id, data):
         """更新用户资料"""
@@ -73,6 +143,12 @@ class MobileUserService:
             update_data['birthday'] = data['birthday']
         if 'location' in data:
             update_data['location'] = data['location']
+        if 'occupation' in data:
+            update_data['occupation'] = data['occupation']
+        if 'website' in data:
+            update_data['website'] = data['website']
+        if 'avatar' in data:
+            update_data['avatar'] = data['avatar']
 
         if not update_data:
             return self.format_error(400, '没有要更新的字段')
@@ -96,6 +172,47 @@ class MobileUserService:
             'following_count': stats.get('following_count', 0),
             'followers_count': stats.get('followers_count', 0)
         })
+
+    def get_user_stats(self, user_id):
+        """获取指定用户的统计信息"""
+        user = self.mobile_user_model.get_user(user_id)
+        if not user:
+            return self.format_error(404, '用户不存在')
+
+        moods_count = self.db.count('mood', where='user_id = %s', where_params=(user_id,))
+
+        total_likes = self.db.count(
+            'mood_likes',
+            where='mood_id IN (SELECT id FROM mood WHERE user_id = %s)',
+            where_params=(user_id,)
+        )
+
+        total_comments = self.db.count(
+            'mood_comments',
+            where='mood_id IN (SELECT id FROM mood WHERE user_id = %s)',
+            where_params=(user_id,)
+        )
+
+        following_count = self.db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+
+        followers_count = self.db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+
+        friends_count = self.db.count(
+            'user_friends',
+            where='(user_id = %s OR friend_id = %s) AND status = %s',
+            where_params=(user_id, user_id, 'accepted')
+        )
+
+        stats = {
+            'moods_count': moods_count,
+            'total_likes': total_likes,
+            'total_comments': total_comments,
+            'following_count': following_count,
+            'followers_count': followers_count,
+            'friends_count': friends_count
+        }
+
+        return self.format_response(data=stats)
 
     def get_settings(self, user_id):
         """获取用户设置"""

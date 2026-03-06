@@ -21,7 +21,7 @@ class MobileFavoritesModel:
     def get_user_favorites(self, user_id, limit=20, offset=0):
         """获取用户收藏"""
         favorites = self.db.select(
-            '''SELECT f.*, m.content, m.created_at as mood_created_at, u.username as mood_username
+            '''SELECT f.*, m.content, m.created_at as mood_created_at, u.username as mood_username, u.is_verified, u.member_level
                FROM favorites f 
                LEFT JOIN moods m ON f.mood_id = m.id 
                LEFT JOIN users u ON m.user_id = u.id

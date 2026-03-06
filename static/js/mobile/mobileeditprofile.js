@@ -41,14 +41,14 @@ new Vue({
                 const result = await response.json();
                 if (result.code === 0) {
                     this.profile = {
-                        username: result.data.username || '',
-                        email: result.data.email || '',
-                        bio: result.data.bio || '',
-                        gender: result.data.gender || '',
-                        location: result.data.location || '',
-                        occupation: result.data.occupation || '',
-                        website: result.data.website || '',
-                        avatar: result.data.avatar || ''
+                        username: result.data.user.username || '',
+                        email: result.data.user.email || '',
+                        bio: result.data.user.bio || '',
+                        gender: result.data.user.gender || '',
+                        location: result.data.user.location || '',
+                        occupation: result.data.user.occupation || '',
+                        website: result.data.user.website || '',
+                        avatar: result.data.user.avatar || ''
                     };
                 }
             } catch (error) {

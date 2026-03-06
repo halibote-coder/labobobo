@@ -280,7 +280,7 @@ class MobileMoodService:
         comment = self.db.select_join_one(
             table='mood_comments mc',
             joins=[{'table': 'users u', 'on': 'mc.user_id = u.id', 'type': 'LEFT'}],
-            fields='mc.*, u.username, u.avatar',
+            fields='mc.*, u.username, u.avatar, u.is_verified, u.member_level',
             where='mc.id = %s',
             where_params=(comment_id,)
         )
