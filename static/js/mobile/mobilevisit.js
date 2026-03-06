@@ -86,7 +86,8 @@ new Vue({
                     this.moods = moodsResult.data.moods.map(mood => ({
                         ...mood,
                         showComments: false,
-                        newComment: ''
+                        newComment: '',
+                        loadingComments: false
                     }));
                     this.hasMore = moodsResult.data.has_more;
                 }
@@ -211,14 +212,13 @@ new Vue({
         showComments(mood) {
             mood.showComments = !mood.showComments;
             if (mood.showComments) {
-                if (!mood.comments || mood.comments.length === 0) {
-                    this.loadComments(mood);
-                }
+                this.loadComments(mood);
             }
         },
 
         async loadComments(mood) {
             try {
+                this.$set(mood, 'loadingComments', true);
                 const response = await fetch(`/mobile/mood/comments/${mood.id}`, {
                     headers: {
                         'Authorization': `Bearer ${this.token}`
@@ -227,11 +227,14 @@ new Vue({
 
                 const result = await response.json();
                 if (result.code === 0) {
-                    mood.comments = result.data.comments || [];
-                    mood.comments_count = result.data.comments_count || result.data.total || 0;
+                    this.$set(mood, 'comments', result.data.comments || []);
+                    this.$set(mood, 'comments_count', result.data.comments_count || result.data.total || 0);
                 }
             } catch (error) {
                 console.error('加载评论失败:', error);
+                window.showNotification('加载评论失败', 'error');
+            } finally {
+                this.$set(mood, 'loadingComments', false);
             }
         },
 
@@ -338,7 +341,8 @@ new Vue({
                     const newMoods = result.data.moods.map(mood => ({
                         ...mood,
                         showComments: false,
-                        newComment: ''
+                        newComment: '',
+                        loadingComments: false
                     }));
                     this.moods = [...this.moods, ...newMoods];
                     this.hasMore = result.data.has_more;

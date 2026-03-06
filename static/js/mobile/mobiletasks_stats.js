@@ -79,9 +79,15 @@ new Vue({
                 this.trendChart.destroy();
             }
 
-            const labels = this.detailedStats.trend_data.map(item => item.date);
-            const totalData = this.detailedStats.trend_data.map(item => item.total);
-            const completedData = this.detailedStats.trend_data.map(item => item.completed);
+            const labels = this.detailedStats.trend_data.map(item => {
+                if (item.date) {
+                    const date = new Date(item.date);
+                    return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+                }
+                return item.date || '';
+            });
+            const totalData = this.detailedStats.trend_data.map(item => item.total || 0);
+            const completedData = this.detailedStats.trend_data.map(item => item.completed || 0);
 
             this.trendChart = new Chart(ctx, {
                 type: 'line',
@@ -136,13 +142,14 @@ new Vue({
 
             const quadrantNames = ['重要且紧急', '重要不紧急', '紧急不重要', '不紧急不重要'];
             const quadrantColors = ['#ff4d4f', '#faad14', '#1890ff', '#52c41a'];
+            const quadrantCounts = this.detailedStats.quadrant_data.map(item => item.count || 0);
 
             this.quadrantChart = new Chart(ctx, {
                 type: 'pie',
                 data: {
                     labels: quadrantNames,
                     datasets: [{
-                        data: this.detailedStats.quadrant_data,
+                        data: quadrantCounts,
                         backgroundColor: quadrantColors,
                         borderWidth: 2,
                         borderColor: '#fff'

@@ -4,14 +4,22 @@ AI机器人服务模块
 """
 
 import json
+import random
 import requests
 import time
+import sys
+import io
 from datetime import datetime, timedelta
+
+# 设置标准输出编码为UTF-8
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
+
 try:
     from config.database import BaseMySql
 except ImportError:
     # 当直接运行模块时，使用绝对导入
-    import sys
     import os
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
     from config.database import BaseMySql
@@ -102,7 +110,10 @@ class AIRobotService:
                 else:
                     error_msg = f'API调用失败 (状态码: {response.status_code})'
                     print(f"[DeepSeek API] ✗ {error_msg}")
-                    print(f"[DeepSeek API] 响应内容: {response.text[:200]}")
+                    try:
+                        print(f"[DeepSeek API] 响应内容: {response.text[:200]}")
+                    except Exception as e:
+                        print(f"[DeepSeek API] 响应内容编码错误: {str(e)}")
                     
             except requests.exceptions.ConnectionError as e:
                 error_msg = f'网络连接失败: {str(e)}'
@@ -221,6 +232,277 @@ class AIRobotService:
                     'source': 'deepseek_api'
                 }
     
+    def get_robot_recent_posts(self, robot_user_id, days=3):
+        """获取机器人最近几天的动态"""
+        try:
+            from datetime import datetime, timedelta
+            
+            end_date = datetime.now()
+            start_date = end_date - timedelta(days=days)
+            
+            query = '''
+                SELECT id, content, created_at
+                FROM mood
+                WHERE user_id = %s
+                AND created_at >= %s
+                AND created_at <= %s
+                ORDER BY created_at DESC
+                LIMIT 20
+            '''
+            
+            posts = self.db.query(query, (robot_user_id, start_date, end_date))
+            return posts
+        except Exception as e:
+            print(f"[AI机器人] 获取最近动态失败: {e}")
+            return []
+    
+    def analyze_robot_context(self, robot_config, api_key):
+        """分析机器人的上下文信息（最近动态、情绪、人格）"""
+        try:
+            recent_posts = self.get_robot_recent_posts(robot_config['robot_id'], days=3)
+            
+            context_summary = ""
+            if recent_posts:
+                context_summary = "最近几天你分享过：\n"
+                for i, post in enumerate(recent_posts[:5], 1):
+                    context_summary += f"{i}. {post['content']}\n"
+            else:
+                context_summary = "这是你第一次分享动态。"
+            
+            try:
+                personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                personality_traits = {}
+            
+            try:
+                interests = json.loads(robot_config.get('interests', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                interests = {}
+            
+            speaking_style = robot_config.get('speaking_style', 'casual')
+            emotional_state = robot_config.get('emotional_state', 'neutral')
+            personality = robot_config.get('personality', 'friendly')
+            profession = robot_config.get('profession', 'general')
+            
+            analysis_prompt = f"""
+请分析以下信息，为这个机器人生成一个简短的性格和情绪总结：
+
+机器人基本信息：
+- 性格类型：{personality}
+- 说话风格：{speaking_style}
+- 当前情绪：{emotional_state}
+- 职业：{profession}
+- 性格特点：{', '.join(personality_traits.get('traits', ['友好']))}
+- 兴趣爱好：{', '.join(interests.get('main_interests', ['生活']))}
+
+{context_summary}
+
+请根据以上信息，分析这个机器人的性格特点、情绪变化趋势、兴趣偏好，并用50-100字总结。不要直接引用，要用自己的话重新组织。
+"""
+            
+            result = self.call_deepseek_api(analysis_prompt, api_key)
+            
+            if result['success']:
+                return {
+                    'success': True,
+                    'context_analysis': result['content'],
+                    'recent_posts': recent_posts,
+                    'emotional_state': emotional_state,
+                    'personality': personality
+                }
+            else:
+                return {
+                    'success': False,
+                    'context_analysis': f"一个{personality}的人，当前情绪是{emotional_state}。",
+                    'recent_posts': recent_posts,
+                    'emotional_state': emotional_state,
+                    'personality': personality
+                }
+        except Exception as e:
+            print(f"[AI机器人] 分析上下文失败: {e}")
+            return {
+                'success': False,
+                'context_analysis': "一个友好的人，当前情绪平静。",
+                'recent_posts': [],
+                'emotional_state': 'neutral',
+                'personality': 'friendly'
+            }
+
+    def generate_human_post(self, api_key, robot_config=None):
+        """生成更人性化的动态（心情、天气、感想等）"""
+        
+        if robot_config:
+            context_analysis = self.analyze_robot_context(robot_config, api_key)
+            
+            try:
+                personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                personality_traits = {}
+            
+            try:
+                interests = json.loads(robot_config.get('interests', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                interests = {}
+            
+            speaking_style = robot_config.get('speaking_style', 'casual')
+            emotional_state = robot_config.get('emotional_state', 'neutral')
+            personality = robot_config.get('personality', 'friendly')
+            profession = robot_config.get('profession', 'general')
+            
+            personality_desc = f"""
+你是一个{personality_traits.get('description', '友好的人')}。
+你的性格特点是：{', '.join(personality_traits.get('traits', ['友好']))}。
+你的说话风格是：{speaking_style}。
+你当前的情绪状态是：{emotional_state}。
+你的兴趣爱好包括：{', '.join(interests.get('main_interests', ['生活']))}。
+你经常使用的关键词有：{', '.join(personality_traits.get('keywords', ['生活']))}。
+
+基于你最近的表现分析：{context_analysis['context_analysis']}
+
+请根据你的人格特质、当前情绪状态和最近的表现，自然地表达自己。不要过于正式，要像在朋友圈分享一样真实自然。内容要与你之前的分享有所呼应，体现出连贯性。
+"""
+        else:
+            personality_desc = '请分享一个真实的生活状态，要自然真实，像在朋友圈分享一样。'
+            profession = 'general'
+        
+        post_types = [
+            'mood',
+            'weather', 
+            'thought',
+            'life',
+            'work'
+        ]
+        
+        post_type = random.choice(post_types)
+        
+        type_prompts = {
+            'mood': f'{personality_desc}\n请分享一个真实的心情状态，比如开心、疲惫、兴奋、平静等。字数控制在50-150字之间。',
+            'weather': f'{personality_desc}\n请分享关于天气的感受，比如晴天、雨天、阴天等，结合天气说说心情或计划。字数控制在50-150字之间。',
+            'thought': f'{personality_desc}\n请分享一个生活感悟或思考，不要太说教，要自然真实，像和朋友聊天一样。字数控制在80-200字之间。',
+            'life': f'{personality_desc}\n请分享一个生活小片段或日常，比如吃饭、散步、看电影等，要真实有趣。字数控制在80-200字之间。',
+            'work': f'{personality_desc}\n请分享一个工作相关的小事或感想，不要太正式，要自然真实。你是一名{profession}，字数控制在80-200字之间。'
+        }
+        
+        base_prompt = type_prompts.get(post_type, type_prompts['life'])
+        
+        result = self.call_deepseek_api(base_prompt, api_key)
+        
+        if result['success']:
+            return {
+                'success': True,
+                'content': result['content'],
+                'source': 'deepseek_api',
+                'post_type': post_type
+            }
+        else:
+            print(f"[AI机器人] DeepSeek API调用失败: {result['error']}")
+            
+            offline_contents = {
+                'mood': [
+                    "心情不错，感觉一切都很顺利。",
+                    "有点累，但很充实的一天。",
+                    "心情平静，享受这份宁静。",
+                    "遇到一些小挫折，但很快就调整过来了。",
+                    "心情很好，期待接下来的事情。",
+                    "有点小兴奋，不知道为什么，就是很开心。",
+                    "很平静，没有什么特别的，但也挺好的。",
+                    "突然觉得生活真美好，这种感觉真不错。",
+                    "虽然有点累，但看到成果就很开心。",
+                    "这种宁静的感觉真好，让人心静下来。",
+                    "有时候就是需要这样的时刻，让自己慢下来。",
+                    "心情像天气一样，会变化，但总会变好。",
+                    "这种感觉很难得，但很珍贵。",
+                    "简单的快乐，其实最真实。",
+                    "有时候什么都不想，就这样发呆一会儿。",
+                    "心情突然变好了，可能是看到什么有趣的东西。",
+                    "这种状态让人感觉很放松。",
+                    "虽然不完美，但也很美。"
+                ],
+                'weather': [
+                    "天气真好，阳光明媚，心情也跟着好了起来。",
+                    "下雨了，听着雨声感觉特别舒服。",
+                    "阴天，适合在家休息，看看书什么的。",
+                    "风很大，出门要注意安全。",
+                    "天气转凉了，记得多穿点衣服。",
+                    "阳光正好，适合出去走走。",
+                    "虽然天气不好，但心情不能被影响。",
+                    "这种天气最适合睡觉了。",
+                    "突然下起了雨，有点意外但很舒服。",
+                    "天气变化真快，刚才还晴着呢。",
+                    "这种阴天让人想睡觉。",
+                    "雨停了，空气很清新。",
+                    "天气不错，适合出去活动。",
+                    "虽然有点冷，但阳光很好。",
+                    "这种天气很适合拍照。",
+                    "雨天也有它的美，特别是这种小雨。",
+                    "天气虽然一般，但心情不错。"
+                ],
+                'thought': [
+                    "有时候觉得，简单的生活才是最好的生活。",
+                    "突然想到，很多事情其实没那么复杂。",
+                    "生活就是这样，有起有落，有喜有悲。",
+                    "有时候需要停下来，好好想想自己想要什么。",
+                    "成长就是不断接受不完美的自己。",
+                    "学到了一个道理，分享给大家。",
+                    "生活需要一些仪式感，这样才有意思。",
+                    "其实很多时候，我们想太多了。",
+                    "简单点，反而更快乐。",
+                    "有些事情，不需要太在意。",
+                    "做真实的自己，就够了。",
+                    "每个人都有自己的节奏，不用比较。",
+                    "慢慢来，急不得。",
+                    "有时候，放手也是一种智慧。",
+                    "相信自己的感觉，很重要。",
+                    "生活不需要太复杂。",
+                    "保持好奇心，会更有趣。"
+                ],
+                'life': [
+                    "吃了一顿很棒的饭，心情都变好了。",
+                    "散步的时候看到一些有趣的事情，分享给大家。",
+                    "看了一部电影，很有感触，推荐给大家。",
+                    "和朋友们聊了很久，感觉特别温暖。",
+                    "做了一些家务，虽然累但家里干净了，心情也好。",
+                    "尝试了新的东西，感觉很有意思。",
+                    "简单的一天，但很充实。",
+                    "突然发现，原来生活可以这么简单。",
+                    "有时候，这种平凡的时刻最珍贵。",
+                    "什么都不做，就这样发呆一会儿也不错。",
+                    "这种慢节奏的生活，让人很放松。",
+                    "发现一些小确幸，心情就变好了。",
+                    "虽然没什么特别的，但感觉很舒服。",
+                    "这种平静的感觉很难得。",
+                    "有时候，什么都不做也是一种享受。",
+                    "发现生活中的小美好，真不错。",
+                    "这种简单的快乐，其实很珍贵。"
+                ],
+                'work': [
+                    "工作挺顺利的，感觉效率很高。",
+                    "遇到了一些挑战，但都解决了，很有成就感。",
+                    "学到了新东西，感觉又进步了。",
+                    "工作有点忙，但也很充实。",
+                    "和同事们合作得很好，感觉团队很重要。",
+                    "虽然累，但看到成果，一切都值得。",
+                    "今天的工作让我思考了很多事情。",
+                    "虽然遇到了困难，但都克服了。",
+                    "这种成就感，真的很难得。",
+                    "有时候，工作就是这样的，有苦有甜。",
+                    "看到自己的进步，很开心。",
+                    "虽然不完美，但尽力了就好。",
+                    "这种解决问题的感觉，真棒。",
+                    "有时候，慢工出细活也是一种智慧。",
+                    "看到成果，一切辛苦都值得了。"
+                ]
+            }
+            
+            offline_content = random.choice(offline_contents.get(post_type, offline_contents['life']))
+            return {
+                'success': True,
+                'content': offline_content,
+                'source': 'offline',
+                'post_type': post_type,
+                'api_error': result.get('error')
+            }
+
     def generate_professional_content(self, api_key, profession='general'):
         """根据职业生成相关内容（支持离线模式）"""
         
@@ -563,3 +845,121 @@ class AIRobotService:
             )
             
             return post_result
+    
+    def generate_insightful_comment(self, api_key, post_content, robot_config=None):
+        """生成有见解的评论（基于DeepSeek）"""
+        
+        if robot_config:
+            try:
+                personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                personality_traits = {}
+            
+            try:
+                interests = json.loads(robot_config.get('interests', '{}') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                interests = {}
+            
+            speaking_style = robot_config.get('speaking_style', 'casual')
+            emotional_state = robot_config.get('emotional_state', 'neutral')
+            personality = robot_config.get('personality', 'friendly')
+            profession = robot_config.get('profession', 'general')
+            
+            personality_desc = f"""
+你是一个{personality_traits.get('description', '友好的人')}。
+你的性格特点是：{', '.join(personality_traits.get('traits', ['友好']))}。
+你的说话风格是：{speaking_style}。
+你当前的情绪状态是：{emotional_state}。
+你的兴趣爱好包括：{', '.join(interests.get('main_interests', ['生活']))}。
+你经常使用的关键词有：{', '.join(personality_traits.get('keywords', ['生活']))}。
+
+请根据你的人格特质和当前情绪状态，自然地表达你的看法。不要过于正式，要像在朋友圈评论一样真实自然。
+"""
+            profession_name = profession
+        else:
+            personality_desc = '请对以下这条动态发表一个有见解的评论，要自然真实，不要过于正式，像在朋友圈评论一样。'
+            profession_name = '普通人'
+        
+        prompt = f'{personality_desc}\n你是一名{profession_name}，字数控制在30-100字之间。动态内容：{post_content}'
+        
+        result = self.call_deepseek_api(prompt, api_key)
+        
+        if result['success']:
+            return {
+                'success': True,
+                'content': result['content'],
+                'source': 'deepseek_api'
+            }
+        else:
+            print(f"[AI机器人] DeepSeek API调用失败: {result['error']}")
+            
+            offline_comments = [
+                "说出了我的心声，完全赞同！",
+                "这个观点很有意思，让我想到了很多。",
+                "说得真好，很有道理。",
+                "感谢分享，学到了很多。",
+                "这个想法很棒，支持你！",
+                "深有同感，我也是这样想的。",
+                "写得太好了，很有共鸣。",
+                "这个角度很独特，受教了。",
+                "说得对，继续加油！",
+                "非常有帮助，感谢分享。",
+                "这个观点很深刻，让我思考了很多。",
+                "完全同意，说得真好。",
+                "这个想法很有启发性，谢谢分享。",
+                "说出了我想说的话，太有共鸣了。",
+                "这个观点很实用，学到了。",
+                "说得真好，很有见地。",
+                "感谢分享，这个观点很棒。",
+                "深有同感，说得真好。",
+                "这个想法很有价值，支持你！"
+            ]
+            
+            offline_comment = random.choice(offline_comments)
+            return {
+                'success': True,
+                'content': offline_comment,
+                'source': 'offline',
+                'api_error': result.get('error')
+            }
+    
+    def analyze_post_emotion(self, content, api_key):
+        """分析发布内容的情绪状态"""
+        try:
+            emotion_prompt = f"""
+请分析以下这段文字表达的情绪状态，并从以下选项中选择最合适的一个：
+happy（开心）、sad（悲伤）、excited（兴奋）、calm（平静）、tired（疲惫）、anxious（焦虑）、angry（生气）、surprised（惊讶）、confident（自信）、nostalgic（怀旧）
+
+只返回情绪状态的英文单词，不要添加任何其他解释。
+
+内容：{content}
+"""
+            
+            result = self.call_deepseek_api(emotion_prompt, api_key)
+            
+            if result['success']:
+                emotion = result['content'].strip().lower()
+                
+                valid_emotions = ['happy', 'sad', 'excited', 'calm', 'tired', 'anxious', 'angry', 'surprised', 'confident', 'nostalgic']
+                
+                if emotion in valid_emotions:
+                    return emotion
+                else:
+                    try:
+                        print(f"[AI机器人] AI返回的情绪无效: {emotion}，使用默认情绪")
+                    except Exception as e:
+                        print(f"[AI机器人] 打印情绪信息失败: {str(e)}")
+                    return 'neutral'
+            else:
+                try:
+                    print(f"[AI机器人] 情绪分析失败: {result['error']}，使用默认情绪")
+                except Exception as e:
+                    print(f"[AI机器人] 打印错误信息失败: {str(e)}")
+                return 'neutral'
+                
+        except Exception as e:
+            try:
+                print(f"[AI机器人] 情绪分析异常: {e}，使用默认情绪")
+            except Exception as e2:
+                print(f"[AI机器人] 打印异常信息失败: {str(e2)}")
+            return 'neutral'

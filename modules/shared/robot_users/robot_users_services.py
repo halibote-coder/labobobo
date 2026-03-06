@@ -4,10 +4,12 @@
 import random
 import datetime
 import time
+import json
 from flask_bcrypt import Bcrypt
 from config.database import BaseMySql
 from modules.shared.robot_users.robot_users_models import RobotUsersModel
 from modules.shared.ai_robot.ai_robot_services import AIRobotService
+from modules.shared.ai_robot.ai_personality_generator import AIPersonalityGenerator
 
 
 class RobotUsersService:
@@ -17,6 +19,8 @@ class RobotUsersService:
         self.robot_users_model = RobotUsersModel()
         self.db = BaseMySql()
         self.bcrypt = Bcrypt()
+        self.api_key = None
+        self.personality_generator = AIPersonalityGenerator()
 
     def format_response(self, data=None, message='success', has_more=False):
         """格式化响应"""
@@ -39,10 +43,10 @@ class RobotUsersService:
         """创建机器人用户"""
         created_robots = []
         
-        first_names = ['小明', '小红', '阿强', '小美', '老王', '小李', '小张', '阿华', '小陈', '阿明', 
-                     '小刘', '小黄', '小赵', '小周', '小吴', '小郑', '小孙', '小林', '小何', '小高', '小马',
-                     '阿杰', '小娜', '小波', '小芳', '阿军', '小燕', '小刚', '小娟', '阿伟', '小敏',
-                     '小辉', '小婷', '阿勇', '小丽', '小涛', '小霞', '阿超', '小慧', '小鹏', '小云']
+        first_names = ['明', '红', '强', '美', '王', '李', '张', '华', '陈', '明', 
+                     '刘', '黄', '赵', '周', '吴', '郑', '孙', '林', '何', '高', '马',
+                     '杰', '娜', '波', '芳', '军', '燕', '刚', '娟', '伟', '敏',
+                     '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云']
         
         last_names = ['伟', '芳', '娜', '杰', '强', '敏', '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云',
                     '明', '红', '华', '波', '军', '燕', '刚', '娟', '伟', '芳', '娜', '杰', '强', '敏', '辉', '婷']
@@ -115,10 +119,22 @@ class RobotUsersService:
             '美食博主，喜欢分享食谱'
         ]
         
+        created_robots = []
+        used_usernames = set()
+        
         for i in range(count):
-            first_name = random.choice(first_names)
-            last_name = random.choice(last_names)
-            username = f'{first_name}{last_name}'
+            max_attempts = 100
+            for attempt in range(max_attempts):
+                first_name = random.choice(first_names)
+                last_name = random.choice(last_names)
+                username = f'{first_name}{last_name}'
+                
+                if username not in used_usernames:
+                    used_usernames.add(username)
+                    break
+            else:
+                continue
+            
             email = f'{username.lower()}@example.com'
             password = 'robot123456'
             
@@ -126,6 +142,10 @@ class RobotUsersService:
             profession_name = professions[profession_key]['name']
             
             hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
+            
+            existing_user = self.db.select_one('users', where='username = %s', where_params=(username,))
+            if existing_user:
+                continue
             
             user_data = {
                 'username': username,
@@ -145,15 +165,21 @@ class RobotUsersService:
                 avatar_url = f'https://picsum.photos/{user_id}'
                 self.db.update('users', {'avatar': avatar_url}, where='id = %s', where_params=(user_id,))
             
+            personality_config = self.personality_generator.generate_complete_personality(profession_key)
+            
             robot_config_data = {
                 'robot_id': user_id,
                 'robot_name': f'{first_name}',
-                'personality': random.choice(personalities),
+                'personality': personality_config.get('personality', 'friendly'),
                 'profession': profession_key,
+                'speaking_style': personality_config.get('speaking_style', 'casual'),
+                'emotional_state': personality_config.get('emotional_state', 'neutral'),
+                'personality_traits': json.dumps(personality_config.get('personality_traits', {}), ensure_ascii=False),
+                'interests': json.dumps(personality_config.get('interests', {}), ensure_ascii=False),
                 'activity_level': random.choice(['low', 'medium', 'high']),
                 'daily_post_limit': random.randint(3, 5),
                 'daily_like_limit': random.randint(15, 25),
-                'daily_comment_limit': random.randint(8, 12),
+                'daily_comment_limit': random.randint(3, 5),
                 'daily_follow_limit': random.randint(10, 20),
                 'status': 'active'
             }
@@ -226,8 +252,7 @@ class RobotUsersService:
         ai_service = AIRobotService()
         
         try:
-            profession = robot_config.get('profession', 'general')
-            generation_result = ai_service.generate_professional_content(api_key, profession)
+            generation_result = ai_service.generate_human_post(api_key, robot_config)
             
             if not generation_result['success']:
                 self.robot_users_model.log_activity(
@@ -265,11 +290,15 @@ class RobotUsersService:
             
             self.robot_users_model.update_last_post_time(robot_config['robot_id'])
             
+            new_emotional_state = ai_service.analyze_post_emotion(generation_result['content'], api_key)
+            self.robot_users_model.update_emotional_state(robot_config['robot_id'], new_emotional_state)
+            
             return {
                 'success': True,
                 'mood_id': mood_id,
                 'content': generation_result['content'],
-                'message': '动态发布成功'
+                'message': '动态发布成功',
+                'new_emotional_state': new_emotional_state
             }
             
         except Exception as e:
@@ -355,11 +384,26 @@ class RobotUsersService:
         if mood['user_id'] == robot_config['robot_id']:
             return {'success': False, 'message': '不能给自己的动态评论'}
         
+        ai_service = AIRobotService()
+        
         try:
+            comment_result = ai_service.generate_insightful_comment(self.api_key if hasattr(self, 'api_key') else None, mood['content'], robot_config)
+            
+            if not comment_result['success']:
+                self.robot_users_model.log_activity(
+                    robot_config['id'],
+                    'comment',
+                    target_id=mood_id,
+                    content='',
+                    status='failed',
+                    error_message=comment_result.get('error')
+                )
+                return {'success': False, 'message': f'生成评论失败: {comment_result.get("error")}'}
+            
             comment_data = {
                 'mood_id': mood_id,
                 'user_id': robot_config['robot_id'],
-                'content': content,
+                'content': comment_result['content'],
                 'created_at': datetime.datetime.now()
             }
             

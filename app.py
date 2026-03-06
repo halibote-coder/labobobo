@@ -27,6 +27,7 @@ from modules.mobile.mobile_comments.mobile_comments_routes import bp as mobile_c
 from modules.mobile.mobile_browsing_history.mobile_browsing_history_routes import bp as mobile_browsing_history_bp
 from modules.mobile.mobile_app_version.mobile_app_version_routes import bp as mobile_app_version_bp
 from modules.mobile.mobile_payment.mobile_payment_routes import bp as mobile_payment_bp
+from modules.mobile.mobile_feedback.mobile_feedback_routes import bp as mobile_feedback_bp
 
 from modules.admin.admin_auth.admin_auth_routes import bp as admin_auth_bp
 from modules.admin.admin_dashboard.admin_dashboard_routes import bp as admin_bp
@@ -97,6 +98,7 @@ def create_app():
     app.register_blueprint(mobile_browsing_history_bp)
     app.register_blueprint(mobile_app_version_bp)
     app.register_blueprint(mobile_payment_bp)
+    app.register_blueprint(mobile_feedback_bp)
     app.register_blueprint(product_bp)
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)

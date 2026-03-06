@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>任务清单123</title>
     <link rel="stylesheet" href="/static/css/all.min.css">
-<link rel="stylesheet" href="/static/css/mobile/mobile.css">
-<link rel="stylesheet" href="/static/css/mobile/mobile_tasks.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile_tasks.css">
 </head>
 <body>
 {% raw %}
@@ -250,7 +250,7 @@
                         </span>
                         <span v-if="task.due_date" class="task-due-date">
                             <i class="far fa-calendar"></i>
-                            {{ formatDate(task.due_date) }}
+                            {{ task.due_date }}
                         </span>
                     </div>
                 </div>
@@ -480,7 +480,7 @@
                     <div class="detail-item">
                         <label>截止日期</label>
                         <div class="detail-value">
-                            {{ selectedTask.due_date ? formatDate(selectedTask.due_date) : '无' }}
+                            {{ selectedTask.due_date || '无' }}
                         </div>
                     </div>
                     <div class="detail-item">
