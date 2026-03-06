@@ -42,6 +42,7 @@ def save_avatar(file):
 def index():
     """移动端用户主页"""
     user_id = request.args.get('userid')
+
     return render_template('mobile_user_profile.html')
 
 
@@ -132,12 +133,51 @@ def get_stats(current_user):
 
 
 @bp.route('/stats/<int:user_id>', methods=['GET'])
-@token_required
 def get_user_stats(user_id):
     """获取指定用户的统计信息"""
     try:
-        result = mobile_user_service.get_user_stats(user_id)
-        return jsonify(result)
+        user = db.select_one('users', fields=['id', 'username'], where='id = %s', where_params=(user_id,))
+        if not user:
+            return jsonify({'code': 404, 'message': '用户不存在'}), 404
+
+        moods_count = db.count('mood', where='user_id = %s', where_params=(user_id,))
+
+        total_likes = db.count(
+            'mood_likes',
+            where='mood_id IN (SELECT id FROM mood WHERE user_id = %s)',
+            where_params=(user_id,)
+        )
+
+        total_comments = db.count(
+            'mood_comments',
+            where='mood_id IN (SELECT id FROM mood WHERE user_id = %s)',
+            where_params=(user_id,)
+        )
+
+        following_count = db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+
+        followers_count = db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+
+        friends_count = db.count(
+            'user_friends',
+            where='(user_id = %s OR friend_id = %s) AND status = %s',
+            where_params=(user_id, user_id, 'accepted')
+        )
+
+        stats = {
+            'moods_count': moods_count,
+            'total_likes': total_likes,
+            'total_comments': total_comments,
+            'following_count': following_count,
+            'followers_count': followers_count,
+            'friends_count': friends_count
+        }
+
+        return jsonify({
+            'code': 0,
+            'message': '获取成功',
+            'data': stats
+        })
     except Exception as e:
         print(f"获取用户统计数据异常: {str(e)}")
         return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
@@ -307,9 +347,67 @@ def search_users(current_user):
 def get_user_profile(current_user, user_id):
     """获取指定用户的资料"""
     try:
+        user = db.select_one(
+            'users',
+            fields=['id', 'username', 'email', 'avatar', 'bio', 'gender', 'location', 'occupation', 'website', 'achievement_points', 'created_at', 'updated_at'],
+            where='id = %s',
+            where_params=(user_id,)
+        )
+
+        if not user:
+            return jsonify({'code': 404, 'message': '用户不存在'}), 404
+
+        moods_count = db.count('mood', where='user_id = %s', where_params=(user_id,))
+        following_count = db.count('user_follows', where='user_id = %s', where_params=(user_id,))
+        followers_count = db.count('user_follows', where='following_id = %s', where_params=(user_id,))
+        friends_count = db.count(
+            'user_friends',
+            where='(user_id = %s OR friend_id = %s) AND status = %s',
+            where_params=(user_id, user_id, 'accepted')
+        )
+
+        # 检查当前用户是否关注了该用户
         current_user_id = current_user['id']
-        result = mobile_user_service.get_user_profile(current_user_id, user_id)
-        return jsonify(result)
+        is_following = False
+        if current_user_id != user_id:
+            existing_follow = db.select_one(
+                'user_follows',
+                where='user_id = %s AND following_id = %s',
+                where_params=(current_user_id, user_id)
+            )
+            is_following = existing_follow is not None
+
+        # 检查好友状态
+        friend_status = 'none'
+        is_friend = False
+        if current_user_id != user_id:
+            friend = db.select_one(
+                'user_friends',
+                where='((user_id = %s AND friend_id = %s) OR (user_id = %s AND friend_id = %s))',
+                where_params=(current_user_id, user_id, user_id, current_user_id)
+            )
+            if friend:
+                friend_status = friend.get('status', 'none')
+                is_friend = friend_status == 'accepted'
+
+        stats = {
+            'moods_count': moods_count,
+            'following_count': following_count,
+            'followers_count': followers_count,
+            'friends_count': friends_count,
+            'is_following': is_following,
+            'friend_status': friend_status,
+            'is_friend': is_friend
+        }
+
+        profile_data = dict(user)
+        profile_data.update(stats)
+
+        return jsonify({
+            'code': 0,
+            'message': '获取成功',
+            'data': profile_data
+        })
     except Exception as e:
         print(f"获取用户资料异常: {str(e)}")
         return jsonify({'code': 500, 'message': f'获取失败: {str(e)}'}), 500
