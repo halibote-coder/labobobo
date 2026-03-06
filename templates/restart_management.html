@@ -182,12 +182,8 @@
             transform: none;
         }
         
-        .btn-dev {
+        .btn-restart {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-        
-        .btn-prod {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
         }
         
         .btn-status {
@@ -231,7 +227,7 @@
             margin-bottom: 8px;
             padding: 8px;
             border-radius: 4px;
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255,255,255, 0.05);
         }
         
         .log-entry.success {
@@ -313,11 +309,8 @@
                 <input type="password" id="password" placeholder="请输入重启密码" value="moodrestar">
             </div>
             <div class="button-grid">
-                <button class="restart-btn btn-dev" onclick="restartApp('dev')" id="btnDev">
-                    <span>🔄</span> 重启开发环境
-                </button>
-                <button class="restart-btn btn-prod" onclick="restartApp('prod')" id="btnProd">
-                    <span>🚀</span> 重启生产环境
+                <button class="restart-btn btn-restart" onclick="restartApp()" id="btnRestart">
+                    <span>🔄</span> 重启应用
                 </button>
                 <button class="restart-btn btn-status" onclick="checkStatus()" id="btnStatus">
                     <span>📊</span> 检查状态
@@ -355,10 +348,8 @@
                 btn.innerHTML = '<span class="loading-spinner"></span> 处理中...';
             } else {
                 btn.disabled = false;
-                if (btnId === 'btnDev') {
-                    btn.innerHTML = '<span>🔄</span> 重启开发环境';
-                } else if (btnId === 'btnProd') {
-                    btn.innerHTML = '<span>🚀</span> 重启生产环境';
+                if (btnId === 'btnRestart') {
+                    btn.innerHTML = '<span>🔄</span> 重启应用';
                 } else if (btnId === 'btnStatus') {
                     btn.innerHTML = '<span>📊</span> 检查状态';
                 }
@@ -377,6 +368,7 @@
                     document.getElementById('restartServiceStatus').textContent = '运行中';
                     document.getElementById('restartServiceStatus').className = 'status-value running';
                     document.getElementById('projectDir').textContent = data.data.project_dir || '-';
+                    document.getElementById('mainAppStatus').textContent = data.data.app_file || 'app.py';
                     
                     // 显示运行环境
                     const env = data.data.environment;
@@ -397,22 +389,19 @@
             setButtonLoading('btnStatus', false);
         }
         
-        async function restartApp(env) {
+        async function restartApp() {
             const password = document.getElementById('password').value;
-            const btnId = env === 'dev' ? 'btnDev' : 'btnProd';
-            const envName = env === 'dev' ? '开发环境' : '生产环境';
             
             if (!password) {
                 addLog('请输入密码', 'error');
                 return;
             }
             
-            setButtonLoading(btnId, true);
-            addLog(`正在重启${envName}...`, 'info');
+            setButtonLoading('btnRestart', true);
+            addLog('正在重启应用...', 'info');
             
             try {
-                const endpoint = env === 'dev' ? '/restart' : '/restart-prod';
-                const response = await fetch(`${endpoint}?password=${encodeURIComponent(password)}`, {
+                const response = await fetch(`/restart?password=${encodeURIComponent(password)}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -424,7 +413,7 @@
                 if (data.code === 0) {
                     const method = data.data.method || 'unknown';
                     const methodText = method === 'baota' ? '宝塔面板' : '本地方式';
-                    addLog(`${envName}重启成功！使用方式：${methodText}`, 'success');
+                    addLog(`应用重启成功！使用方式：${methodText}`, 'success');
                     addLog(`项目目录: ${data.data.project_dir}`, 'info');
                     
                     if (data.data.project_name) {
@@ -446,10 +435,10 @@
                     throw new Error(data.message || '重启失败');
                 }
             } catch (error) {
-                addLog(`${envName}重启失败: ${error.message}`, 'error');
+                addLog(`应用重启失败: ${error.message}`, 'error');
             }
             
-            setButtonLoading(btnId, false);
+            setButtonLoading('btnRestart', false);
         }
         
         // 页面加载时自动检查状态

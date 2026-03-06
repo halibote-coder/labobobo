@@ -154,7 +154,7 @@ class RobotUsersService:
                 'avatar': f'https://picsum.photos/50',
                 'bio': random.choice(bios),
                 'location': random.choice(['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '南京', '重庆', '苏州', '天津', '青岛', '大连', '厦门', '长沙', '郑州']),
-                'gender': random.choice([0, 1, 2]),
+                'gender': random.choice(['male', 'female', 'other']),
                 'created_at': datetime.datetime.now(),
                 'updated_at': datetime.datetime.now()
             }

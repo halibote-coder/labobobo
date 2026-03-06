@@ -10,29 +10,107 @@ restart_bp = Blueprint('restart', __name__)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def get_current_app_file():
-    """获取当前运行的Flask应用文件"""
+# 宝塔面板项目名称配置
+BAOTA_PROJECT_NAME = 'mood'  # 请根据宝塔面板中的实际项目名称修改
+
+# 宝塔面板配置
+BT_PYTHON = 'btpython'
+BT_RESTART_SCRIPT = '/www/server/panel/script/restart_project.py'
+
+def restart_with_baota():
+    """使用宝塔btpython执行重启脚本 - 尝试不同参数组合"""
+    
+    # 方法1: 传递两个参数（项目名称 + 空字符串）
+    logger.info(f"方法1: 尝试传递两个参数")
     try:
-        # 从sys.argv获取当前运行的文件
-        if len(sys.argv) > 0:
-            script_path = sys.argv[0]
-            script_name = os.path.basename(script_path)
-            logger.info(f"当前脚本: {script_name}")
-            
-            # 检测运行的是哪个应用文件
-            if 'app-prod.py' in script_name:
-                return 'app-prod.py'
-            elif 'app1.py' in script_name:
-                return 'app1.py'
-            elif 'app.py' in script_name:
-                return 'app.py'
+        result = subprocess.run(
+            [BT_PYTHON, BT_RESTART_SCRIPT, BAOTA_PROJECT_NAME, ''],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        logger.info(f"方法1结果: stdout={result.stdout}, stderr={result.stderr}, returncode={result.returncode}")
         
-        # 默认返回 app.py
-        logger.warning("无法确定当前应用文件，默认使用 app.py")
-        return 'app.py'
+        if result.returncode == 0 and '参数传递错误' not in result.stdout and '无法执行' not in result.stdout:
+            return {
+                'success': True,
+                'method': 'two_args',
+                'output': result.stdout,
+                'returncode': result.returncode
+            }
     except Exception as e:
-        logger.error(f"获取当前应用文件失败: {str(e)}")
-        return 'app.py'
+        logger.error(f"方法1失败: {str(e)}")
+    
+    # 方法2: 传递两个参数（项目名称 + 'python'）
+    logger.info(f"方法2: 尝试传递项目名称和python")
+    try:
+        result = subprocess.run(
+            [BT_PYTHON, BT_RESTART_SCRIPT, BAOTA_PROJECT_NAME, 'python'],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        logger.info(f"方法2结果: stdout={result.stdout}, stderr={result.stderr}, returncode={result.returncode}")
+        
+        if result.returncode == 0 and '参数传递错误' not in result.stdout and '无法执行' not in result.stdout:
+            return {
+                'success': True,
+                'method': 'project_python',
+                'output': result.stdout,
+                'returncode': result.returncode
+            }
+    except Exception as e:
+        logger.error(f"方法2失败: {str(e)}")
+    
+    # 方法3: 不传递任何参数
+    logger.info(f"方法3: 尝试不传递参数")
+    try:
+        result = subprocess.run(
+            [BT_PYTHON, BT_RESTART_SCRIPT],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        logger.info(f"方法3结果: stdout={result.stdout}, stderr={result.stderr}, returncode={result.returncode}")
+        
+        if result.returncode == 0 and '参数传递错误' not in result.stdout and '无法执行' not in result.stdout:
+            return {
+                'success': True,
+                'method': 'no_args',
+                'output': result.stdout,
+                'returncode': result.returncode
+            }
+    except Exception as e:
+        logger.error(f"方法3失败: {str(e)}")
+    
+    # 方法4: 只传递项目名称
+    logger.info(f"方法4: 尝试只传递项目名称")
+    try:
+        result = subprocess.run(
+            [BT_PYTHON, BT_RESTART_SCRIPT, BAOTA_PROJECT_NAME],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        logger.info(f"方法4结果: stdout={result.stdout}, stderr={result.stderr}, returncode={result.returncode}")
+        
+        if result.returncode == 0 and '参数传递错误' not in result.stdout and '无法执行' not in result.stdout:
+            return {
+                'success': True,
+                'method': 'one_arg',
+                'output': result.stdout,
+                'returncode': result.returncode
+            }
+    except Exception as e:
+        logger.error(f"方法4失败: {str(e)}")
+    
+    # 所有方法都失败
+    logger.error("所有重启方法都失败")
+    return {
+        'success': False,
+        'error': '所有重启方法都失败，请检查宝塔面板配置',
+        'suggestion': '请检查宝塔面板中的项目名称是否正确，当前配置为: ' + BAOTA_PROJECT_NAME
+    }
 
 @restart_bp.route('/restart_management.html')
 def restart_management():
@@ -45,125 +123,13 @@ def after_request(response):
     response.headers.add('Access-Control-Allow-Origin', '*')
     response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
     response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
+    # 确保返回JSON格式
+    response.headers.add('Content-Type', 'application/json')
     return response
 
 @restart_bp.route('/restart', methods=['POST', 'GET', 'OPTIONS'])
 def restart_app():
-    """通过HTTP请求重启Flask应用 - 智能检测当前应用"""
-    
-    # 处理OPTIONS预检请求
-    if request.method == 'OPTIONS':
-        return jsonify({'code': 0, 'message': 'success'})
-    
-    # 安全验证
-    password = request.args.get('password') or request.form.get('password')
-    if password != 'moodrestar':
-        logger.warning(f"未授权访问尝试，密码: {password}")
-        return jsonify({
-            'code': 401,
-            'message': '未授权访问',
-            'data': None
-        }), 401
-    
-    # 获取项目根目录
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    project_dir = os.path.dirname(os.path.dirname(current_dir))
-    
-    # 智能检测当前运行的应用
-    current_app = get_current_app_file()
-    logger.info(f"当前运行的应用: {current_app}")
-    
-    try:
-        # 检查是否在宝塔环境中
-        bt_python = '/www/server/panel/pyenv/bin/python'
-        bt_restart_script = '/www/server/panel/script/restart_project.py'
-        
-        if os.path.exists(bt_python) and os.path.exists(bt_restart_script):
-            # 使用宝塔面板的重启方式
-            logger.info("检测到宝塔环境，使用宝塔重启方式")
-            
-            # 从项目目录获取项目名称
-            project_name = os.path.basename(project_dir)
-            logger.info(f"项目名称: {project_name}")
-            
-            # 执行宝塔重启脚本
-            result = subprocess.run(
-                [bt_python, bt_restart_script, project_name],
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-            
-            logger.info(f"宝塔重启结果: {result.stdout}")
-            if result.stderr:
-                logger.warning(f"宝塔重启警告: {result.stderr}")
-            
-            return jsonify({
-                'code': 0,
-                'message': '应用重启成功（宝塔方式）',
-                'data': {
-                    'status': 'restarted',
-                    'method': 'baota',
-                    'current_app': current_app,
-                    'project_name': project_name,
-                    'output': result.stdout
-                }
-            })
-        else:
-            # 本地开发环境重启方式
-            logger.info("使用本地开发环境重启方式")
-            
-            # 停止当前运行的Flask进程
-            if sys.platform == 'win32':
-                logger.info("停止Python进程...")
-                result = subprocess.run(['taskkill', '/F', '/IM', 'python.exe'], 
-                                     capture_output=True, text=True)
-                logger.info(f"停止进程结果: {result.stdout} {result.stderr}")
-            else:
-                logger.info(f"停止{current_app}进程...")
-                result = subprocess.run(['pkill', '-f', current_app], 
-                                     capture_output=True, text=True)
-                logger.info(f"停止进程结果: {result.stdout} {result.stderr}")
-            
-            # 等待一下让进程完全停止
-            import time
-            time.sleep(2)
-            
-            # 启动Flask应用
-            app_file = os.path.join(project_dir, current_app)
-            logger.info(f"启动应用: {app_file}")
-            
-            if sys.platform == 'win32':
-                subprocess.Popen([sys.executable, app_file], 
-                              creationflags=subprocess.CREATE_NEW_CONSOLE)
-            else:
-                subprocess.Popen([sys.executable, app_file])
-            
-            logger.info("应用启动命令已执行")
-            
-            return jsonify({
-                'code': 0,
-                'message': f'应用重启成功（本地方式）',
-                'data': {
-                    'status': 'restarted',
-                    'method': 'local',
-                    'current_app': current_app,
-                    'project_dir': project_dir,
-                    'app_file': app_file
-                }
-            })
-        
-    except Exception as e:
-        logger.error(f"重启失败: {str(e)}", exc_info=True)
-        return jsonify({
-            'code': 500,
-            'message': f'重启失败: {str(e)}',
-            'data': None
-        }), 500
-
-@restart_bp.route('/restart-prod', methods=['POST', 'GET', 'OPTIONS'])
-def restart_prod_app():
-    """强制重启生产环境Flask应用"""
+    """重启Flask应用 app.py"""
     
     # 处理OPTIONS预检请求
     if request.method == 'OPTIONS':
@@ -187,46 +153,43 @@ def restart_prod_app():
     
     try:
         # 检查是否在宝塔环境中
-        bt_python = '/www/server/panel/pyenv/bin/python'
-        bt_restart_script = '/www/server/panel/script/restart_project.py'
+        is_baota_env = os.path.exists(BT_RESTART_SCRIPT)
         
-        if os.path.exists(bt_python) and os.path.exists(bt_restart_script):
-            # 使用宝塔面板的重启方式
-            logger.info("检测到宝塔环境，使用宝塔重启方式")
+        if is_baota_env:
+            logger.info("检测到宝塔环境")
             
-            # 从项目目录获取项目名称
-            project_name = os.path.basename(project_dir)
-            logger.info(f"项目名称: {project_name}")
+            # 使用宝塔重启
+            baota_result = restart_with_baota()
             
-            # 执行宝塔重启脚本
-            result = subprocess.run(
-                [bt_python, bt_restart_script, project_name],
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-            
-            logger.info(f"宝塔重启结果: {result.stdout}")
-            if result.stderr:
-                logger.warning(f"宝塔重启警告: {result.stderr}")
-            
-            return jsonify({
-                'code': 0,
-                'message': '生产环境应用重启成功（宝塔方式）',
-                'data': {
-                    'status': 'restarted',
-                    'method': 'baota',
-                    'project_name': project_name,
-                    'environment': 'production',
-                    'output': result.stdout
-                }
-            })
+            if baota_result['success']:
+                # 等待一段时间让应用重启
+                import time
+                time.sleep(3)
+                
+                return jsonify({
+                    'code': 0,
+                    'message': f'应用重启成功（宝塔方式 - {baota_result["method"]}）',
+                    'data': {
+                        'status': 'restarted',
+                        'method': f'baota_{baota_result["method"]}',
+                        'project_name': BAOTA_PROJECT_NAME,
+                        'app_file': 'app.py',
+                        'output': baota_result['output'],
+                        'returncode': baota_result['returncode']
+                    }
+                })
+            else:
+                return jsonify({
+                    'code': 500,
+                    'message': '宝塔重启失败',
+                    'data': {
+                        'error': baota_result.get('error'),
+                        'suggestion': baota_result.get('suggestion')
+                    }
+                }), 500
         else:
             # 本地开发环境重启方式
             logger.info("使用本地开发环境重启方式")
-            
-            # 生产环境使用 app.py
-            target_app = 'app.py'
             
             # 停止当前运行的Flask进程
             if sys.platform == 'win32':
@@ -235,8 +198,8 @@ def restart_prod_app():
                                      capture_output=True, text=True)
                 logger.info(f"停止进程结果: {result.stdout} {result.stderr}")
             else:
-                logger.info(f"停止{target_app}进程...")
-                result = subprocess.run(['pkill', '-f', target_app], 
+                logger.info("停止app.py进程...")
+                result = subprocess.run(['pkill', '-f', 'app.py'], 
                                      capture_output=True, text=True)
                 logger.info(f"停止进程结果: {result.stdout} {result.stderr}")
             
@@ -244,9 +207,9 @@ def restart_prod_app():
             import time
             time.sleep(2)
             
-            # 启动生产环境Flask应用
-            app_file = os.path.join(project_dir, target_app)
-            logger.info(f"启动生产环境应用: {app_file}")
+            # 启动Flask应用
+            app_file = os.path.join(project_dir, 'app.py')
+            logger.info(f"启动应用: {app_file}")
             
             if sys.platform == 'win32':
                 subprocess.Popen([sys.executable, app_file], 
@@ -254,18 +217,19 @@ def restart_prod_app():
             else:
                 subprocess.Popen([sys.executable, app_file])
             
-            logger.info("生产环境应用启动命令已执行")
+            logger.info("应用启动命令已执行")
+            
+            # 等待一段时间让应用启动
+            time.sleep(3)
             
             return jsonify({
                 'code': 0,
-                'message': '生产环境应用重启成功（本地方式）',
+                'message': '应用重启成功（本地方式）',
                 'data': {
                     'status': 'restarted',
                     'method': 'local',
-                    'target_app': target_app,
-                    'project_dir': project_dir,
-                    'environment': 'production',
-                    'app_file': app_file
+                    'app_file': 'app.py',
+                    'project_dir': project_dir
                 }
             })
         
@@ -280,31 +244,37 @@ def restart_prod_app():
 @restart_bp.route('/restart-status', methods=['GET'])
 def get_status():
     """获取重启服务状态"""
-    # 获取项目根目录
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    project_dir = os.path.dirname(os.path.dirname(current_dir))
-    
-    # 检查是否在宝塔环境中
-    bt_python = '/www/server/panel/pyenv/bin/python'
-    is_baota_env = os.path.exists(bt_python)
-    
-    # 获取当前运行的应用
-    current_app = get_current_app_file()
-    
-    return jsonify({
-        'code': 0,
-        'message': 'success',
-        'data': {
-            'status': 'running',
-            'restart_service': 'available',
-            'project_dir': project_dir,
-            'environment': 'baota' if is_baota_env else 'local',
-            'current_app': current_app,
-            'endpoints': {
-                'restart_dev': '/restart?password=moodrestar',
-                'restart_prod': '/restart-prod?password=moodrestar',
-                'status': '/restart-status',
-                'management': '/restart_management.html'
+    try:
+        # 获取项目根目录
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        project_dir = os.path.dirname(os.path.dirname(current_dir))
+        
+        # 检查是否在宝塔环境中
+        is_baota_env = os.path.exists(BT_RESTART_SCRIPT)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'status': 'running',
+                'restart_service': 'available',
+                'project_dir': project_dir,
+                'environment': 'baota' if is_baota_env else 'local',
+                'app_file': 'app.py',
+                'baota_project_name': BAOTA_PROJECT_NAME,
+                'baota_python': BT_PYTHON,
+                'baota_script': BT_RESTART_SCRIPT,
+                'endpoints': {
+                    'restart': '/restart?password=moodrestar',
+                    'status': '/restart-status',
+                    'management': '/restart_management.html'
+                }
             }
-        }
-    })
+        })
+    except Exception as e:
+        logger.error(f"获取状态失败: {str(e)}", exc_info=True)
+        return jsonify({
+            'code': 500,
+            'message': f'获取状态失败: {str(e)}',
+            'data': None
+        }), 500
