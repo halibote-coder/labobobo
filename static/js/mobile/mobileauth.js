@@ -54,7 +54,7 @@ new Vue({
                     localStorage.setItem('user', JSON.stringify(result.data.user));
                     
                     const redirectUrl = this.redirectUrl || '/mobile/mood/index';
-                    window.location.href = redirectUrl + '?token=' + result.data.token;
+                    window.location.href = redirectUrl;
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }

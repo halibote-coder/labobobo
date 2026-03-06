@@ -231,13 +231,11 @@ new Vue({
         },
 
         goToServices() {
-            const token = localStorage.getItem('token');
-            window.location.href = `/mobile/services/?token=${token}`;
+            window.location.href = '/mobile/services/';
         },
 
         goToPayment() {
-            const token = localStorage.getItem('token');
-            window.location.href = `/mobile/payment/pay?token=${token}`;
+            window.location.href = '/mobile/payment/pay';
         },
 
         goToProfileEdit() {
