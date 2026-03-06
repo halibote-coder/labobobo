@@ -17,6 +17,12 @@ new Vue({
 
         loading: false
     },
+    mounted() {
+        const redirectUrl = new URLSearchParams(window.location.search).get('redirect');
+        if (redirectUrl) {
+            this.redirectUrl = redirectUrl;
+        }
+    },
     methods: {
         switchTab(tab) {
             this.currentTab = tab;
@@ -46,7 +52,9 @@ new Vue({
                 if (response.ok && result.data && result.data.token) {
                     localStorage.setItem('token', result.data.token);
                     localStorage.setItem('user', JSON.stringify(result.data.user));
-                    window.location.href = '/mobile/ad/splash?redirect=/mobile/mood/index&token=' + result.data.token;
+                    
+                    const redirectUrl = this.redirectUrl || '/mobile/mood/index';
+                    window.location.href = redirectUrl + '?token=' + result.data.token;
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }

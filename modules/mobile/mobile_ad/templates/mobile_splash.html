@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>欢迎</title>
+    <link rel="stylesheet" href="/static/css/mobile/mobile.css">
+    <link rel="stylesheet" href="/static/css/mobile/mobile_splash.css">
+</head>
+<body>
+{% raw %}
+<div id="mobileSplashApp" v-cloak>
+    <div class="splash-container">
+        <div class="splash-image" :style="{ backgroundImage: 'url(' + currentImage + ')' }">
+            <div class="splash-overlay"></div>
+        </div>
+        
+        <div class="splash-content">
+            <div class="splash-dots">
+                <span v-for="(image, index) in images" 
+                      :key="index" 
+                      class="dot"
+                      :class="{ active: currentIndex === index }">
+                </span>
+            </div>
+            
+            <button v-if="showSkipButton" 
+                    @click="skipSplash" 
+                    class="skip-button">
+                跳过 {{ countdown }}s
+            </button>
+        </div>
+    </div>
+</div>
+{% endraw %}
+<script src="/static/js/lib/vue.js"></script>
+<script src="/static/js/mobile/mobilesplash.js"></script>
+</body>
+</html>

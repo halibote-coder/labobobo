@@ -12,7 +12,7 @@ class MobileFeedbackModel:
 
     def get_feedback_count(self, user_id):
         """获取反馈数量"""
-        result = self.db.select_one(
+        result = self.db.query_one(
             'SELECT COUNT(*) as count FROM feedback WHERE user_id = %s',
             params=(user_id,)
         )

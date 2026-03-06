@@ -320,6 +320,10 @@
             <h3>今日关注</h3>
             <div class="number" id="todayFollows">0</div>
         </div>
+        <div class="stat-card">
+            <h3>今日添加好友</h3>
+            <div class="number" id="todayFriendsAdded">0</div>
+        </div>
     </div>
 
     <div class="control-panel">
@@ -493,6 +497,7 @@
                 document.getElementById('todayLikes').textContent = result.data.today_likes || 0;
                 document.getElementById('todayComments').textContent = result.data.today_comments || 0;
                 document.getElementById('todayFollows').textContent = result.data.today_follows || 0;
+                document.getElementById('todayFriendsAdded').textContent = result.data.today_friends_added || 0;
             }
         } catch (error) {
             console.error('获取统计信息失败:', error);
@@ -539,6 +544,10 @@
                                 <div class="robot-stat">
                                     <div class="label">今日评论</div>
                                     <div class="value">${robot.today_comments || 0}/${robot.daily_comment_limit}</div>
+                                </div>
+                                <div class="robot-stat">
+                                    <div class="label">今日关注</div>
+                                    <div class="value">${robot.today_follows || 0}/${robot.daily_follow_limit}</div>
                                 </div>
                                 <div class="robot-stat">
                                     <div class="label">添加好友</div>
