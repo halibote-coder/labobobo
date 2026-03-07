@@ -275,24 +275,10 @@ new Vue({
         formatDate(dateString) {
             if (!dateString) return '';
             const date = new Date(dateString);
-            const today = new Date();
-            const tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
-
-            today.setHours(0, 0, 0, 0);
-            tomorrow.setHours(0, 0, 0, 0);
-            date.setHours(0, 0, 0, 0);
-
-            if (date.getTime() === today.getTime()) {
-                return '今天';
-            } else if (date.getTime() === tomorrow.getTime()) {
-                return '明天';
-            } else {
-                const year = date.getFullYear();
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const day = String(date.getDate()).padStart(2, '0');
-                return `${year}-${month}-${day}`;
-            }
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
         },
 
         formatDateTime(dateString) {
@@ -303,14 +289,14 @@ new Vue({
             const day = String(date.getDate()).padStart(2, '0');
             const hours = String(date.getHours()).padStart(2, '0');
             const minutes = String(date.getMinutes()).padStart(2, '0');
-            return `${year}-${month}-${day} ${hours}:${minutes}`;
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
         },
 
         formatTaskData(task) {
             if (!task) return null;
             const formattedTask = {
                 ...task,
-                due_date: task.due_date ? this.formatDate(task.due_date) : '',
                 created_at: task.created_at ? (typeof task.created_at === 'string' ? task.created_at : this.formatDateTime(task.created_at)) : '',
                 updated_at: task.updated_at ? (typeof task.updated_at === 'string' ? task.updated_at : this.formatDateTime(task.updated_at)) : ''
             };
@@ -633,7 +619,7 @@ new Vue({
             const moveX = Math.abs(currentX - this.touchStartX);
             const moveY = Math.abs(currentY - this.touchStartY);
             
-            if (moveX > 10 || moveY > 10) {
+            if (moveX > 5 || moveY > 5) {
                 this.isSwiping = true;
                 clearTimeout(this.longPressTimer);
             }
@@ -643,7 +629,12 @@ new Vue({
             clearTimeout(this.longPressTimer);
             
             const touchDuration = Date.now() - this.touchStartTime;
-            if (touchDuration < this.longPressThreshold && !this.isSwiping) {
+            const currentX = event.changedTouches[0].clientX;
+            const currentY = event.changedTouches[0].clientY;
+            const moveX = Math.abs(currentX - this.touchStartX);
+            const moveY = Math.abs(currentY - this.touchStartY);
+            
+            if (touchDuration < this.longPressThreshold && !this.isSwiping && moveX < 5 && moveY < 5) {
                 this.viewTaskDetail(task);
             }
         },

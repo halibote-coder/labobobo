@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace 'com.labobo.app'
     compileSdk 34
@@ -14,12 +20,18 @@ android {
         versionName "1.0"
     }
 
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets']
+        }
+    }
+
     signingConfigs {
         release {
             storeFile file("../mikey")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias System.getenv("KEY_ALIAS") ?: "labobo"
-            keyPassword System.getenv("KEY_PASSWORD") ?: ""
+            storePassword keystoreProperties['KEYSTORE_PASSWORD'] ?: ""
+            keyAlias keystoreProperties['KEY_ALIAS'] ?: "key0"
+            keyPassword keystoreProperties['KEY_PASSWORD'] ?: ""
         }
     }
 
@@ -45,4 +57,6 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.10.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    
+    // implementation 'com.pangle.cn:ads-sdk-pro:5.5.0.8'
 }

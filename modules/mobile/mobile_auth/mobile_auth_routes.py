@@ -103,6 +103,11 @@ def login():
             return jsonify({'code': 400, 'message': '用户名和密码不能为空'}), 400
 
         result = mobile_auth_service.login(username, password)
+        
+        if result['code'] == 0 and result['data'].get('token'):
+            response = jsonify(result)
+            response.set_cookie('token', result['data']['token'], httponly=False, max_age=86400)
+            return response
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'登录失败: {str(e)}'}), 500

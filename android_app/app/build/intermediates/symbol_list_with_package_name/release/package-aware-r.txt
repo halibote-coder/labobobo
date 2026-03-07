@@ -3456,6 +3456,8 @@ id snapMargins
 id south
 id spacer
 id special_effects_controller_view_tag
+id splash_container
+id splash_skip_text
 id spline
 id split_action_bar
 id spread
@@ -3665,6 +3667,7 @@ layout abc_select_dialog_material
 layout abc_tooltip
 layout activity_main
 layout activity_settings
+layout activity_splash_ad
 layout activity_update_dialog
 layout custom_dialog
 layout design_bottom_navigation_item

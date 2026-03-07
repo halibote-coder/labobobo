@@ -43,6 +43,29 @@ def save_image(file):
 @bp.route('/index')
 def index():
     """手机端动态首页"""
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    if not token:
+        token = request.args.get('token', '')
+    if not token:
+        token = request.cookies.get('token', '')
+    
+    if not token:
+        return redirect('/mobile/ad/splash?redirect=/mobile/mood/index')
+    
+    try:
+        import jwt
+        from config import JWT_SECRET
+        from modules.mobile.mobile_auth.mobile_auth_services import MobileAuthService
+        
+        data = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
+        mobile_auth_service = MobileAuthService()
+        current_user = mobile_auth_service.get_user(data['user_id'])
+        
+        if not current_user:
+            return redirect('/mobile/ad/splash?redirect=/mobile/mood/index')
+    except:
+        return redirect('/mobile/ad/splash?redirect=/mobile/mood/index')
+    
     return render_template('mobile_mood.html')
 
 

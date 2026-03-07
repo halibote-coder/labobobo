@@ -37,6 +37,7 @@ public class UpdateChecker {
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(5000);
                     connection.setReadTimeout(5000);
+                    connection.setUseCaches(false);
                     
                     int responseCode = connection.getResponseCode();
                     if (responseCode == HttpURLConnection.HTTP_OK) {
@@ -48,6 +49,7 @@ public class UpdateChecker {
                             response.append(line);
                         }
                         reader.close();
+                        connection.disconnect();
                         
                         parseUpdateResponse(response.toString());
                     } else {

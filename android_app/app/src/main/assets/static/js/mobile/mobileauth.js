@@ -46,9 +46,18 @@ new Vue({
                 const result = await response.json();
 
                 if (response.ok && result.data && result.data.token) {
-                    localStorage.setItem('token', result.data.token);
-                    localStorage.setItem('user', JSON.stringify(result.data.user));
-                    window.location.href = '/mobile/ad/splash?redirect=/mobile/mood/index';
+                    const token = result.data.token;
+                    const user = result.data.user;
+                    
+                    const expiryTime = Date.now() + (2 * 60 * 60 * 1000);
+                    
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('user', JSON.stringify(user));
+                    localStorage.setItem('token_expiry', expiryTime.toString());
+                    
+                    document.cookie = `token=${token}; path=/; max-age=7200`;
+                    
+                    window.location.href = '/mobile/mood/index';
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }

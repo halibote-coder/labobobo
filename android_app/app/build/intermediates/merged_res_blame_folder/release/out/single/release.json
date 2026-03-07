@@ -12,6 +12,10 @@
         "source": "com.labobo.app-main-33:/drawable/ic_launcher_foreground.xml"
     },
     {
+        "merged": "com.labobo.app-merged_res-32:/layout_activity_splash_ad.xml.flat",
+        "source": "com.labobo.app-main-33:/layout/activity_splash_ad.xml"
+    },
+    {
         "merged": "com.labobo.app-merged_res-32:/layout_activity_settings.xml.flat",
         "source": "com.labobo.app-main-33:/layout/activity_settings.xml"
     },
