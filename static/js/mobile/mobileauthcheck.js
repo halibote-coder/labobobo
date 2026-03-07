@@ -61,6 +61,7 @@ function logout(redirectToAuth = true) {
     // 清除本地存储
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    document.cookie = 'token=; path=/; max-age=0';
 
     // 清除axios头部
     if (window.axios && window.axios.defaults.headers.common['Authorization']) {

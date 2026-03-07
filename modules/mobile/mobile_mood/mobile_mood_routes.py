@@ -46,6 +46,8 @@ def index():
     token = request.headers.get('Authorization', '').replace('Bearer ', '')
     if not token:
         token = request.args.get('token', '')
+    if not token:
+        token = request.cookies.get('token', '')
     
     if not token:
         return redirect('/mobile/ad/splash?redirect=/mobile/mood/index')

@@ -18,6 +18,8 @@ def splash():
     token = request.headers.get('Authorization', '').replace('Bearer ', '')
     if not token:
         token = request.args.get('token', '')
+    if not token:
+        token = request.cookies.get('token', '')
     
     if token:
         try:

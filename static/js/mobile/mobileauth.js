@@ -52,9 +52,10 @@ new Vue({
                 if (response.ok && result.data && result.data.token) {
                     localStorage.setItem('token', result.data.token);
                     localStorage.setItem('user', JSON.stringify(result.data.user));
+                    document.cookie = `token=${result.data.token}; path=/; max-age=86400`;
                     
                     const redirectUrl = this.redirectUrl || '/mobile/mood/index';
-                    window.location.href = redirectUrl + '?token=' + result.data.token;
+                    window.location.href = redirectUrl;
                 } else {
                     window.showNotification(result.message || '登录失败', 'error');
                 }
