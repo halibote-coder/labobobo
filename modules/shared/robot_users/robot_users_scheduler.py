@@ -17,6 +17,8 @@ class RobotUsersScheduler:
         self.thread = None
         self.api_key = None
         self.last_reset_date = None
+        self.last_reflection_date = None
+        self.last_learning_date = None
 
     def start(self, api_key):
         """启动调度器"""
@@ -80,6 +82,8 @@ class RobotUsersScheduler:
         while self.running:
             try:
                 self._check_and_reset_daily_limits()
+                self._check_and_perform_reflection()
+                self._check_and_perform_learning()
                 
                 robots = self.service.robot_users_model.get_all_active_robots()
                 
@@ -249,6 +253,79 @@ class RobotUsersScheduler:
                 print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {robot['username']} 接受了好友请求")
             else:
                 print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {robot['username']} 接受好友请求失败: {result['message']}")
+
+    def _check_and_perform_reflection(self):
+        """检查并执行自我反思（每天晚上10点）"""
+        current_time = datetime.datetime.now()
+        current_date = current_time.date()
+        current_hour = current_time.hour
+        
+        if self.last_reflection_date == current_date:
+            return
+        
+        if current_hour >= 22:
+            robots = self.service.robot_users_model.get_all_active_robots()
+            
+            for robot in robots:
+                try:
+                    robot_config = self.service.robot_users_model.get_robot_config(robot['robot_id'])
+                    if not robot_config:
+                        continue
+                    
+                    reflection_prompt = self.service.awareness_service.generate_self_reflection_prompt(
+                        robot['robot_id'],
+                        'daily'
+                    )
+                    
+                    print(f"[机器人反思] {robot['username']} 开始每日自我反思")
+                    
+                    self.service.awareness_service.record_self_reflection(
+                        robot['robot_id'],
+                        f"今日自我反思：{reflection_prompt}",
+                        'daily'
+                    )
+                    
+                    print(f"[机器人反思] {robot['username']} 完成每日自我反思")
+                    
+                except Exception as e:
+                    print(f"机器人 {robot['username']} 自我反思时出错: {str(e)}")
+            
+            self.last_reflection_date = current_date
+
+    def _check_and_perform_learning(self):
+        """检查并执行学习适应（每周一次）"""
+        current_time = datetime.datetime.now()
+        current_date = current_time.date()
+        current_weekday = current_time.weekday()
+        
+        if self.last_learning_date and (current_date - self.last_learning_date).days < 7:
+            return
+        
+        if current_weekday == 0:
+            robots = self.service.robot_users_model.get_all_active_robots()
+            
+            for robot in robots:
+                try:
+                    robot_config = self.service.robot_users_model.get_robot_config(robot['robot_id'])
+                    if not robot_config:
+                        continue
+                    
+                    learning_progress = self.service.learning_service.get_learning_progress(robot['robot_id'])
+                    
+                    print(f"[机器人学习] {robot['username']} 学习进度: {learning_progress}")
+                    
+                    learning_plan = self.service.learning_service.generate_learning_plan(robot['robot_id'])
+                    
+                    print(f"[机器人学习] {robot['username']} 学习计划: {learning_plan}")
+                    
+                    effectiveness = self.service.learning_service.evaluate_learning_effectiveness(robot['robot_id'])
+                    
+                    print(f"[机器人学习] {robot['username']} 学习效果: {effectiveness}")
+                    
+                except Exception as e:
+                    print(f"机器人 {robot['username']} 学习时出错: {str(e)}")
+            
+            self.last_learning_date = current_date
 
 
 scheduler = RobotUsersScheduler()

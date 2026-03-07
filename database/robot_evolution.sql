@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS `robot_evolution` (
     `evolution_stage` VARCHAR(50) DEFAULT 'newborn' COMMENT '进化阶段：newborn, growing, mature, wise',
     `last_evolution_time` TIMESTAMP NULL COMMENT '最后进化时间',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    `updated_at` TIMESTAMP DEFAULT '0000-00-00 00:00:00' ,
+    `updated_at` TIMESTAMP NULL DEFAULT NULL,
     UNIQUE KEY `uk_robot_id` (`robot_id`),
     INDEX `idx_level` (`level`),
     INDEX `idx_evolution_stage` (`evolution_stage`)

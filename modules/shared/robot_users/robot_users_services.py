@@ -12,6 +12,12 @@ from modules.shared.ai_robot.ai_robot_services import AIRobotService
 from modules.shared.ai_robot.ai_personality_generator import AIPersonalityGenerator
 from modules.shared.robot_users.robot_evolution_service import RobotEvolutionService
 from modules.shared.robot_users.robot_behavior_rules import RobotBehaviorRules
+from modules.shared.robot_users.robot_emotion_service import RobotEmotionService
+from modules.shared.robot_users.robot_social_behavior import RobotSocialBehaviorService
+from modules.shared.robot_users.robot_decision_service import RobotDecisionService
+from modules.shared.robot_users.robot_self_awareness import RobotSelfAwarenessService
+from modules.shared.robot_users.robot_context_understanding import RobotContextUnderstandingService
+from modules.shared.robot_users.robot_learning_adaptation import RobotLearningAdaptationService
 
 
 class RobotUsersService:
@@ -25,6 +31,13 @@ class RobotUsersService:
         self.personality_generator = AIPersonalityGenerator()
         self.evolution_service = RobotEvolutionService()
         self.behavior_rules = RobotBehaviorRules()
+        
+        self.emotion_service = RobotEmotionService()
+        self.social_service = RobotSocialBehaviorService()
+        self.decision_service = RobotDecisionService()
+        self.awareness_service = RobotSelfAwarenessService()
+        self.context_service = RobotContextUnderstandingService()
+        self.learning_service = RobotLearningAdaptationService()
 
     def format_response(self, data=None, message='success', has_more=False):
         """格式化响应"""
@@ -190,23 +203,76 @@ class RobotUsersService:
             
             self.robot_users_model.create_robot_config(robot_config_data)
             
-            evolution_data = {
-                'robot_id': user_id,
-                'level': 1,
-                'experience': 0,
-                'total_posts': 0,
-                'total_likes_received': 0,
-                'total_comments_received': 0,
-                'total_interactions': 0,
-                'personality_depth': 1.0,
-                'social_connections': 0,
-                'unique_expressions': 0,
-                'evolution_stage': 'newborn',
-                'created_at': datetime.datetime.now(),
-                'updated_at': datetime.datetime.now()
-            }
+            try:
+                evolution_data = {
+                    'robot_id': user_id,
+                    'level': 1,
+                    'experience': 0,
+                    'total_posts': 0,
+                    'total_likes_received': 0,
+                    'total_comments_received': 0,
+                    'total_interactions': 0,
+                    'personality_depth': 1.0,
+                    'social_connections': 0,
+                    'unique_expressions': 0,
+                    'evolution_stage': 'newborn',
+                    'created_at': datetime.datetime.now(),
+                    'updated_at': datetime.datetime.now()
+                }
+                
+                evolution_id = self.evolution_service.db.insert('robot_evolution', evolution_data)
+                
+                if evolution_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建进化数据 (ID: {evolution_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建进化数据失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建进化数据时出错: {str(e)}")
             
-            self.evolution_service.db.insert('robot_evolution', evolution_data)
+            try:
+                initial_memory = {
+                    'robot_id': user_id,
+                    'memory_type': 'post',
+                    'content': f'我是{first_name}，一个{profession_name}，刚刚加入这个平台，很高兴认识大家！',
+                    'emotion': 'happy',
+                    'importance': 8,
+                    'created_at': datetime.datetime.now()
+                }
+                
+                memory_id = self.db.insert('robot_memory', initial_memory)
+                
+                if memory_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始记忆 (ID: {memory_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始记忆失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始记忆时出错: {str(e)}")
+            
+            try:
+                initial_learning = {
+                    'robot_id': user_id,
+                    'memory_type': 'learning_experience',
+                    'content': json.dumps({
+                        'action': 'join_platform',
+                        'result': 'success',
+                        'content': f'加入平台，开始探索',
+                        'emotion': 'happy',
+                        'learning_type': 'exploration',
+                        'importance': 7
+                    }, ensure_ascii=False),
+                    'emotion': 'happy',
+                    'importance': 7,
+                    'created_at': datetime.datetime.now()
+                }
+                
+                learning_id = self.db.insert('robot_memory', initial_learning)
+                
+                if learning_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始学习记录 (ID: {learning_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始学习记录失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始学习记录时出错: {str(e)}")
             
             created_robots.append({
                 'user_id': user_id,
@@ -274,6 +340,13 @@ class RobotUsersService:
         ai_service = AIRobotService()
         
         try:
+            decision = self.decision_service.make_posting_decision(robot_config['robot_id'])
+            
+            if decision['action'] == 'wait':
+                return {'success': False, 'message': f'暂时不发帖: {decision["reason"]}'}
+            
+            emotional_state = self.emotion_service.get_current_emotional_state(robot_config['robot_id'])
+            
             generation_result = ai_service.generate_human_post(api_key, robot_config)
             
             if not generation_result['success']:
@@ -315,6 +388,12 @@ class RobotUsersService:
             new_emotional_state = ai_service.analyze_post_emotion(generation_result['content'], api_key)
             self.robot_users_model.update_emotional_state(robot_config['robot_id'], new_emotional_state)
             
+            self.emotion_service.update_emotional_state(
+                robot_config['robot_id'],
+                'posted_content',
+                {'content': generation_result['content'], 'decision': decision}
+            )
+            
             evolution_info = self.evolution_service.get_evolution_info(robot_config['robot_id'])
             if evolution_info:
                 self.evolution_service.add_memory(
@@ -335,12 +414,25 @@ class RobotUsersService:
                 if evolution_result and evolution_result.get('evolved'):
                     print(f"[机器人进化] 机器人 {robot_config['robot_name']} 进化到等级 {evolution_result['new_level']}，阶段 {evolution_result['new_stage']}")
             
+            self.learning_service.record_learning_experience(
+                robot_config['robot_id'],
+                {
+                    'action': 'post',
+                    'result': 'success',
+                    'content': generation_result['content'],
+                    'emotion': new_emotional_state,
+                    'learning_type': 'positive_reinforcement',
+                    'importance': 6
+                }
+            )
+            
             return {
                 'success': True,
                 'mood_id': mood_id,
                 'content': generation_result['content'],
                 'message': '动态发布成功',
-                'new_emotional_state': new_emotional_state
+                'new_emotional_state': new_emotional_state,
+                'decision': decision
             }
             
         except Exception as e:
@@ -373,6 +465,15 @@ class RobotUsersService:
         
         if existing_like:
             return {'success': False, 'message': '已经点赞过了'}
+        
+        interaction_decision = self.decision_service.make_interaction_decision(
+            robot_config['robot_id'],
+            mood['user_id'],
+            'post'
+        )
+        
+        if interaction_decision['action'] == 'skip':
+            return {'success': False, 'message': f'暂时不互动: {interaction_decision["reason"]}'}
         
         try:
             self.db.insert(
@@ -417,7 +518,29 @@ class RobotUsersService:
                 importance=2
             )
             
-            return {'success': True, 'message': '点赞成功'}
+            self.emotion_service.update_emotional_state(
+                robot_config['robot_id'],
+                'received_like',
+                {'target_user_id': mood['user_id'], 'decision': interaction_decision}
+            )
+            
+            self.learning_service.record_learning_experience(
+                robot_config['robot_id'],
+                {
+                    'action': 'like',
+                    'result': 'success',
+                    'target_user_id': mood['user_id'],
+                    'emotion': 'positive',
+                    'learning_type': 'positive_reinforcement',
+                    'importance': 3
+                }
+            )
+            
+            return {
+                'success': True,
+                'message': '点赞成功',
+                'decision': interaction_decision
+            }
             
         except Exception as e:
             self.robot_users_model.log_activity(
@@ -441,10 +564,29 @@ class RobotUsersService:
         if mood['user_id'] == robot_config['robot_id']:
             return {'success': False, 'message': '不能给自己的动态评论'}
         
+        interaction_decision = self.decision_service.make_interaction_decision(
+            robot_config['robot_id'],
+            mood['user_id'],
+            'comment'
+        )
+        
+        if interaction_decision['action'] == 'skip':
+            return {'success': False, 'message': f'暂时不互动: {interaction_decision["reason"]}'}
+        
+        context_analysis = self.context_service.analyze_conversation_context(
+            robot_config['robot_id'],
+            mood['content']
+        )
+        
         ai_service = AIRobotService()
         
         try:
-            comment_result = ai_service.generate_insightful_comment(self.api_key if hasattr(self, 'api_key') else None, mood['content'], robot_config)
+            comment_result = ai_service.generate_insightful_comment(
+                self.api_key if hasattr(self, 'api_key') else None, 
+                mood['content'], 
+                robot_config,
+                context_analysis=context_analysis
+            )
             
             if not comment_result['success']:
                 self.robot_users_model.log_activity(
@@ -506,7 +648,36 @@ class RobotUsersService:
                 source='interaction'
             )
             
-            return {'success': True, 'comment_id': comment_id, 'message': '评论成功'}
+            self.emotion_service.update_emotional_state(
+                robot_config['robot_id'],
+                'commented_on_post',
+                {
+                    'target_user_id': mood['user_id'],
+                    'decision': interaction_decision,
+                    'context': context_analysis
+                }
+            )
+            
+            self.learning_service.record_learning_experience(
+                robot_config['robot_id'],
+                {
+                    'action': 'comment',
+                    'result': 'success',
+                    'target_user_id': mood['user_id'],
+                    'content': comment_result['content'],
+                    'emotion': 'positive',
+                    'learning_type': 'social_learning',
+                    'importance': 4
+                }
+            )
+            
+            return {
+                'success': True,
+                'comment_id': comment_id,
+                'message': '评论成功',
+                'decision': interaction_decision,
+                'context': context_analysis
+            }
             
         except Exception as e:
             self.robot_users_model.log_activity(
