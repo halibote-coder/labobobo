@@ -349,7 +349,7 @@ def get_user_profile(current_user, user_id):
     try:
         user = db.select_one(
             'users',
-            fields=['id', 'username', 'email', 'avatar', 'bio', 'gender', 'location', 'occupation', 'website', 'achievement_points', 'created_at', 'updated_at'],
+            fields=['id', 'username', 'email', 'avatar', 'bio', 'gender', 'location', 'occupation', 'website', 'achievement_points', 'is_verified','created_at', 'updated_at'],
             where='id = %s',
             where_params=(user_id,)
         )
