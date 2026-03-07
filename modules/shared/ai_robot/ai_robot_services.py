@@ -35,7 +35,7 @@ class AIRobotService:
         """获取AI机器人用户信息"""
         return self.db.select_one('users', where="username = %s", where_params=('AI机器人',))
     
-    def _generate_system_message(self, robot_config):
+    def _generate_system_message(self, robot_config, context_type='general', additional_context=None):
         """根据机器人配置生成动态的system message"""
         if not robot_config:
             return '你是一个擅长写人生感悟的AI助手，请用温暖、积极、有深度的语言表达。'
@@ -941,7 +941,7 @@ class AIRobotService:
             
             return post_result
     
-    def generate_insightful_comment(self, api_key, post_content, robot_config=None):
+    def generate_insightful_comment(self, api_key, post_content, robot_config=None, context_analysis=None):
         """生成有见解的评论（基于DeepSeek）"""
         
         if robot_config:
@@ -977,10 +977,26 @@ class AIRobotService:
         
         prompt = f'{personality_desc}\n你是一名{profession_name}，字数控制在30-100字之间。动态内容：{post_content}'
         
+        if context_analysis:
+            conversation_type = context_analysis.get('conversation_type', {}).get('type', 'general')
+            emotional_tone = context_analysis.get('emotional_tone', 'neutral')
+            intent = context_analysis.get('intent', 'general')
+            
+            context_prompt = f"""
+
+上下文信息：
+- 对话类型：{conversation_type}
+- 情感基调：{emotional_tone}
+- 意图：{intent}
+
+请根据以上上下文信息，调整你的评论风格和内容。"""
+            prompt += context_prompt
+        
         # 使用智能增强的上下文
         additional_context = {
             'target_content': post_content,
-            'profession': profession
+            'profession': profession,
+            'context_analysis': context_analysis
         }
         
         result = self.call_deepseek_api(
