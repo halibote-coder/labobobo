@@ -7,11 +7,29 @@
 function checkAuth() {
     const token = localStorage.getItem('token');
     const user = localStorage.getItem('user');
+    const tokenExpiry = localStorage.getItem('token_expiry');
 
     if (!token || !user) {
         // 未登录，重定向到手机端登录页面
         window.location.href = '/mobile/auth/signup';
         return null;
+    }
+
+    // 检查token是否过期
+    if (tokenExpiry) {
+        const expiryTime = parseInt(tokenExpiry);
+        const currentTime = Date.now();
+        
+        if (currentTime >= expiryTime) {
+            // Token已过期，清除登录信息
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('token_expiry');
+            document.cookie = 'token=; path=/; max-age=0';
+            
+            window.location.href = '/mobile/auth/signup';
+            return null;
+        }
     }
 
     try {
@@ -28,7 +46,8 @@ function checkAuth() {
         // 清除无效的登录信息
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        window.location.href = '/auth/signup';
+        localStorage.removeItem('token_expiry');
+        window.location.href = '/mobile/auth/signup';
         return null;
     }
 }
@@ -53,7 +72,23 @@ function getAuthToken() {
 
 // 检查用户是否已登录
 function isAuthenticated() {
-    return !!localStorage.getItem('token');
+    const token = localStorage.getItem('token');
+    const tokenExpiry = localStorage.getItem('token_expiry');
+    
+    if (!token) return false;
+    
+    // 检查token是否过期
+    if (tokenExpiry) {
+        const expiryTime = parseInt(tokenExpiry);
+        const currentTime = Date.now();
+        
+        if (currentTime >= expiryTime) {
+            // Token已过期
+            return false;
+        }
+    }
+    
+    return true;
 }
 
 // 登出功能
@@ -61,6 +96,8 @@ function logout(redirectToAuth = true) {
     // 清除本地存储
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.removeItem('token_expiry');
+    document.cookie = 'token=; path=/; max-age=0';
 
     // 清除axios头部
     if (window.axios && window.axios.defaults.headers.common['Authorization']) {
@@ -75,8 +112,15 @@ function logout(redirectToAuth = true) {
 
 // 登录功能（可用于API调用成功后）
 function login(token, user) {
+    // 设置2小时过期时间
+    const expiryTime = Date.now() + (2 * 60 * 60 * 1000);
+    
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem('token_expiry', expiryTime.toString());
+    
+    // 设置cookie，2小时过期
+    document.cookie = `token=${token}; path=/; max-age=7200`;
 
     if (window.axios) {
         window.axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
