@@ -18,6 +18,10 @@ new Vue({
         currentPage: 1,
         isFollowing: false,
         isCurrentUser: false,
+        friendStatus: {
+            is_friend: false,
+            status: 'none'
+        },
 
         unreadMessageCount: 0,
 
@@ -55,7 +59,7 @@ new Vue({
         async loadUserProfile() {
             this.loading = true;
             try {
-                const [userResponse, moodsResponse] = await Promise.all([
+                const [userResponse, moodsResponse, friendStatusResponse] = await Promise.all([
                     fetch(`/mobile/user/listuser/${this.userId}`, {
                         headers: {
                             'Authorization': `Bearer ${this.token}`
@@ -65,11 +69,17 @@ new Vue({
                         headers: {
                             'Authorization': `Bearer ${this.token}`
                         }
-                    })
+                    }),
+                    !this.isCurrentUser ? fetch(`/friends/listfriendstatus/${this.userId}`, {
+                        headers: {
+                            'Authorization': `Bearer ${this.token}`
+                        }
+                    }) : Promise.resolve({ json: () => ({ code: 0, data: { status: 'self', is_friend: true } }) })
                 ]);
 
                 const userResult = await userResponse.json();
                 const moodsResult = await moodsResponse.json();
+                const friendStatusResult = await friendStatusResponse.json();
 
                 if (userResult.code === 0) {
                     this.user = userResult.data;
@@ -79,6 +89,13 @@ new Vue({
                         following_count: userResult.data.following_count || 0
                     };
                     this.isFollowing = userResult.data.is_following || false;
+                }
+
+                if (friendStatusResult.code === 0) {
+                    this.friendStatus = {
+                        is_friend: friendStatusResult.data.is_friend || false,
+                        status: friendStatusResult.data.status || 'none'
+                    };
                 }
 
                 if (moodsResult.code === 0) {
@@ -402,6 +419,73 @@ new Vue({
         goToPayment() {
             const token = localStorage.getItem('token');
             window.location.href = `/mobile/payment/pay?token=${token}`;
+        },
+
+        getFriendButtonText() {
+            if (this.isCurrentUser) return '自己';
+            if (this.friendStatus.is_friend) return '已是好友';
+            if (this.friendStatus.status === 'pending') return '等待验证';
+            return '加好友';
+        },
+
+        getFriendButtonIcon() {
+            if (this.isCurrentUser) return 'fas fa-user';
+            if (this.friendStatus.is_friend) return 'fas fa-check-circle';
+            if (this.friendStatus.status === 'pending') return 'fas fa-clock';
+            return 'fas fa-user-plus';
+        },
+
+        getFriendButtonClass() {
+            if (this.isCurrentUser) return 'disabled';
+            if (this.friendStatus.is_friend) return 'friend';
+            if (this.friendStatus.status === 'pending') return 'pending';
+            return 'add';
+        },
+
+        async handleFriendAction() {
+            if (this.isCurrentUser) {
+                window.showNotification('这是您自己的主页', 'info');
+                return;
+            }
+
+            if (this.friendStatus.is_friend) {
+                window.showNotification('你们已经是好友了', 'info');
+                return;
+            }
+
+            if (this.friendStatus.status === 'pending') {
+                window.showNotification('好友请求已发送，等待对方验证', 'info');
+                return;
+            }
+
+            await this.sendFriendRequest();
+        },
+
+        async sendFriendRequest() {
+            try {
+                const response = await fetch('/friends/insertfriendrequest', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${this.token}`
+                    },
+                    body: JSON.stringify({
+                        friend_id: this.userId,
+                        message: ''
+                    })
+                });
+
+                const result = await response.json();
+                if (result.code === 0) {
+                    this.friendStatus.status = 'pending';
+                    window.showNotification('好友请求已发送', 'success');
+                } else {
+                    window.showNotification(result.message || '发送失败', 'error');
+                }
+            } catch (error) {
+                console.error('发送好友请求失败:', error);
+                window.showNotification('发送失败', 'error');
+            }
         },
 
         async logout() {
