@@ -10,6 +10,8 @@ from config.database import BaseMySql
 from modules.shared.robot_users.robot_users_models import RobotUsersModel
 from modules.shared.ai_robot.ai_robot_services import AIRobotService
 from modules.shared.ai_robot.ai_personality_generator import AIPersonalityGenerator
+from modules.shared.robot_users.robot_evolution_service import RobotEvolutionService
+from modules.shared.robot_users.robot_behavior_rules import RobotBehaviorRules
 
 
 class RobotUsersService:
@@ -21,6 +23,8 @@ class RobotUsersService:
         self.bcrypt = Bcrypt()
         self.api_key = None
         self.personality_generator = AIPersonalityGenerator()
+        self.evolution_service = RobotEvolutionService()
+        self.behavior_rules = RobotBehaviorRules()
 
     def format_response(self, data=None, message='success', has_more=False):
         """格式化响应"""
@@ -186,6 +190,24 @@ class RobotUsersService:
             
             self.robot_users_model.create_robot_config(robot_config_data)
             
+            evolution_data = {
+                'robot_id': user_id,
+                'level': 1,
+                'experience': 0,
+                'total_posts': 0,
+                'total_likes_received': 0,
+                'total_comments_received': 0,
+                'total_interactions': 0,
+                'personality_depth': 1.0,
+                'social_connections': 0,
+                'unique_expressions': 0,
+                'evolution_stage': 'newborn',
+                'created_at': datetime.datetime.now(),
+                'updated_at': datetime.datetime.now()
+            }
+            
+            self.evolution_service.db.insert('robot_evolution', evolution_data)
+            
             created_robots.append({
                 'user_id': user_id,
                 'username': username,
@@ -293,6 +315,26 @@ class RobotUsersService:
             new_emotional_state = ai_service.analyze_post_emotion(generation_result['content'], api_key)
             self.robot_users_model.update_emotional_state(robot_config['robot_id'], new_emotional_state)
             
+            evolution_info = self.evolution_service.get_evolution_info(robot_config['robot_id'])
+            if evolution_info:
+                self.evolution_service.add_memory(
+                    robot_id=robot_config['robot_id'],
+                    memory_type='post',
+                    content=generation_result['content'],
+                    target_id=mood_id,
+                    emotion=new_emotional_state,
+                    importance=5
+                )
+                
+                self.evolution_service.update_stats(
+                    robot_id=robot_config['robot_id'],
+                    posts=1
+                )
+                
+                evolution_result = self.evolution_service.check_evolution(robot_config['robot_id'])
+                if evolution_result and evolution_result.get('evolved'):
+                    print(f"[机器人进化] 机器人 {robot_config['robot_name']} 进化到等级 {evolution_result['new_level']}，阶段 {evolution_result['new_stage']}")
+            
             return {
                 'success': True,
                 'mood_id': mood_id,
@@ -360,6 +402,21 @@ class RobotUsersService:
             
             self.robot_users_model.update_last_like_time(robot_config['robot_id'])
             
+            self.evolution_service.build_relationship(
+                robot_id=robot_config['robot_id'],
+                target_user_id=mood['user_id'],
+                relationship_type='frequent_interact'
+            )
+            
+            self.evolution_service.add_memory(
+                robot_id=robot_config['robot_id'],
+                memory_type='interaction',
+                content=f'点赞了用户{mood["user_id"]}的动态',
+                target_id=mood['user_id'],
+                emotion='positive',
+                importance=2
+            )
+            
             return {'success': True, 'message': '点赞成功'}
             
         except Exception as e:
@@ -426,6 +483,28 @@ class RobotUsersService:
             )
             
             self.robot_users_model.update_last_comment_time(robot_config['robot_id'])
+            
+            self.evolution_service.build_relationship(
+                robot_id=robot_config['robot_id'],
+                target_user_id=mood['user_id'],
+                relationship_type='frequent_interact'
+            )
+            
+            self.evolution_service.add_memory(
+                robot_id=robot_config['robot_id'],
+                memory_type='interaction',
+                content=f'评论了用户{mood["user_id"]}的动态：{comment_result["content"]}',
+                target_id=mood['user_id'],
+                emotion='positive',
+                importance=4
+            )
+            
+            self.evolution_service.learn_from_interaction(
+                robot_id=robot_config['robot_id'],
+                learning_type='comment',
+                content=comment_result['content'],
+                source='interaction'
+            )
             
             return {'success': True, 'comment_id': comment_id, 'message': '评论成功'}
             

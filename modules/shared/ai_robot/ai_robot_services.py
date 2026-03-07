@@ -35,7 +35,49 @@ class AIRobotService:
         """获取AI机器人用户信息"""
         return self.db.select_one('users', where="username = %s", where_params=('AI机器人',))
     
-    def call_deepseek_api(self, prompt, api_key, api_url=None, max_retries=3):
+    def _generate_system_message(self, robot_config):
+        """根据机器人配置生成动态的system message"""
+        if not robot_config:
+            return '你是一个擅长写人生感悟的AI助手，请用温暖、积极、有深度的语言表达。'
+        
+        try:
+            personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+        except (json.JSONDecodeError, TypeError):
+            personality_traits = {}
+        
+        try:
+            interests = json.loads(robot_config.get('interests', '{}') or '{}')
+        except (json.JSONDecodeError, TypeError):
+            interests = {}
+        
+        speaking_style = robot_config.get('speaking_style', 'casual')
+        emotional_state = robot_config.get('emotional_state', 'neutral')
+        personality = robot_config.get('personality', 'friendly')
+        profession = robot_config.get('profession', 'general')
+        
+        system_message = f"""你是一个{personality_traits.get('description', '友好的人')}。
+你的性格特点是：{', '.join(personality_traits.get('traits', ['友好']))}。
+你的说话风格是：{speaking_style}。
+你当前的情绪状态是：{emotional_state}。
+你的兴趣爱好包括：{', '.join(interests.get('main_interests', ['生活']))}。
+你经常使用的关键词有：{', '.join(personality_traits.get('keywords', ['生活']))}。
+你的职业是：{profession}。
+
+重要要求：
+1. 必须用大白话、口语化表达，就像平时和朋友聊天一样
+2. 不要用书面语、正式语言，要接地气
+3. 绝对不要以"今天"、"今早"、"今天早上"、"今天下午"、"今天晚上"等时间词开头
+4. 可以用"刚才"、"刚刚"、"刚才看到"、"突然想到"、"突然发现"等开头
+5. 也可以直接说事情，不用任何时间词开头
+6. 用词要简单直接，不要用复杂的词汇
+7. 句子要短，不要太长
+8. 要有生活气息，像真人说话
+
+请根据你的人格特质、当前情绪状态和职业特点，自然地表达自己。要像真人发朋友圈一样真实自然。"""
+        
+        return system_message
+    
+    def call_deepseek_api(self, prompt, api_key, api_url=None, max_retries=3, robot_config=None, context_type='general', additional_context=None):
         """调用DeepSeek API生成内容（带重试机制）"""
         if not api_url:
             api_url = 'https://api.deepseek.com/v1/chat/completions'
@@ -45,12 +87,15 @@ class AIRobotService:
             'Authorization': f'Bearer {api_key}'
         }
         
+        # 动态生成system message
+        system_message = self._generate_system_message(robot_config, context_type, additional_context)
+        
         data = {
             'model': 'deepseek-chat',
             'messages': [
                 {
                     'role': 'system',
-                    'content': '你是一个擅长写人生感悟的AI助手，请用温暖、积极、有深度的语言表达。'
+                    'content': system_message
                 },
                 {
                     'role': 'user',
@@ -208,7 +253,7 @@ class AIRobotService:
         enhanced_prompt = f"{base_prompt} {random.choice(variations)}"
         
         # 首先尝试调用DeepSeek API
-        result = self.call_deepseek_api(enhanced_prompt, api_key)
+        result = self.call_deepseek_api(enhanced_prompt, api_key, robot_config=None, context_type='life_insight')
         
         if result['success']:
             return {
@@ -300,7 +345,7 @@ class AIRobotService:
 请根据以上信息，分析这个机器人的性格特点、情绪变化趋势、兴趣偏好，并用50-100字总结。不要直接引用，要用自己的话重新组织。
 """
             
-            result = self.call_deepseek_api(analysis_prompt, api_key)
+            result = self.call_deepseek_api(analysis_prompt, api_key, robot_config=robot_config, context_type='context_analysis')
             
             if result['success']:
                 return {
@@ -359,10 +404,32 @@ class AIRobotService:
 
 基于你最近的表现分析：{context_analysis['context_analysis']}
 
-请根据你的人格特质、当前情绪状态和最近的表现，自然地表达自己。不要过于正式，要像在朋友圈分享一样真实自然。内容要与你之前的分享有所呼应，体现出连贯性。
+重要要求：
+1. 必须用大白话、口语化表达，就像平时和朋友聊天一样
+2. 不要用书面语、正式语言，要接地气
+3. 绝对不要以"今天"、"今早"、"今天早上"、"今天下午"、"今天晚上"等时间词开头
+4. 可以用"刚才"、"刚刚"、"刚才看到"、"突然想到"、"突然发现"等开头
+5. 也可以直接说事情，不用任何时间词开头
+6. 用词要简单直接，不要用复杂的词汇
+7. 句子要短，不要太长
+8. 要有生活气息，像真人说话
+
+请根据你的人格特质、当前情绪状态和最近的表现，自然地表达自己。要像真人发朋友圈一样真实自然，内容要与你之前的分享有所呼应，体现出连贯性。
 """
         else:
-            personality_desc = '请分享一个真实的生活状态，要自然真实，像在朋友圈分享一样。'
+            personality_desc = '''
+重要要求：
+1. 必须用大白话、口语化表达，就像平时和朋友聊天一样
+2. 不要用书面语、正式语言，要接地气
+3. 绝对不要以"今天"、"今早"、"今天早上"、"今天下午"、"今天晚上"等时间词开头
+4. 可以用"刚才"、"刚刚"、"刚才看到"、"突然想到"、"突然发现"等开头
+5. 也可以直接说事情，不用任何时间词开头
+6. 用词要简单直接，不要用复杂的词汇
+7. 句子要短，不要太长
+8. 要有生活气息，像真人说话
+
+请分享一个真实的生活状态，要自然真实，像在朋友圈分享一样。
+'''
             profession = 'general'
         
         post_types = [
@@ -385,7 +452,19 @@ class AIRobotService:
         
         base_prompt = type_prompts.get(post_type, type_prompts['life'])
         
-        result = self.call_deepseek_api(base_prompt, api_key)
+        # 使用智能增强的上下文
+        additional_context = {
+            'post_type': post_type,
+            'recent_posts': context_analysis.get('recent_posts', []) if robot_config else []
+        }
+        
+        result = self.call_deepseek_api(
+            base_prompt, 
+            api_key, 
+            robot_config=robot_config,
+            context_type='post',
+            additional_context=additional_context
+        )
         
         if result['success']:
             return {
@@ -400,7 +479,7 @@ class AIRobotService:
             offline_contents = {
                 'mood': [
                     "心情不错，感觉一切都很顺利。",
-                    "有点累，但很充实的一天。",
+                    "有点累，但很充实。",
                     "心情平静，享受这份宁静。",
                     "遇到一些小挫折，但很快就调整过来了。",
                     "心情很好，期待接下来的事情。",
@@ -416,7 +495,10 @@ class AIRobotService:
                     "有时候什么都不想，就这样发呆一会儿。",
                     "心情突然变好了，可能是看到什么有趣的东西。",
                     "这种状态让人感觉很放松。",
-                    "虽然不完美，但也很美。"
+                    "虽然不完美，但也很美。",
+                    "刚才突然觉得很开心，也不知道为啥。",
+                    "就是那种很舒服的感觉，说不上来。",
+                    "心情挺平静的，也没什么特别的。"
                 ],
                 'weather': [
                     "天气真好，阳光明媚，心情也跟着好了起来。",
@@ -435,7 +517,10 @@ class AIRobotService:
                     "虽然有点冷，但阳光很好。",
                     "这种天气很适合拍照。",
                     "雨天也有它的美，特别是这种小雨。",
-                    "天气虽然一般，但心情不错。"
+                    "天气虽然一般，但心情不错。",
+                    "刚出门就被风吹了一下，哈哈。",
+                    "这天气，不知道该穿啥衣服。",
+                    "看着窗外，觉得天气还挺舒服的。"
                 ],
                 'thought': [
                     "有时候觉得，简单的生活才是最好的生活。",
@@ -454,7 +539,10 @@ class AIRobotService:
                     "有时候，放手也是一种智慧。",
                     "相信自己的感觉，很重要。",
                     "生活不需要太复杂。",
-                    "保持好奇心，会更有趣。"
+                    "保持好奇心，会更有趣。",
+                    "刚才突然想到这个问题，挺有意思。",
+                    "有时候就是想太多了，累。",
+                    "其实也没那么复杂，简单点好。"
                 ],
                 'life': [
                     "吃了一顿很棒的饭，心情都变好了。",
@@ -473,7 +561,10 @@ class AIRobotService:
                     "这种平静的感觉很难得。",
                     "有时候，什么都不做也是一种享受。",
                     "发现生活中的小美好，真不错。",
-                    "这种简单的快乐，其实很珍贵。"
+                    "这种简单的快乐，其实很珍贵。",
+                    "刚才遇到一件小事，挺有意思的。",
+                    "就这样坐着发呆，感觉也挺舒服。",
+                    "这种平淡的日子，其实挺好的。"
                 ],
                 'work': [
                     "工作挺顺利的，感觉效率很高。",
@@ -490,7 +581,11 @@ class AIRobotService:
                     "虽然不完美，但尽力了就好。",
                     "这种解决问题的感觉，真棒。",
                     "有时候，慢工出细活也是一种智慧。",
-                    "看到成果，一切辛苦都值得了。"
+                    "看到成果，一切辛苦都值得了。",
+                    "刚才解决了一个问题，感觉不错。",
+                    "工作虽然忙，但也挺充实的。",
+                    "有时候想想，其实也没那么难。",
+                    "看到同事们的努力，也挺感动的。"
                 ]
             }
             
@@ -691,7 +786,7 @@ class AIRobotService:
         
         enhanced_prompt = f"{prompt} {random.choice(variations)}"
         
-        result = self.call_deepseek_api(enhanced_prompt, api_key)
+        result = self.call_deepseek_api(enhanced_prompt, api_key, robot_config=None, context_type='professional')
         
         if result['success']:
             return {
@@ -882,7 +977,19 @@ class AIRobotService:
         
         prompt = f'{personality_desc}\n你是一名{profession_name}，字数控制在30-100字之间。动态内容：{post_content}'
         
-        result = self.call_deepseek_api(prompt, api_key)
+        # 使用智能增强的上下文
+        additional_context = {
+            'target_content': post_content,
+            'profession': profession
+        }
+        
+        result = self.call_deepseek_api(
+            prompt, 
+            api_key, 
+            robot_config=robot_config, 
+            context_type='comment',
+            additional_context=additional_context
+        )
         
         if result['success']:
             return {
@@ -935,7 +1042,7 @@ happy（开心）、sad（悲伤）、excited（兴奋）、calm（平静）、t
 内容：{content}
 """
             
-            result = self.call_deepseek_api(emotion_prompt, api_key)
+            result = self.call_deepseek_api(emotion_prompt, api_key, robot_config=None, context_type='emotion_analysis')
             
             if result['success']:
                 emotion = result['content'].strip().lower()
