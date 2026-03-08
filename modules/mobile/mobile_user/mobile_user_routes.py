@@ -27,13 +27,13 @@ def save_avatar(file):
         ext = filename.rsplit('.', 1)[1].lower()
         unique_filename = f"{uuid.uuid4().hex}.{ext}"
 
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
+        upload_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'uploads', 'avatars')
         os.makedirs(upload_folder, exist_ok=True)
 
         filepath = os.path.join(upload_folder, unique_filename)
         file.save(filepath)
 
-        return f"/static/uploads/avatars/{unique_filename}"
+        return f"/uploads/avatars/{unique_filename}"
 
     return None
 
@@ -87,27 +87,32 @@ def update_profile(current_user):
         return jsonify({'code': 500, 'message': f'更新用户资料失败: {str(e)}'}), 500
 
 
+def _upload_avatar_logic(user_id):
+    """上传头像逻辑"""
+    if 'avatar' not in request.files:
+        return {'code': 400, 'message': '未上传头像文件'}
+
+    file = request.files['avatar']
+
+    if file.filename == '':
+        return {'code': 400, 'message': '未选择文件'}
+
+    avatar_url = save_avatar(file)
+
+    if not avatar_url:
+        return {'code': 400, 'message': '头像上传失败'}
+
+    result = mobile_user_service.update_avatar(user_id, avatar_url)
+    return result
+
+
 @bp.route('/avatar', methods=['POST'])
 @token_required
 def upload_avatar(current_user):
     """上传头像"""
     try:
         user_id = current_user['id']
-
-        if 'avatar' not in request.files:
-            return jsonify({'code': 400, 'message': '未上传头像文件'}), 400
-
-        file = request.files['avatar']
-
-        if file.filename == '':
-            return jsonify({'code': 400, 'message': '未选择文件'}), 400
-
-        avatar_url = save_avatar(file)
-
-        if not avatar_url:
-            return jsonify({'code': 400, 'message': '头像上传失败'}), 400
-
-        result = mobile_user_service.update_avatar(user_id, avatar_url)
+        result = _upload_avatar_logic(user_id)
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'上传头像失败: {str(e)}'}), 500
@@ -117,7 +122,12 @@ def upload_avatar(current_user):
 @token_required
 def insert_avatar(current_user):
     """上传头像"""
-    return upload_avatar(current_user)
+    try:
+        user_id = current_user['id']
+        result = _upload_avatar_logic(user_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'code': 500, 'message': f'上传头像失败: {str(e)}'}), 500
 
 
 @bp.route('/stats', methods=['GET'])

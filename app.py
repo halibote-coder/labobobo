@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, render_template, Blueprint, send_from_directory, Response
 from flask_cors import CORS
 import os
 from dotenv import load_dotenv
@@ -13,6 +13,7 @@ from modules.web.messages.messages_routes import bp as messages_bp
 from modules.web.shop.shop_routes import bp as shop_bp
 from modules.web.achievements.achievements_routes import bp as achievements_bp
 from modules.web.employee.employee_routes import bp as employee_bp
+from modules.web.article_analysis.article_analysis_routes import bp as article_analysis_bp
 
 from modules.mobile.mobile_auth.mobile_auth_routes import bp as mobileauth_bp
 from modules.mobile.mobile_user.mobile_user_routes import bp as mobileuser_bp
@@ -57,7 +58,10 @@ load_dotenv()
 
 def create_app():
     """应用工厂函数"""
-    app = Flask(__name__, template_folder='templates', static_folder='static', static_url_path='/static')
+    app = Flask(__name__, 
+                template_folder='templates', 
+                static_folder='static', 
+                static_url_path='/static')
     
     app.config['DEBUG'] = DEBUG
     app.config['SECRET_KEY'] = SECRET_KEY
@@ -70,6 +74,75 @@ def create_app():
     app.config['JWT_SECRET'] = os.getenv('JWT_SECRET', 'your-jwt-secret-key')
     app.config['TOKEN_EXPIRY'] = 24 * 3600
     app.config['REFRESH_TOKEN_EXPIRY'] = 7 * 24 * 3600
+    
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+    
+    @app.route('/uploads/<path:filename>')
+    def serve_uploads(filename):
+        """提供 uploads 目录的静态文件服务"""
+        uploads_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+        full_path = os.path.join(uploads_folder, filename)
+        
+        if not os.path.exists(full_path):
+            return 'File not found', 404
+        
+        try:
+            with open(full_path, 'rb') as f:
+                file_content = f.read()
+            
+            ext = os.path.splitext(filename)[1].lower()
+            mime_types = {
+                '.jpg': 'image/jpeg',
+                '.jpeg': 'image/jpeg',
+                '.png': 'image/png',
+                '.gif': 'image/gif',
+                '.bmp': 'image/bmp',
+                '.webp': 'image/webp'
+            }
+            
+            content_type = mime_types.get(ext, 'application/octet-stream')
+            response = Response(file_content, mimetype=content_type)
+            response.headers['Cache-Control'] = 'public, max-age=31536000'
+            
+            return response
+            
+        except Exception as e:
+            return f'Error: {str(e)}', 500
+    
+    @app.route('/test-images')
+    def test_images():
+        """测试图片路径"""
+        return render_template('test_images.html',
+                               title='图片路径测试')
+
+    
+
+    @app.route('/robot_users/control')
+    def robot_users_control():
+        """机器人用户控制面板"""
+        return render_template('robot_users_control.html',
+                               title='机器人用户管理')
+
+    @app.context_processor
+    def utility_processor():
+        from common.utils.formatters import format_price, truncate_text
+        return dict(
+            format_price=format_price,
+            truncate_text=truncate_text
+        )
+
+    @app.errorhandler(404)
+    def page_not_found(error):
+        return render_template('404.html',
+                               title='页面不存在',
+                               message='抱歉，您访问的页面不存在'), 404
+
+    @app.errorhandler(500)
+    def internal_error(error):
+        return render_template('error.html',
+                               title='服务器错误',
+                               message='抱歉，服务器内部发生错误'), 500
 
     app.register_blueprint(index_bp)
     app.register_blueprint(wechatapi_bp)
@@ -78,6 +151,7 @@ def create_app():
     app.register_blueprint(tasks_api_bp)
     app.register_blueprint(onenote_bp)
     app.register_blueprint(mood_bp)
+    app.register_blueprint(article_analysis_bp)
     app.register_blueprint(mobilemood_bp)
     app.register_blueprint(mobileauth_bp)
     app.register_blueprint(mobilefriends_bp)
@@ -115,49 +189,6 @@ def create_app():
     app.register_blueprint(admin_admins_bp)
     app.register_blueprint(admin_advertisement_bp)
 
-    @app.context_processor
-    def utility_processor():
-        from common.utils.formatters import format_price, truncate_text
-        return dict(
-            format_price=format_price,
-            truncate_text=truncate_text
-        )
-
-    @app.errorhandler(404)
-    def page_not_found(error):
-        return render_template('404.html',
-                               title='页面不存在',
-                               message='抱歉，您访问的页面不存在'), 404
-
-    @app.errorhandler(500)
-    def internal_error(error):
-        return render_template('error.html',
-                               title='服务器错误',
-                               message='抱歉，服务器内部发生错误'), 500
-
-    @app.route('/sitemap')
-    def sitemap():
-        """显示所有可访问的路由"""
-        routes = []
-        for rule in app.url_map.iter_rules():
-            if rule.endpoint != 'static' and not rule.rule.startswith('/api/'):
-                routes.append({
-                    'endpoint': rule.endpoint,
-                    'methods': list(rule.methods - {'OPTIONS', 'HEAD'}),
-                    'path': rule.rule
-                })
-
-        routes = sorted(routes, key=lambda x: x['path'])
-        return render_template('sitemap.html',
-                               title='网站地图',
-                               routes=routes)
-
-    @app.route('/robot_users/control')
-    def robot_users_control():
-        """机器人用户控制面板"""
-        return render_template('robot_users_control.html',
-                               title='机器人用户管理')
-
     return app
 
 
@@ -166,6 +197,7 @@ if __name__ == '__main__':
     app = create_app()
     print('Flask app created, starting server...')
     print('Server will run on http://127.0.0.1:5000')
+    
     try:
         app.run(debug=True, host='127.0.0.1', port=5000, use_reloader=False)
     except Exception as e:

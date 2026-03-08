@@ -38,40 +38,8 @@ class RobotUsersService:
         self.awareness_service = RobotSelfAwarenessService()
         self.context_service = RobotContextUnderstandingService()
         self.learning_service = RobotLearningAdaptationService()
-
-    def format_response(self, data=None, message='success', has_more=False):
-        """格式化响应"""
-        return {
-            'code': 0,
-            'message': message,
-            'data': data,
-            'has_more': has_more
-        }
-
-    def format_error(self, code, message):
-        """格式化错误响应"""
-        return {
-            'code': code,
-            'message': message,
-            'data': None
-        }
-
-    def create_robot_users(self, count=10):
-        """创建机器人用户"""
-        created_robots = []
         
-        first_names = ['明', '红', '强', '美', '王', '李', '张', '华', '陈', '明', 
-                     '刘', '黄', '赵', '周', '吴', '郑', '孙', '林', '何', '高', '马',
-                     '杰', '娜', '波', '芳', '军', '燕', '刚', '娟', '伟', '敏',
-                     '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云']
-        
-        last_names = ['伟', '芳', '娜', '杰', '强', '敏', '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云',
-                    '明', '红', '华', '波', '军', '燕', '刚', '娟', '伟', '芳', '娜', '杰', '强', '敏', '辉', '婷']
-        
-        personalities = ['friendly', 'humorous', 'quiet', 'active', 'thoughtful', 'outgoing', 'calm', 'energetic', 
-                     'creative', 'practical', 'optimistic', 'sincere', 'gentle', 'confident', 'humble']
-        
-        professions = {
+        self.professions = {
             'programmer': {
                 'name': '程序员',
                 'prompt': '你是一名程序员，请分享一些关于编程、技术、代码、软件开发、技术学习、程序员生活等相关的内容，不要太正式，要自然一些，像在朋友圈分享一样'
@@ -111,8 +79,60 @@ class RobotUsersService:
             'traveler': {
                 'name': '旅行者',
                 'prompt': '你是一名旅行者，请分享一些关于旅行经历、风景、美食、文化、旅行攻略等相关的内容，要让人向往'
+            },
+            'model': {
+                'name': '模特',
+                'prompt': '你是一名模特，请分享你的泳装照片，展现自信和美丽。内容要简洁，主要是展示照片，配以简短的文字说明。'
+            },
+            'poet': {
+                'name': '诗人',
+                'prompt': '你是一名诗人，请分享你创作的上联，邀请大家对下联。上联要工整、有意境，符合对联的格律要求。'
+            },
+            'joke_writer': {
+                'name': '笑话作家',
+                'prompt': '你是一名笑话作家，请分享有趣的笑话，内容要幽默风趣，让人开怀大笑。笑话要简洁有力，包袱要响。'
+            },
+            'lifewriter': {
+                'name': '生活家',
+                'prompt': '你是一名生活家，请分享生活中的小故事，内容要温暖、有趣、有生活气息。故事要短小精悍，能引起共鸣。'
+            },
+            'cosplayer': {
+                'name': 'COSPLAY',
+                'prompt': '你是一名COSPLAY爱好者，请分享二次元相关的内容，包括动漫、游戏、角色扮演等。内容要有趣、有活力，展现对二次元文化的热爱。'
             }
         }
+
+    def format_response(self, data=None, message='success', has_more=False):
+        """格式化响应"""
+        return {
+            'code': 0,
+            'message': message,
+            'data': data,
+            'has_more': has_more
+        }
+
+    def format_error(self, code, message):
+        """格式化错误响应"""
+        return {
+            'code': code,
+            'message': message,
+            'data': None
+        }
+
+    def create_robot_users(self, count=10):
+        """创建机器人用户"""
+        created_robots = []
+        
+        first_names = ['明', '红', '强', '美', '王', '李', '张', '华', '陈', '明', 
+                     '刘', '黄', '赵', '周', '吴', '郑', '孙', '林', '何', '高', '马',
+                     '杰', '娜', '波', '芳', '军', '燕', '刚', '娟', '伟', '敏',
+                     '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云']
+        
+        last_names = ['伟', '芳', '娜', '杰', '强', '敏', '辉', '婷', '勇', '丽', '涛', '霞', '超', '慧', '鹏', '云',
+                    '明', '红', '华', '波', '军', '燕', '刚', '娟', '伟', '芳', '娜', '杰', '强', '敏', '辉', '婷']
+        
+        personalities = ['friendly', 'humorous', 'quiet', 'active', 'thoughtful', 'outgoing', 'calm', 'energetic', 
+                     'creative', 'practical', 'optimistic', 'sincere', 'gentle', 'confident', 'humble']
         
         bios = [
             '热爱生活，喜欢分享美好瞬间',
@@ -139,6 +159,12 @@ class RobotUsersService:
         created_robots = []
         used_usernames = set()
         
+        specific_robots_result = self._create_specific_robots_internal()
+        if specific_robots_result:
+            created_robots.extend(specific_robots_result)
+            for robot in specific_robots_result:
+                used_usernames.add(robot['username'])
+        
         for i in range(count):
             max_attempts = 100
             for attempt in range(max_attempts):
@@ -155,8 +181,8 @@ class RobotUsersService:
             email = f'{username.lower()}@example.com'
             password = 'robot123456'
             
-            profession_key = random.choice(list(professions.keys()))
-            profession_name = professions[profession_key]['name']
+            profession_key = random.choice(list(self.professions.keys()))
+            profession_name = self.professions[profession_key]['name']
             
             hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
             
@@ -286,6 +312,181 @@ class RobotUsersService:
             data={'robots': created_robots}
         )
 
+    def _create_specific_robots_internal(self):
+        """创建五个特定机器人（内部方法，返回机器人列表）"""
+        created_robots = []
+        
+        first_names = ['美', '文', '笑', '生', '小']
+        last_names = ['丽', '轩', '天', '活', '漫']
+        usernames = ['美丽', '文轩', '笑天', '生活', '小漫']
+        professions = ['model', 'poet', 'joke_writer', 'lifewriter', 'cosplayer']
+        genders = ['female', 'male', 'male', 'female', 'female']
+        bios = [
+            '专业模特，热爱展示美丽与自信',
+            '热爱诗词，喜欢创作和对对联',
+            '幽默作家，专门分享快乐',
+            '生活家，喜欢分享温暖的小故事',
+            'COSPLAY爱好者，热爱二次元文化'
+        ]
+        
+        for i in range(5):
+            username = usernames[i]
+            profession_key = professions[i]
+            profession_name = self.professions[profession_key]['name']
+            gender = genders[i]
+            bio = bios[i]
+            
+            email = f'{username.lower()}@example.com'
+            password = 'robot123456'
+            
+            existing_user = self.db.select_one('users', where='username = %s', where_params=(username,))
+            
+            if existing_user:
+                user_id = existing_user['id']
+                existing_config = self.robot_users_model.get_robot_config(user_id)
+                if existing_config:
+                    created_robots.append({
+                        'user_id': user_id,
+                        'username': username,
+                        'email': email,
+                        'password': password,
+                        'profession': profession_name,
+                        'gender': gender
+                    })
+                    continue
+            else:
+                hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
+                
+                user_data = {
+                    'username': username,
+                    'email': email,
+                    'password_hash': hashed_password,
+                    'avatar': f'https://picsum.photos/50',
+                    'bio': bio,
+                    'location': random.choice(['北京', '上海', '广州', '深圳', '杭州', '成都']),
+                    'gender': gender,
+                    'created_at': datetime.datetime.now(),
+                    'updated_at': datetime.datetime.now()
+                }
+                
+                user_id = self.db.insert('users', user_data)
+                
+                if user_id:
+                    avatar_url = f'https://picsum.photos/{user_id}'
+                    self.db.update('users', {'avatar': avatar_url}, where='id = %s', where_params=(user_id,))
+            
+            personality_config = self.personality_generator.generate_complete_personality(profession_key)
+            
+            robot_config_data = {
+                'robot_id': user_id,
+                'robot_name': username,
+                'personality': personality_config.get('personality', 'friendly'),
+                'profession': profession_key,
+                'speaking_style': personality_config.get('speaking_style', 'casual'),
+                'emotional_state': personality_config.get('emotional_state', 'neutral'),
+                'personality_traits': json.dumps(personality_config.get('personality_traits', {}), ensure_ascii=False),
+                'interests': json.dumps(personality_config.get('interests', {}), ensure_ascii=False),
+                'activity_level': 'high',
+                'daily_post_limit': 5,
+                'daily_like_limit': 20,
+                'daily_comment_limit': 5,
+                'daily_follow_limit': 15,
+                'status': 'active'
+            }
+            
+            self.robot_users_model.create_robot_config(robot_config_data)
+            
+            try:
+                evolution_data = {
+                    'robot_id': user_id,
+                    'level': 1,
+                    'experience': 0,
+                    'total_posts': 0,
+                    'total_likes_received': 0,
+                    'total_comments_received': 0,
+                    'total_interactions': 0,
+                    'personality_depth': 1.0,
+                    'social_connections': 0,
+                    'unique_expressions': 0,
+                    'evolution_stage': 'newborn',
+                    'created_at': datetime.datetime.now(),
+                    'updated_at': datetime.datetime.now()
+                }
+                
+                evolution_id = self.evolution_service.db.insert('robot_evolution', evolution_data)
+                
+                if evolution_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建进化数据 (ID: {evolution_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建进化数据失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建进化数据时出错: {str(e)}")
+            
+            try:
+                initial_memory = {
+                    'robot_id': user_id,
+                    'memory_type': 'post',
+                    'content': f'我是{username}，一个{profession_name}，很高兴认识大家！',
+                    'emotion': 'happy',
+                    'importance': 8,
+                    'created_at': datetime.datetime.now()
+                }
+                
+                memory_id = self.db.insert('robot_memory', initial_memory)
+                
+                if memory_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始记忆 (ID: {memory_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始记忆失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始记忆时出错: {str(e)}")
+            
+            try:
+                initial_learning = {
+                    'robot_id': user_id,
+                    'memory_type': 'learning_experience',
+                    'content': json.dumps({
+                        'action': 'join_platform',
+                        'result': 'success',
+                        'content': f'加入平台，开始探索',
+                        'emotion': 'happy',
+                        'learning_type': 'exploration',
+                        'importance': 7
+                    }, ensure_ascii=False),
+                    'emotion': 'happy',
+                    'importance': 7,
+                    'created_at': datetime.datetime.now()
+                }
+                
+                learning_id = self.db.insert('robot_memory', initial_learning)
+                
+                if learning_id:
+                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始学习记录 (ID: {learning_id})")
+                else:
+                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始学习记录失败")
+            except Exception as e:
+                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始学习记录时出错: {str(e)}")
+            
+            created_robots.append({
+                'user_id': user_id,
+                'username': username,
+                'email': email,
+                'password': password,
+                'profession': profession_name,
+                'gender': gender
+            })
+        
+        return created_robots
+
+    def create_specific_robots(self):
+        """创建五个特定机器人"""
+        created_robots = self._create_specific_robots_internal()
+        
+        return self.format_response(
+            message='成功创建5个特定机器人用户',
+            data={'robots': created_robots}
+        )
+
     def get_daily_post_count(self, robot_id):
         """获取今日发动态数量"""
         today = datetime.datetime.now().date()
@@ -365,6 +566,12 @@ class RobotUsersService:
                 'created_at': datetime.datetime.now(),
                 'updated_at': datetime.datetime.now()
             }
+            
+            # 检查机器人职业，如果是模特则获取泳装图地址
+            if robot_config.get('profession') == 'model':
+                images = ai_service.get_swimsuit_image_url()
+                if images:
+                    mood_data['images'] = images
             
             mood_id = self.db.insert('mood', mood_data)
             
@@ -909,3 +1116,23 @@ class RobotUsersService:
             '很有道理',
             '继续努力'
         ]
+
+    def control_robot(self, robot_id, action):
+        """控制机器人状态（暂停/恢复）"""
+        try:
+            robot = self.robot_users_model.get_robot_config(robot_id)
+            if not robot:
+                return self.format_error(404, f'机器人ID {robot_id} 不存在')
+            
+            new_status = 'paused' if action == 'pause' else 'active'
+            result = self.robot_users_model.update_robot_status(robot_id, new_status)
+            
+            if result:
+                return self.format_response(
+                    message=f'机器人已{action}成功',
+                    data={'robot_id': robot_id, 'status': new_status}
+                )
+            else:
+                return self.format_error(500, f'更新机器人状态失败')
+        except Exception as e:
+            return self.format_error(500, f'控制机器人时出错: {str(e)}')

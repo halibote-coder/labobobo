@@ -10,6 +10,22 @@ from modules.shared.robot_users.robot_users_scheduler import scheduler
 robot_users_bp = Blueprint('robot_users', __name__, url_prefix='/api/robot_users')
 
 
+@robot_users_bp.route('/create/specific', methods=['POST'])
+def create_specific_robots():
+    """创建五个特定机器人"""
+    try:
+        service = RobotUsersService()
+        result = service.create_specific_robots()
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建特定机器人用户失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
 @robot_users_bp.route('/create', methods=['POST'])
 def create_robots():
     """创建机器人用户"""
@@ -273,5 +289,39 @@ def get_stats():
         return jsonify({
             'code': 500,
             'message': f'获取统计信息失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/control', methods=['POST'])
+def control_robot():
+    """控制机器人（暂停/恢复）"""
+    try:
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        action = data.get('action')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        if action not in ['pause', 'resume']:
+            return jsonify({
+                'code': 400,
+                'message': '无效的操作，必须是pause或resume',
+                'data': {}
+            }), 400
+        
+        service = RobotUsersService()
+        result = service.control_robot(robot_id, action)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'控制机器人失败: {str(e)}',
             'data': {}
         }), 500

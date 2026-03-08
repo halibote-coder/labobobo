@@ -29,13 +29,13 @@ def save_avatar(file):
         ext = filename.rsplit('.', 1)[1].lower()
         unique_filename = f"{uuid.uuid4().hex}.{ext}"
 
-        upload_folder = os.path.join(current_app.root_path, 'static', 'uploads', 'avatars')
+        upload_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'uploads', 'avatars')
         os.makedirs(upload_folder, exist_ok=True)
 
         filepath = os.path.join(upload_folder, unique_filename)
         file.save(filepath)
 
-        return f"/static/uploads/avatars/{unique_filename}"
+        return f"/uploads/avatars/{unique_filename}"
     return None
 
 

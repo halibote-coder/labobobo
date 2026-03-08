@@ -348,6 +348,9 @@
             <button class="btn btn-primary" onclick="createRobots()">
                 <i class="fas fa-plus"></i> 创建机器人
             </button>
+            <button class="btn btn-success" onclick="createSpecificRobots()">
+                <i class="fas fa-user-plus"></i> 创建特定机器人
+            </button>
             <button class="btn btn-success" onclick="startScheduler()">
                 <i class="fas fa-play"></i> 启动调度器
             </button>
@@ -417,6 +420,21 @@
             }
         } catch (error) {
             showNotification('创建机器人失败: ' + error.message, 'error');
+        }
+    }
+
+    async function createSpecificRobots() {
+        try {
+            const result = await apiCall('/api/robot_users/create/specific', 'POST', {});
+            
+            if (result.code === 0) {
+                showNotification('成功创建5个特定机器人用户', 'success');
+                refreshData();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        } catch (error) {
+            showNotification('创建特定机器人失败: ' + error.message, 'error');
         }
     }
 
@@ -530,6 +548,9 @@
                                 <div class="robot-info">
                                     <h3>${robot.username}</h3>
                                     <p>${robot.robot_name} | ${robot.personality} | ${robot.activity_level}</p>
+                                    <p>职业: ${robot.profession || '未知'}</p>
+                                    <p>情绪: ${robot.emotional_state || 'neutral'}</p>
+                                    <p>标签: ${robot.personality_traits ? Object.values(JSON.parse(robot.personality_traits)).join(', ') : '无'}</p>
                                 </div>
                             </div>
                             <div class="robot-stats">
@@ -553,6 +574,20 @@
                                     <div class="label">添加好友</div>
                                     <div class="value">${robot.today_friends_added || 0}</div>
                                 </div>
+                                <div class="robot-stat">
+                                    <div class="label">状态</div>
+                                    <div class="value">${robot.status || 'active'}</div>
+                                </div>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                ${robot.status === 'active' ? 
+                                    `<button class="btn btn-danger" onclick="pauseRobot(${robot.robot_id}, '${robot.username}')">
+                                        <i class="fas fa-pause"></i> 暂停
+                                    </button>` :
+                                    `<button class="btn btn-success" onclick="resumeRobot(${robot.robot_id}, '${robot.username}')">
+                                        <i class="fas fa-play"></i> 恢复
+                                    </button>`
+                                }
                             </div>
                         </div>
                     `;
@@ -619,6 +654,42 @@
             }
         } catch (error) {
             console.error('获取活动日志失败:', error);
+        }
+    }
+
+    async function pauseRobot(robotId, robotName) {
+        try {
+            const result = await apiCall('/api/robot_users/control', 'POST', { 
+                robot_id: robotId, 
+                action: 'pause' 
+            });
+            
+            if (result.code === 0) {
+                showNotification(`已暂停机器人 ${robotName}`, 'success');
+                refreshData();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        } catch (error) {
+            showNotification('暂停机器人失败: ' + error.message, 'error');
+        }
+    }
+
+    async function resumeRobot(robotId, robotName) {
+        try {
+            const result = await apiCall('/api/robot_users/control', 'POST', { 
+                robot_id: robotId, 
+                action: 'resume' 
+            });
+            
+            if (result.code === 0) {
+                showNotification(`已恢复机器人 ${robotName}`, 'success');
+                refreshData();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        } catch (error) {
+            showNotification('恢复机器人失败: ' + error.message, 'error');
         }
     }
 

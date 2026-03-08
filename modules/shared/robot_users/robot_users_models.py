@@ -199,3 +199,12 @@ class RobotUsersModel:
             where='robot_id = %s',
             where_params=(robot_id,)
         )
+
+    def update_robot_status(self, robot_id, status):
+        """更新机器人的状态"""
+        return self.db.update(
+            'robot_users_config',
+            {'status': status},
+            where='robot_id = %s',
+            where_params=(robot_id,)
+        )
