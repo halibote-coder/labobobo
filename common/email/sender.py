@@ -38,7 +38,7 @@ class EmailSender:
                 <p>此链接将在24小时后失效。</p>
                 <br>
                 <p>--</p>
-                <p>四象限任务管理系统</p>
+                <p>灵一灵一AI社区</p>
             </body>
             </html>
             """
@@ -59,14 +59,14 @@ class EmailSender:
             <html>
             <body>
                 <h2>邮箱验证</h2>
-                <p>感谢您注册四象限任务管理系统！</p>
+                <p>感谢您注册灵一灵一AI社区！</p>
                 <p>请点击以下链接验证您的邮箱地址：</p>
                 <p><a href="{verification_link}">验证邮箱</a></p>
                 <p>如果您没有注册此账户，请忽略此邮件。</p>
                 <p>此链接将在24小时后失效。</p>
                 <br>
                 <p>--</p>
-                <p>四象限任务管理系统</p>
+                <p>灵一灵一AI社区</p>
             </body>
             </html>
             """
@@ -81,7 +81,7 @@ class EmailSender:
         try:
             # 创建邮件
             msg = MIMEMultipart('alternative')
-            msg['From'] = Header('四象限任务管理系统', 'utf-8')
+            msg['From'] = Header('灵一灵一AI社区', 'utf-8')
             msg['To'] = to_email
             msg['Subject'] = Header(subject, 'utf-8')
             

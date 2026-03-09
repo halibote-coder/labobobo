@@ -4,7 +4,7 @@ SECRET_KEY = 'your_secret_key_here'
 
 # JWT配置
 JWT_SECRET = 'your-jwt-secret-key-change-in-production'
-TOKEN_EXPIRY = 24 * 3600
+TOKEN_EXPIRY = 2 * 3600
 REFRESH_TOKEN_EXPIRY = 7 * 24 * 3600
 
 # 微信登录配置

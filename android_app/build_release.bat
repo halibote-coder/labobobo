@@ -5,13 +5,13 @@ echo Building Labobo Release APK...
 echo.
 
 rem Set Java 11
-set "JAVA_HOME=C:\Program Files\Java\jdk-11.0.15"
+set "JAVA_HOME=D:\Program Files\Java\jdk-11.0.15"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 
 rem Set signing info
 set "KEYSTORE_PASSWORD=libo123456"
 set "KEY_PASSWORD=libo123456"
-set "KEY_ALIAS=labobo"
+set "KEY_ALIAS=key0"
 
 echo Java: %JAVA_HOME%
 echo Keystore: mikey

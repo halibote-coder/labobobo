@@ -5,14 +5,16 @@ new Vue({
 
         loginForm: {
             username: '',
-            password: ''
+            password: '',
+            agreed: false
         },
 
         registerForm: {
             username: '',
             email: '',
             password: '',
-            confirmPassword: ''
+            confirmPassword: '',
+            agreed: false
         },
 
         loading: false
@@ -31,6 +33,11 @@ new Vue({
         async handleLogin() {
             if (!this.loginForm.username.trim() || !this.loginForm.password.trim()) {
                 window.showNotification('请输入用户名和密码', 'error');
+                return;
+            }
+
+            if (!this.loginForm.agreed) {
+                window.showNotification('请先阅读并同意隐私政策和用户服务协议', 'error');
                 return;
             }
 
@@ -90,6 +97,11 @@ new Vue({
 
             if (this.registerForm.password !== this.registerForm.confirmPassword) {
                 window.showNotification('两次密码不一致', 'error');
+                return;
+            }
+
+            if (!this.registerForm.agreed) {
+                window.showNotification('请先阅读并同意隐私政策和用户服务协议', 'error');
                 return;
             }
 

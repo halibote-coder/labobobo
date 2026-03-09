@@ -10,22 +10,6 @@ from modules.shared.robot_users.robot_users_scheduler import scheduler
 robot_users_bp = Blueprint('robot_users', __name__, url_prefix='/api/robot_users')
 
 
-@robot_users_bp.route('/create/specific', methods=['POST'])
-def create_specific_robots():
-    """创建五个特定机器人"""
-    try:
-        service = RobotUsersService()
-        result = service.create_specific_robots()
-        
-        return jsonify(result)
-    except Exception as e:
-        return jsonify({
-            'code': 500,
-            'message': f'创建特定机器人用户失败: {str(e)}',
-            'data': {}
-        }), 500
-
-
 @robot_users_bp.route('/create', methods=['POST'])
 def create_robots():
     """创建机器人用户"""
@@ -323,5 +307,207 @@ def control_robot():
         return jsonify({
             'code': 500,
             'message': f'控制机器人失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/create', methods=['POST'])
+def create_experts():
+    """创建行业专家机器人"""
+    try:
+        data = request.get_json()
+        expert_configs = data.get('experts', [])
+        
+        if not expert_configs:
+            return jsonify({
+                'code': 400,
+                'message': '缺少专家配置数据',
+                'data': {}
+            }), 400
+        
+        service = RobotUsersService()
+        result = service.create_industry_experts(expert_configs)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建行业专家失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts', methods=['GET'])
+def get_experts():
+    """获取所有行业专家"""
+    try:
+        service = RobotUsersService()
+        result = service.get_industry_experts()
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取专家列表失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/fetch_news', methods=['POST'])
+def fetch_expert_news(robot_id):
+    """为专家获取行业资讯"""
+    try:
+        data = request.get_json()
+        api_key = data.get('api_key')
+        
+        if not api_key:
+            return jsonify({
+                'code': 400,
+                'message': '缺少API密钥',
+                'data': {}
+            }), 400
+        
+        service = RobotUsersService()
+        result = service.fetch_expert_news(robot_id, api_key)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取资讯失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/analyze_news/<int:news_id>', methods=['POST'])
+def analyze_expert_news(robot_id, news_id):
+    """分析资讯并生成专家见解"""
+    try:
+        data = request.get_json()
+        api_key = data.get('api_key')
+        
+        if not api_key:
+            return jsonify({
+                'code': 400,
+                'message': '缺少API密钥',
+                'data': {}
+            }), 400
+        
+        service = RobotUsersService()
+        result = service.analyze_expert_news(robot_id, news_id, api_key)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'分析资讯失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/create_post/<int:analysis_id>', methods=['POST'])
+def create_expert_post(robot_id, analysis_id):
+    """基于分析创建专家动态"""
+    try:
+        data = request.get_json()
+        api_key = data.get('api_key')
+        
+        if not api_key:
+            return jsonify({
+                'code': 400,
+                'message': '缺少API密钥',
+                'data': {}
+            }), 400
+        
+        service = RobotUsersService()
+        result = service.create_expert_post(robot_id, analysis_id, api_key)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'创建动态失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/statistics', methods=['GET'])
+def get_expert_statistics(robot_id):
+    """获取专家统计信息"""
+    try:
+        service = RobotUsersService()
+        result = service.get_expert_statistics(robot_id)
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取统计信息失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/industries', methods=['GET'])
+def get_industries():
+    """获取所有行业分类"""
+    try:
+        service = RobotUsersService()
+        result = service.get_industries()
+        
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取行业列表失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/news', methods=['GET'])
+def get_expert_news(robot_id):
+    """获取专家的待分析资讯"""
+    try:
+        limit = request.args.get('limit', 10, type=int)
+        service = RobotUsersService()
+        
+        news = service.robot_users_model.get_pending_news(robot_id, limit)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'news': news,
+                'total': len(news)
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取资讯列表失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/experts/<int:robot_id>/analyses', methods=['GET'])
+def get_expert_analyses(robot_id):
+    """获取专家的分析记录"""
+    try:
+        limit = request.args.get('limit', 10, type=int)
+        service = RobotUsersService()
+        
+        analyses = service.robot_users_model.get_recent_analyses(robot_id, limit)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'analyses': analyses,
+                'total': len(analyses)
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取分析记录失败: {str(e)}',
             'data': {}
         }), 500

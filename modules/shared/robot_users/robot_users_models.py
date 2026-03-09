@@ -208,3 +208,171 @@ class RobotUsersModel:
             where='robot_id = %s',
             where_params=(robot_id,)
         )
+
+    def get_industry_experts(self):
+        """获取所有行业专家机器人"""
+        query = '''
+            SELECT ruc.*, u.username, u.email, u.avatar
+            FROM robot_users_config ruc
+            JOIN users u ON ruc.robot_id = u.id
+            WHERE ruc.status = %s AND ruc.is_industry_expert = %s
+            ORDER BY ruc.id
+        '''
+        return self.db.query(query, ('active', 1))
+
+    def get_experts_by_industry(self, industry_code):
+        """根据行业获取专家列表"""
+        query = '''
+            SELECT ruc.*, u.username, u.email, u.avatar
+            FROM robot_users_config ruc
+            JOIN users u ON ruc.robot_id = u.id
+            WHERE ruc.status = %s AND ruc.is_industry_expert = %s AND ruc.industry = %s
+            ORDER BY ruc.id
+        '''
+        return self.db.query(query, ('active', 1, industry_code))
+
+    def update_robot_as_expert(self, robot_id, expert_data):
+        """将机器人设置为行业专家"""
+        return self.db.update(
+            'robot_users_config',
+            expert_data,
+            where='robot_id = %s',
+            where_params=(robot_id,)
+        )
+
+    def update_last_news_fetch_time(self, robot_id):
+        """更新最后获取资讯时间"""
+        return self.db.update(
+            'robot_users_config',
+            {'last_news_fetch_time': None},
+            where='robot_id = %s',
+            where_params=(robot_id,)
+        )
+
+    def create_news(self, news_data):
+        """创建资讯记录"""
+        return self.db.insert('industry_news', news_data)
+
+    def get_pending_news(self, robot_id, limit=10):
+        """获取待分析的资讯"""
+        return self.db.select(
+            'industry_news',
+            where='robot_id = %s AND status = %s',
+            where_params=(robot_id, 'pending'),
+            order_by='fetch_time DESC',
+            limit=limit
+        )
+
+    def update_news_status(self, news_id, status):
+        """更新资讯状态"""
+        return self.db.update(
+            'industry_news',
+            {'status': status},
+            where='id = %s',
+            where_params=(news_id,)
+        )
+
+    def get_news_by_id(self, news_id):
+        """根据ID获取资讯"""
+        return self.db.select_one(
+            'industry_news',
+            where='id = %s',
+            where_params=(news_id,)
+        )
+
+    def create_analysis(self, analysis_data):
+        """创建分析记录"""
+        return self.db.insert('expert_analysis', analysis_data)
+
+    def update_analysis(self, analysis_id, update_data):
+        """更新分析记录"""
+        return self.db.update(
+            'expert_analysis',
+            update_data,
+            where='id = %s',
+            where_params=(analysis_id,)
+        )
+
+    def get_analysis_by_news_id(self, news_id):
+        """根据资讯ID获取分析记录"""
+        return self.db.select_one(
+            'expert_analysis',
+            where='news_id = %s',
+            where_params=(news_id,)
+        )
+
+    def get_recent_analyses(self, robot_id, limit=10):
+        """获取最近的分析记录"""
+        query = '''
+            SELECT ea.*, inews.news_title
+            FROM expert_analysis ea
+            JOIN industry_news inews ON ea.news_id = inews.id
+            WHERE ea.robot_id = %s
+            ORDER BY ea.analysis_time DESC
+            LIMIT %s
+        '''
+        return self.db.query(query, (robot_id, limit))
+
+    def increment_news_fetched(self, robot_id, stat_date, increment=1):
+        """增加获取资讯统计"""
+        existing = self.get_daily_stats(robot_id, stat_date)
+        if existing:
+            return self.db.increment(
+                'robot_daily_stats',
+                'news_fetched',
+                where='robot_id = %s AND stat_date = %s',
+                where_params=(robot_id, stat_date),
+                step=increment
+            )
+        else:
+            stats_data = {
+                'robot_id': robot_id,
+                'stat_date': stat_date,
+                'news_fetched': increment
+            }
+            return self.db.insert('robot_daily_stats', stats_data)
+
+    def increment_news_analyzed(self, robot_id, stat_date, increment=1):
+        """增加分析资讯统计"""
+        existing = self.get_daily_stats(robot_id, stat_date)
+        if existing:
+            return self.db.increment(
+                'robot_daily_stats',
+                'news_analyzed',
+                where='robot_id = %s AND stat_date = %s',
+                where_params=(robot_id, stat_date),
+                step=increment
+            )
+        else:
+            stats_data = {
+                'robot_id': robot_id,
+                'stat_date': stat_date,
+                'news_analyzed': increment
+            }
+            return self.db.insert('robot_daily_stats', stats_data)
+
+    def get_all_industries(self):
+        """获取所有行业分类"""
+        return self.db.select(
+            'industry_categories',
+            where='status = %s',
+            where_params=('active',),
+            order_by='sort_order ASC'
+        )
+
+    def get_industry_by_code(self, industry_code):
+        """根据代码获取行业信息"""
+        return self.db.select_one(
+            'industry_categories',
+            where='industry_code = %s',
+            where_params=(industry_code,)
+        )
+
+    def get_sub_industries(self, parent_id):
+        """获取子行业"""
+        return self.db.select(
+            'industry_categories',
+            where='parent_id = %s AND status = %s',
+            where_params=(parent_id, 'active'),
+            order_by='sort_order ASC'
+        )

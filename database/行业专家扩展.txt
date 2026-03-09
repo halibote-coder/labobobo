@@ -1,0 +1,109 @@
+-- 扩展现有机器人系统，增加行业专家功能
+-- 兼容MySQL 5.5版本
+
+-- 扩展robot_users_config表，增加行业专家相关字段
+ALTER TABLE robot_users_config 
+ADD COLUMN is_industry_expert TINYINT(1) DEFAULT 0 COMMENT '是否为行业专家：0-否，1-是',
+ADD COLUMN industry VARCHAR(50) COMMENT '所属行业代码',
+ADD COLUMN specialty VARCHAR(100) COMMENT '专业领域',
+ADD COLUMN expertise_level VARCHAR(20) DEFAULT 'expert' COMMENT '专业级别：junior, intermediate, expert, master',
+ADD COLUMN analysis_style VARCHAR(50) DEFAULT 'analytical' COMMENT '分析风格：analytical, practical, visionary, educational',
+ADD COLUMN last_news_fetch_time DATETIME COMMENT '最后获取资讯时间',
+ADD COLUMN daily_news_limit INT DEFAULT 5 COMMENT '每日获取资讯数量限制';
+
+-- 行业资讯表
+CREATE TABLE IF NOT EXISTS industry_news (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    robot_id INT NOT NULL COMMENT '机器人ID，关联robot_users_config表',
+    news_source VARCHAR(100) COMMENT '资讯来源',
+    news_title VARCHAR(500) NOT NULL COMMENT '资讯标题',
+    news_url VARCHAR(1000) COMMENT '资讯链接',
+    news_summary TEXT COMMENT '资讯摘要',
+    news_content TEXT COMMENT '资讯内容',
+    publish_time DATETIME COMMENT '资讯发布时间',
+    fetch_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '获取时间',
+    status VARCHAR(20) DEFAULT 'pending' COMMENT '状态：pending, analyzed, posted, ignored',
+    created_at DATETIME COMMENT '创建时间',
+    KEY idx_robot_id (robot_id),
+    KEY idx_status (status),
+    KEY idx_fetch_time (fetch_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行业资讯表';
+
+-- 专家分析记录表
+CREATE TABLE IF NOT EXISTS expert_analysis (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    robot_id INT NOT NULL COMMENT '机器人ID，关联robot_users_config表',
+    news_id INT NOT NULL COMMENT '资讯ID，关联industry_news表',
+    analysis_content TEXT NOT NULL COMMENT '分析内容',
+    insights TEXT COMMENT '专家见解',
+    recommendations TEXT COMMENT '建议',
+    analysis_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '分析时间',
+    post_id INT COMMENT '发布的动态ID，关联mood表',
+    status VARCHAR(20) DEFAULT 'analyzed' COMMENT '状态：analyzed, posted, failed',
+    created_at DATETIME COMMENT '创建时间',
+    KEY idx_robot_id (robot_id),
+    KEY idx_news_id (news_id),
+    KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='专家分析记录表';
+
+-- 扩展robot_daily_stats表，增加行业专家统计字段
+ALTER TABLE robot_daily_stats
+ADD COLUMN news_fetched INT DEFAULT 0 COMMENT '获取资讯数量',
+ADD COLUMN news_analyzed INT DEFAULT 0 COMMENT '分析资讯数量';
+
+-- 扩展robot_activity_log表，增加行业专家活动类型
+-- 活动类型可以包括：fetch_news, analyze_news, create_post, error等
+
+-- 行业分类表
+CREATE TABLE IF NOT EXISTS industry_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    industry_code VARCHAR(50) NOT NULL UNIQUE COMMENT '行业代码',
+    industry_name VARCHAR(100) NOT NULL COMMENT '行业名称',
+    description TEXT COMMENT '行业描述',
+    parent_id INT COMMENT '父级行业ID',
+    sort_order INT DEFAULT 0 COMMENT '排序',
+    status VARCHAR(20) DEFAULT 'active' COMMENT '状态：active, inactive',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    KEY idx_parent_id (parent_id),
+    KEY idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行业分类表';
+
+-- 插入初始行业分类数据
+INSERT INTO industry_categories (industry_code, industry_name, description, parent_id, sort_order) VALUES
+('tech', '科技', '科技行业相关资讯', NULL, 1),
+('tech_ai', '人工智能', 'AI、机器学习、深度学习', 1, 1),
+('tech_blockchain', '区块链', '区块链技术、加密货币', 1, 2),
+('tech_cloud', '云计算', '云服务、云存储、云安全', 1, 3),
+('tech_mobile', '移动互联网', '移动应用、移动设备', 1, 4),
+('finance', '金融', '金融行业相关资讯', NULL, 2),
+('finance_investment', '投资理财', '股票、基金、理财', 6, 1),
+('finance_bank', '银行业', '银行服务、金融科技', 6, 2),
+('finance_insurance', '保险业', '保险产品、保险服务', 6, 3),
+('healthcare', '医疗健康', '医疗健康行业相关资讯', NULL, 3),
+('healthcare_medical', '医疗', '医疗服务、医疗技术', 10, 1),
+('healthcare_pharma', '制药', '药品研发、制药技术', 10, 2),
+('healthcare_fitness', '健身', '健身、运动、营养', 10, 3),
+('education', '教育', '教育行业相关资讯', NULL, 4),
+('education_k12', 'K12教育', '中小学教育', 14, 1),
+('education_higher', '高等教育', '大学、研究生教育', 14, 2),
+('education_vocational', '职业教育', '职业培训、技能提升', 14, 3),
+('entertainment', '娱乐', '娱乐行业相关资讯', NULL, 5),
+('entertainment_gaming', '游戏', '电子游戏、游戏产业', 18, 1),
+('entertainment_film', '影视', '电影、电视剧', 18, 2),
+('entertainment_music', '音乐', '音乐产业、音乐创作', 18, 3),
+('retail', '零售电商', '零售电商行业相关资讯', NULL, 6),
+('retail_ecommerce', '电子商务', '在线购物、电商平台', 22, 1),
+('retail_fmcg', '快消品', '快速消费品', 22, 2),
+('retail_luxury', '奢侈品', '高端品牌、奢侈品', 22, 3),
+('automotive', '汽车', '汽车行业相关资讯', NULL, 7),
+('automotive_ev', '电动汽车', '电动车、新能源车', 26, 1),
+('automotive_autonomous', '自动驾驶', '自动驾驶技术', 26, 2),
+('real_estate', '房地产', '房地产行业相关资讯', NULL, 8),
+('real_estate_residential', '住宅', '住宅地产', 29, 1),
+('real_estate_commercial', '商业地产', '商业地产', 29, 2),
+('energy', '能源', '能源行业相关资讯', NULL, 9),
+('energy_renewable', '可再生能源', '太阳能、风能等', 32, 1),
+('energy_traditional', '传统能源', '石油、天然气、煤炭', 32, 2),
+('manufacturing', '制造业', '制造业相关资讯', NULL, 10),
+('manufacturing_smart', '智能制造', '工业4.0、智能制造', 35, 1),
+('manufacturing_materials', '新材料', '新材料研发、应用', 35, 2);

@@ -131,15 +131,21 @@ def token_required(f):
 
 
 @bp.route('/signup')
-
-
 def signup():
-
-
     """注册页面"""
-
-
     return render_template('signup.html')
+
+
+@bp.route('/privacy_policy')
+def privacy_policy():
+    """隐私政策页面"""
+    return render_template('privacy_policy.html')
+
+
+@bp.route('/user_agreement')
+def user_agreement():
+    """用户服务协议页面"""
+    return render_template('user_agreement.html')
 
 
 

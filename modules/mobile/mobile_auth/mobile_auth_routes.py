@@ -269,3 +269,15 @@ def send_verification_email(current_user):
         return jsonify(result)
     except Exception as e:
         return jsonify({'code': 500, 'message': f'发送验证邮件失败: {str(e)}'}), 500
+
+
+@bp.route('/privacy_policy', methods=['GET'])
+def privacy_policy():
+    """隐私政策页面"""
+    return render_template('mobile_privacy_policy.html')
+
+
+@bp.route('/user_agreement', methods=['GET'])
+def user_agreement():
+    """用户服务协议页面"""
+    return render_template('mobile_user_agreement.html')
