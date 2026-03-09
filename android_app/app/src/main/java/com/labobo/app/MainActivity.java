@@ -1,27 +1,25 @@
 package com.labobo.app;
 
 import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
 import android.view.View;
+import android.view.Gravity;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.CookieManager;
-import android.webkit.CookieSyncManager;
 import android.webkit.ValueCallback;
 import android.content.Intent;
 import android.net.Uri;
 import androidx.appcompat.app.AppCompatActivity;
-import android.widget.ImageButton;
-import android.annotation.TargetApi;
-import android.os.Build;
-import android.webkit.WebChromeClient;
-import android.webkit.PermissionRequest;
+import android.widget.TextView;
+import android.graphics.Typeface;
 
 public class MainActivity extends AppCompatActivity {
     private WebView webView;
-    private ImageButton btnRefresh;
-    private ImageButton btnShare;
     private ValueCallback<Uri[]> mUploadMessage;
 
     @Override
@@ -30,17 +28,68 @@ public class MainActivity extends AppCompatActivity {
         try {
             setContentView(R.layout.activity_main);
             webView = findViewById(R.id.webview);
-            btnRefresh = findViewById(R.id.btn_refresh);
-            btnShare = findViewById(R.id.btn_share);
             
             if (webView != null) {
+                setupActionBar();
                 setupWebView();
                 setupCookieManager();
-                setupButtons();
                 webView.loadUrl("http://mood.lewes.cn/mobile/auth/signup");
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+    
+    private void setupActionBar() {
+        try {
+            TextView title = new TextView(this);
+            title.setText("灵一灵一");
+            title.setTextColor(getResources().getColor(android.R.color.black));
+            title.setTextSize(14);
+            title.setTypeface(null, Typeface.NORMAL);
+            title.setGravity(Gravity.CENTER);
+            
+            getSupportActionBar().setDisplayShowCustomEnabled(true);
+            getSupportActionBar().setDisplayShowTitleEnabled(false);
+            getSupportActionBar().setCustomView(title, new androidx.appcompat.app.ActionBar.LayoutParams(
+                androidx.appcompat.app.ActionBar.LayoutParams.WRAP_CONTENT,
+                androidx.appcompat.app.ActionBar.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        try {
+            MenuInflater inflater = getMenuInflater();
+            inflater.inflate(R.menu.main_menu, menu);
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        try {
+            int id = item.getItemId();
+            if (id == R.id.action_refresh) {
+                if (webView != null) {
+                    webView.reload();
+                }
+                return true;
+            } else if (id == R.id.action_share) {
+                shareApp();
+                return true;
+            }
+            return super.onOptionsItemSelected(item);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return super.onOptionsItemSelected(item);
         }
     }
     
@@ -78,28 +127,6 @@ public class MainActivity extends AppCompatActivity {
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
             cookieManager.setAcceptThirdPartyCookies(webView, true);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-    
-    private void setupButtons() {
-        try {
-            btnRefresh.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (webView != null) {
-                        webView.reload();
-                    }
-                }
-            });
-            
-            btnShare.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    shareApp();
-                }
-            });
         } catch (Exception e) {
             e.printStackTrace();
         }

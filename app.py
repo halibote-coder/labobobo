@@ -13,7 +13,7 @@ from modules.web.messages.messages_routes import bp as messages_bp
 from modules.web.shop.shop_routes import bp as shop_bp
 from modules.web.achievements.achievements_routes import bp as achievements_bp
 from modules.web.employee.employee_routes import bp as employee_bp
-from modules.web.article_analysis.article_analysis_routes import bp as article_analysis_bp
+
 
 from modules.mobile.mobile_auth.mobile_auth_routes import bp as mobileauth_bp
 from modules.mobile.mobile_user.mobile_user_routes import bp as mobileuser_bp
@@ -151,7 +151,7 @@ def create_app():
     app.register_blueprint(tasks_api_bp)
     app.register_blueprint(onenote_bp)
     app.register_blueprint(mood_bp)
-    app.register_blueprint(article_analysis_bp)
+
     app.register_blueprint(mobilemood_bp)
     app.register_blueprint(mobileauth_bp)
     app.register_blueprint(mobilefriends_bp)
