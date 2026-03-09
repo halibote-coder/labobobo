@@ -238,9 +238,9 @@ class RobotUsersService:
                 'personality_traits': json.dumps(personality_config.get('personality_traits', {}), ensure_ascii=False),
                 'interests': json.dumps(personality_config.get('interests', {}), ensure_ascii=False),
                 'activity_level': random.choice(['low', 'medium', 'high']),
-                'daily_post_limit': random.randint(1, 3),
+                'daily_post_limit': random.randint(1, 2),
                 'daily_like_limit': random.randint(15, 25),
-                'daily_comment_limit': random.randint(1, 3),
+                'daily_comment_limit': random.randint(1, 2),
                 'daily_follow_limit': random.randint(10, 20),
                 'status': 'active'
             }
@@ -251,7 +251,7 @@ class RobotUsersService:
                 robot_config_data['specialty'] = specialty
                 robot_config_data['expertise_level'] = expertise_level
                 robot_config_data['analysis_style'] = analysis_style
-                robot_config_data['daily_news_limit'] = random.randint(1, 3)
+                robot_config_data['daily_news_limit'] = random.randint(1, 2)
                 print(f"[创建专家] 随机到专家，配置: industry={industry}, specialty={specialty}")
                 print(f"[创建专家] robot_config_data完整内容: {robot_config_data}")
             
