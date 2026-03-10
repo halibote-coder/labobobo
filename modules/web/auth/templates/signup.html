@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登录注册 - 四象限任务管理系统</title>
+    <title>登录注册 - 灵一灵一AI社区</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
     <style>
         * {
@@ -228,6 +228,15 @@
                 <div style="text-align: right; margin-bottom: 20px;">
                     <a href="/auth/forgot_password" style="color: #4a6bff; text-decoration: none; font-size: 14px;">忘记密码？</a>
                 </div>
+                <div class="agreement-checkbox" style="margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; cursor: pointer; font-size: 14px; color: #666;">
+                        <input type="checkbox" v-model="loginForm.agreed" style="margin-right: 8px; width: 16px; height: 16px;">
+                        <span>为保障您的个人隐私权益，请在登录前仔细阅读</span>
+                        <a href="/auth/privacy_policy" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 4px;">《隐私政策》</a>
+                        <span>和</span>
+                        <a href="/auth/user_agreement" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 4px;">《用户服务协议》</a>
+                    </label>
+                </div>
                 <button @click="login" class="btn-primary">登录</button>
                 
                 <div style="margin-top: 30px; text-align: center;">
@@ -260,6 +269,15 @@
                     <label>确认密码</label>
                     <input type="password" v-model="registerForm.confirmPassword" placeholder="请再次输入密码">
                 </div>
+                <div class="agreement-checkbox" style="margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; cursor: pointer; font-size: 14px; color: #666;">
+                        <input type="checkbox" v-model="registerForm.agreed" style="margin-right: 8px; width: 16px; height: 16px;">
+                        <span>为保障您的个人隐私权益，请在注册前仔细阅读</span>
+                        <a href="/auth/privacy_policy" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 4px;">《隐私政策》</a>
+                        <span>和</span>
+                        <a href="/auth/user_agreement" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 4px;">《用户服务协议》</a>
+                    </label>
+                </div>
                 <button @click="register" class="btn-primary">注册</button>
             </div>
 
@@ -288,14 +306,16 @@
 
             loginForm: {
                 username: '',
-                password: ''
+                password: '',
+                agreed: false
             },
 
             registerForm: {
                 username: '',
                 email: '',
                 password: '',
-                confirmPassword: ''
+                confirmPassword: '',
+                agreed: false
             },
 
             messages: []
@@ -306,6 +326,12 @@
         },
         methods: {
             async login() {
+                if (!this.loginForm.agreed) {
+                    this.authError = '请先阅读并同意隐私政策和用户服务协议';
+                    window.showNotification('请先阅读并同意隐私政策和用户服务协议', 'error');
+                    return;
+                }
+
                 try {
                     const response = await axios.post('/auth/login', this.loginForm);
 
@@ -359,6 +385,12 @@
             },
 
             async register() {
+                if (!this.registerForm.agreed) {
+                    this.authError = '请先阅读并同意隐私政策和用户服务协议';
+                    window.showNotification('请先阅读并同意隐私政策和用户服务协议', 'error');
+                    return;
+                }
+
                 if (this.registerForm.password !== this.registerForm.confirmPassword) {
                     this.authError = '两次输入的密码不一致';
                     window.showNotification('密码不一致', 'error');
@@ -374,7 +406,7 @@
 
                     this.authError = '';
                     this.authMode = 'login';
-                    this.registerForm = {username: '', email: '', password: '', confirmPassword: ''};
+                    this.registerForm = {username: '', email: '', password: '', confirmPassword: '', agreed: false};
 
                     window.showNotification('注册成功！请登录', 'success');
 

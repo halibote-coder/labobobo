@@ -116,6 +116,15 @@ class RobotUsersScheduler:
         if not robot_config:
             return
         
+        is_industry_expert = robot_config.get('is_industry_expert', 0)
+        
+        if is_industry_expert:
+            self._process_industry_expert(robot, robot_config)
+        else:
+            self._process_normal_robot(robot, robot_config)
+
+    def _process_normal_robot(self, robot, robot_config):
+        """处理普通机器人"""
         activity_level = robot_config.get('activity_level', 'medium')
         
         if activity_level == 'low':
@@ -159,6 +168,96 @@ class RobotUsersScheduler:
             self._handle_follow(robot, robot_config)
         elif activity == 'friend':
             self._handle_friend(robot, robot_config)
+
+    def _process_industry_expert(self, robot, robot_config):
+        """处理行业专家机器人"""
+        activity_level = robot_config.get('activity_level', 'medium')
+        
+        if activity_level == 'low':
+            activity_chance = 0.3
+        elif activity_level == 'medium':
+            activity_chance = 0.5
+        else:
+            activity_chance = 0.7
+        
+        if random.random() > activity_chance:
+            return
+        
+        daily_news_limit = robot_config.get('daily_news_limit', 5)
+        today = datetime.datetime.now().date()
+        daily_stats = self.service.robot_users_model.get_daily_stats(robot['robot_id'], today)
+        
+        news_fetched_today = daily_stats.get('news_fetched', 0) if daily_stats else 0
+        news_analyzed_today = daily_stats.get('news_analyzed', 0) if daily_stats else 0
+        
+        pending_news = self.service.robot_users_model.get_pending_news(robot['robot_id'], limit=10)
+        
+        activities = []
+        
+        if news_fetched_today < daily_news_limit:
+            activities.append('fetch_news')
+        
+        if pending_news and news_analyzed_today < daily_news_limit:
+            activities.append('analyze_news')
+        
+        if pending_news:
+            for news in pending_news:
+                analysis = self.service.robot_users_model.get_analysis_by_news_id(news['id'])
+                if analysis and analysis['status'] == 'analyzed' and not analysis.get('post_id'):
+                    activities.append('create_post')
+                    break
+        
+        if not activities:
+            activities.append('normal_activity')
+        
+        activity = random.choice(activities)
+        
+        if activity == 'fetch_news':
+            self._handle_fetch_news(robot, robot_config)
+        elif activity == 'analyze_news':
+            self._handle_analyze_news(robot, robot_config, pending_news)
+        elif activity == 'create_post':
+            self._handle_create_expert_post(robot, robot_config, pending_news)
+        elif activity == 'normal_activity':
+            self._process_normal_robot(robot, robot_config)
+
+    def _handle_fetch_news(self, robot, robot_config):
+        """处理获取资讯"""
+        result = self.service.fetch_expert_news(robot['robot_id'], self.api_key)
+        
+        if result['success']:
+            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 获取了 {result['data']['news_count']} 条资讯")
+        else:
+            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 获取资讯失败: {result['message']}")
+
+    def _handle_analyze_news(self, robot, robot_config, pending_news):
+        """处理分析资讯"""
+        if not pending_news:
+            return
+        
+        news_to_analyze = pending_news[0]
+        result = self.service.analyze_expert_news(robot['robot_id'], news_to_analyze['id'], self.api_key)
+        
+        if result['success']:
+            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 分析了资讯: {news_to_analyze['news_title'][:50]}...")
+        else:
+            print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 分析资讯失败: {result['message']}")
+
+    def _handle_create_expert_post(self, robot, robot_config, pending_news):
+        """处理创建专家动态"""
+        if not pending_news:
+            return
+        
+        for news in pending_news:
+            analysis = self.service.robot_users_model.get_analysis_by_news_id(news['id'])
+            if analysis and analysis['status'] == 'analyzed' and not analysis.get('post_id'):
+                result = self.service.create_expert_post(robot['robot_id'], analysis['id'], self.api_key)
+                
+                if result['success']:
+                    print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 发布了专家动态")
+                else:
+                    print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 专家 {robot['username']} 发布专家动态失败: {result['message']}")
+                break
 
     def _handle_post(self, robot, robot_config):
         """处理发动态"""

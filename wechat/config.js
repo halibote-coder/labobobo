@@ -5,7 +5,7 @@ const config = {
   // apiBaseUrl: 'https://your-domain.com', // 生产环境
   
   // 其他配置
-  appName: '四象限任务管理',
+  appName: '灵一灵一AI社区',
   version: '1.0.0'
 };
 

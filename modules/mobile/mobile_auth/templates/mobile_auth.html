@@ -36,6 +36,16 @@
                        @keyup.enter="handleLogin">
             </div>
 
+            <div class="agreement-checkbox" style="margin: 15px 0;">
+                <label style="display: flex; align-items: flex-start; cursor: pointer; font-size: 13px; color: #666; line-height: 1.6;">
+                    <input type="checkbox" v-model="loginForm.agreed" style="margin-right: 8px; width: 18px; height: 18px; margin-top: 2px;">
+                    <span>为保障您的个人隐私权益，请在登录前仔细阅读</span>
+                    <a href="/mobile/auth/privacy_policy" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 3px;">《隐私政策》</a>
+                    <span>和</span>
+                    <a href="/mobile/auth/user_agreement" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 3px;">《用户服务协议》</a>
+                </label>
+            </div>
+
             <div class="form-actions">
                 <button @click="handleLogin" 
                         :disabled="loading" 
@@ -97,6 +107,16 @@
                        placeholder="请再次输入密码"
                        class="form-input"
                        @keyup.enter="handleRegister">
+            </div>
+
+            <div class="agreement-checkbox" style="margin: 15px 0;">
+                <label style="display: flex; align-items: flex-start; cursor: pointer; font-size: 13px; color: #666; line-height: 1.6;">
+                    <input type="checkbox" v-model="registerForm.agreed" style="margin-right: 8px; width: 18px; height: 18px; margin-top: 2px;">
+                    <span>为保障您的个人隐私权益，请在注册前仔细阅读</span>
+                    <a href="/mobile/auth/privacy_policy" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 3px;">《隐私政策》</a>
+                    <span>和</span>
+                    <a href="/mobile/auth/user_agreement" target="_blank" style="color: #4a6bff; text-decoration: none; margin: 0 3px;">《用户服务协议》</a>
+                </label>
             </div>
 
             <div class="form-actions">

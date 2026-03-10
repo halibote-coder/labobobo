@@ -2,7 +2,7 @@ const footerTemplate = `
 <footer class="app-footer">
     <div class="footer-content">
         <div class="footer-left">
-            <p>&copy;{{ currentYear }} 四象限任务管理系统 v{{ version }} by 万熙集团</p>
+            <p>&copy;{{ currentYear }} 灵一灵一AI社区 v{{ version }} by 万熙集团</p>
             <p class="footer-links">
                 <a href="/about">关于我们</a> |
                 <a href="/privacy">隐私政策</a> |

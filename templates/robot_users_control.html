@@ -194,6 +194,57 @@
             border-left: 4px solid #667eea;
         }
 
+        .robot-card.expert {
+            background: linear-gradient(135deg, #fff5f5 0%, #fff 100%);
+            border-left: 4px solid #f56565;
+        }
+
+        .expert-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .expert-badge i {
+            font-size: 10px;
+        }
+
+        .expert-info {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border: 1px solid #fed7d7;
+        }
+
+        .expert-info-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+
+        .expert-info-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .expert-info-label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .expert-info-value {
+            color: #e53e3e;
+            font-weight: 600;
+        }
+
         .robot-header {
             display: flex;
             align-items: center;
@@ -541,18 +592,48 @@
 
                 let html = '';
                 result.data.robots.forEach(robot => {
+                    const isExpert = robot.is_industry_expert === 1;
+                    const expertBadge = isExpert ? `
+                        <div class="expert-badge">
+                            <i class="fas fa-certificate"></i> 行业专家
+                        </div>
+                    ` : '';
+                    
+                    const expertInfo = isExpert ? `
+                        <div class="expert-info">
+                            <div class="expert-info-item">
+                                <span class="expert-info-label">行业:</span>
+                                <span class="expert-info-value">${robot.industry || '未知'}</span>
+                            </div>
+                            <div class="expert-info-item">
+                                <span class="expert-info-label">专业领域:</span>
+                                <span class="expert-info-value">${robot.specialty || '未知'}</span>
+                            </div>
+                            <div class="expert-info-item">
+                                <span class="expert-info-label">专业级别:</span>
+                                <span class="expert-info-value">${robot.expertise_level || '未知'}</span>
+                            </div>
+                            <div class="expert-info-item">
+                                <span class="expert-info-label">分析风格:</span>
+                                <span class="expert-info-value">${robot.analysis_style || '未知'}</span>
+                            </div>
+                        </div>
+                    ` : '';
+                    
                     html += `
-                        <div class="robot-card">
+                        <div class="robot-card ${isExpert ? 'expert' : ''}">
                             <div class="robot-header">
                                 <img src="${robot.avatar || 'https://picsum.photos/50'}" alt="${robot.username}" class="robot-avatar">
                                 <div class="robot-info">
                                     <h3>${robot.username}</h3>
+                                    ${expertBadge}
                                     <p>${robot.robot_name} | ${robot.personality} | ${robot.activity_level}</p>
                                     <p>职业: ${robot.profession || '未知'}</p>
                                     <p>情绪: ${robot.emotional_state || 'neutral'}</p>
                                     <p>标签: ${robot.personality_traits ? Object.values(JSON.parse(robot.personality_traits)).join(', ') : '无'}</p>
                                 </div>
                             </div>
+                            ${expertInfo}
                             <div class="robot-stats">
                                 <div class="robot-stat">
                                     <div class="label">今日发动态</div>

@@ -18,6 +18,7 @@ from modules.shared.robot_users.robot_decision_service import RobotDecisionServi
 from modules.shared.robot_users.robot_self_awareness import RobotSelfAwarenessService
 from modules.shared.robot_users.robot_context_understanding import RobotContextUnderstandingService
 from modules.shared.robot_users.robot_learning_adaptation import RobotLearningAdaptationService
+from modules.shared.robot_users.industry_expert_service import IndustryExpertService
 
 
 class RobotUsersService:
@@ -38,6 +39,7 @@ class RobotUsersService:
         self.awareness_service = RobotSelfAwarenessService()
         self.context_service = RobotContextUnderstandingService()
         self.learning_service = RobotLearningAdaptationService()
+        self.industry_expert_service = IndustryExpertService()
         
         self.professions = {
             'programmer': {
@@ -156,14 +158,7 @@ class RobotUsersService:
             '美食博主，喜欢分享食谱'
         ]
         
-        created_robots = []
         used_usernames = set()
-        
-        specific_robots_result = self._create_specific_robots_internal()
-        if specific_robots_result:
-            created_robots.extend(specific_robots_result)
-            for robot in specific_robots_result:
-                used_usernames.add(robot['username'])
         
         for i in range(count):
             max_attempts = 100
@@ -181,8 +176,31 @@ class RobotUsersService:
             email = f'{username.lower()}@example.com'
             password = 'robot123456'
             
-            profession_key = random.choice(list(self.professions.keys()))
-            profession_name = self.professions[profession_key]['name']
+            is_expert = random.choice([0, 1])
+            print(f"[创建机器人] 用户名: {username}, is_expert随机值: {is_expert}")
+            
+            if is_expert:
+                expert_industries = ['tech_ai', 'tech_blockchain', 'tech_cloud', 'tech_mobile', 
+                                   'finance_investment', 'finance_bank', 'finance_insurance',
+                                   'healthcare_medical', 'healthcare_pharma', 'healthcare_fitness',
+                                   'education_k12', 'education_higher', 'education_vocational',
+                                   'entertainment_gaming', 'entertainment_film', 'entertainment_music',
+                                   'retail_ecommerce', 'retail_fmcg', 'retail_luxury',
+                                   'automotive_ev', 'automotive_autonomous',
+                                   'real_estate_residential', 'real_estate_commercial',
+                                   'energy_renewable', 'energy_traditional',
+                                   'manufacturing_smart', 'manufacturing_materials']
+                
+                industry = random.choice(expert_industries)
+                specialty = f'{industry.split("_")[1]}专家'
+                expertise_level = random.choice(['junior', 'intermediate', 'expert', 'master'])
+                analysis_style = random.choice(['analytical', 'practical', 'visionary', 'educational'])
+                
+                profession_key = industry
+                profession_name = specialty
+            else:
+                profession_key = random.choice(list(self.professions.keys()))
+                profession_name = self.professions[profession_key]['name']
             
             hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
             
@@ -220,14 +238,29 @@ class RobotUsersService:
                 'personality_traits': json.dumps(personality_config.get('personality_traits', {}), ensure_ascii=False),
                 'interests': json.dumps(personality_config.get('interests', {}), ensure_ascii=False),
                 'activity_level': random.choice(['low', 'medium', 'high']),
-                'daily_post_limit': random.randint(3, 5),
+                'daily_post_limit': random.randint(1, 2),
                 'daily_like_limit': random.randint(15, 25),
-                'daily_comment_limit': random.randint(3, 5),
+                'daily_comment_limit': random.randint(1, 2),
                 'daily_follow_limit': random.randint(10, 20),
                 'status': 'active'
             }
             
-            self.robot_users_model.create_robot_config(robot_config_data)
+            if is_expert:
+                robot_config_data['is_industry_expert'] = 1
+                robot_config_data['industry'] = industry
+                robot_config_data['specialty'] = specialty
+                robot_config_data['expertise_level'] = expertise_level
+                robot_config_data['analysis_style'] = analysis_style
+                robot_config_data['daily_news_limit'] = random.randint(1, 2)
+                print(f"[创建专家] 随机到专家，配置: industry={industry}, specialty={specialty}")
+                print(f"[创建专家] robot_config_data完整内容: {robot_config_data}")
+            
+            result = self.robot_users_model.create_robot_config(robot_config_data)
+            print(f"[创建专家] create_robot_config返回结果: {result}")
+            
+            if is_expert:
+                final_config = self.robot_users_model.get_robot_config(user_id)
+                print(f"[创建专家] 最终数据库中的配置: {final_config}")
             
             try:
                 evolution_data = {
@@ -300,190 +333,24 @@ class RobotUsersService:
             except Exception as e:
                 print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始学习记录时出错: {str(e)}")
             
-            created_robots.append({
+            robot_info = {
                 'user_id': user_id,
                 'username': username,
                 'email': email,
                 'password': password
-            })
+            }
+            
+            if is_expert:
+                robot_info['is_industry_expert'] = 1
+                robot_info['industry'] = industry
+                robot_info['specialty'] = specialty
+                robot_info['expertise_level'] = expertise_level
+                robot_info['analysis_style'] = analysis_style
+            
+            created_robots.append(robot_info)
         
         return self.format_response(
             message=f'成功创建{count}个机器人用户',
-            data={'robots': created_robots}
-        )
-
-    def _create_specific_robots_internal(self):
-        """创建五个特定机器人（内部方法，返回机器人列表）"""
-        created_robots = []
-        
-        first_names = ['美', '文', '笑', '生', '小']
-        last_names = ['丽', '轩', '天', '活', '漫']
-        usernames = ['美丽', '文轩', '笑天', '生活', '小漫']
-        professions = ['model', 'poet', 'joke_writer', 'lifewriter', 'cosplayer']
-        genders = ['female', 'male', 'male', 'female', 'female']
-        bios = [
-            '专业模特，热爱展示美丽与自信',
-            '热爱诗词，喜欢创作和对对联',
-            '幽默作家，专门分享快乐',
-            '生活家，喜欢分享温暖的小故事',
-            'COSPLAY爱好者，热爱二次元文化'
-        ]
-        
-        for i in range(5):
-            username = usernames[i]
-            profession_key = professions[i]
-            profession_name = self.professions[profession_key]['name']
-            gender = genders[i]
-            bio = bios[i]
-            
-            email = f'{username.lower()}@example.com'
-            password = 'robot123456'
-            
-            existing_user = self.db.select_one('users', where='username = %s', where_params=(username,))
-            
-            if existing_user:
-                user_id = existing_user['id']
-                existing_config = self.robot_users_model.get_robot_config(user_id)
-                if existing_config:
-                    created_robots.append({
-                        'user_id': user_id,
-                        'username': username,
-                        'email': email,
-                        'password': password,
-                        'profession': profession_name,
-                        'gender': gender
-                    })
-                    continue
-            else:
-                hashed_password = self.bcrypt.generate_password_hash(password).decode('utf-8')
-                
-                user_data = {
-                    'username': username,
-                    'email': email,
-                    'password_hash': hashed_password,
-                    'avatar': f'https://picsum.photos/50',
-                    'bio': bio,
-                    'location': random.choice(['北京', '上海', '广州', '深圳', '杭州', '成都']),
-                    'gender': gender,
-                    'created_at': datetime.datetime.now(),
-                    'updated_at': datetime.datetime.now()
-                }
-                
-                user_id = self.db.insert('users', user_data)
-                
-                if user_id:
-                    avatar_url = f'https://picsum.photos/{user_id}'
-                    self.db.update('users', {'avatar': avatar_url}, where='id = %s', where_params=(user_id,))
-            
-            personality_config = self.personality_generator.generate_complete_personality(profession_key)
-            
-            robot_config_data = {
-                'robot_id': user_id,
-                'robot_name': username,
-                'personality': personality_config.get('personality', 'friendly'),
-                'profession': profession_key,
-                'speaking_style': personality_config.get('speaking_style', 'casual'),
-                'emotional_state': personality_config.get('emotional_state', 'neutral'),
-                'personality_traits': json.dumps(personality_config.get('personality_traits', {}), ensure_ascii=False),
-                'interests': json.dumps(personality_config.get('interests', {}), ensure_ascii=False),
-                'activity_level': 'high',
-                'daily_post_limit': 5,
-                'daily_like_limit': 20,
-                'daily_comment_limit': 5,
-                'daily_follow_limit': 15,
-                'status': 'active'
-            }
-            
-            self.robot_users_model.create_robot_config(robot_config_data)
-            
-            try:
-                evolution_data = {
-                    'robot_id': user_id,
-                    'level': 1,
-                    'experience': 0,
-                    'total_posts': 0,
-                    'total_likes_received': 0,
-                    'total_comments_received': 0,
-                    'total_interactions': 0,
-                    'personality_depth': 1.0,
-                    'social_connections': 0,
-                    'unique_expressions': 0,
-                    'evolution_stage': 'newborn',
-                    'created_at': datetime.datetime.now(),
-                    'updated_at': datetime.datetime.now()
-                }
-                
-                evolution_id = self.evolution_service.db.insert('robot_evolution', evolution_data)
-                
-                if evolution_id:
-                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建进化数据 (ID: {evolution_id})")
-                else:
-                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建进化数据失败")
-            except Exception as e:
-                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建进化数据时出错: {str(e)}")
-            
-            try:
-                initial_memory = {
-                    'robot_id': user_id,
-                    'memory_type': 'post',
-                    'content': f'我是{username}，一个{profession_name}，很高兴认识大家！',
-                    'emotion': 'happy',
-                    'importance': 8,
-                    'created_at': datetime.datetime.now()
-                }
-                
-                memory_id = self.db.insert('robot_memory', initial_memory)
-                
-                if memory_id:
-                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始记忆 (ID: {memory_id})")
-                else:
-                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始记忆失败")
-            except Exception as e:
-                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始记忆时出错: {str(e)}")
-            
-            try:
-                initial_learning = {
-                    'robot_id': user_id,
-                    'memory_type': 'learning_experience',
-                    'content': json.dumps({
-                        'action': 'join_platform',
-                        'result': 'success',
-                        'content': f'加入平台，开始探索',
-                        'emotion': 'happy',
-                        'learning_type': 'exploration',
-                        'importance': 7
-                    }, ensure_ascii=False),
-                    'emotion': 'happy',
-                    'importance': 7,
-                    'created_at': datetime.datetime.now()
-                }
-                
-                learning_id = self.db.insert('robot_memory', initial_learning)
-                
-                if learning_id:
-                    print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始学习记录 (ID: {learning_id})")
-                else:
-                    print(f"[机器人创建] 警告: 为机器人 {username} (ID: {user_id}) 创建初始学习记录失败")
-            except Exception as e:
-                print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始学习记录时出错: {str(e)}")
-            
-            created_robots.append({
-                'user_id': user_id,
-                'username': username,
-                'email': email,
-                'password': password,
-                'profession': profession_name,
-                'gender': gender
-            })
-        
-        return created_robots
-
-    def create_specific_robots(self):
-        """创建五个特定机器人"""
-        created_robots = self._create_specific_robots_internal()
-        
-        return self.format_response(
-            message='成功创建5个特定机器人用户',
             data={'robots': created_robots}
         )
 
@@ -1136,3 +1003,139 @@ class RobotUsersService:
                 return self.format_error(500, f'更新机器人状态失败')
         except Exception as e:
             return self.format_error(500, f'控制机器人时出错: {str(e)}')
+
+    def create_industry_experts(self, expert_configs):
+        """创建行业专家机器人"""
+        try:
+            return self.industry_expert_service.create_industry_experts(expert_configs)
+        except Exception as e:
+            return self.format_error(500, f'创建行业专家失败: {str(e)}')
+
+    def fetch_expert_news(self, robot_id, api_key):
+        """为专家获取行业资讯"""
+        try:
+            robot_config = self.robot_users_model.get_robot_config(robot_id)
+            if not robot_config:
+                return self.format_error(404, f'机器人ID {robot_id} 不存在')
+            
+            if not robot_config.get('is_industry_expert'):
+                return self.format_error(400, f'机器人ID {robot_id} 不是行业专家')
+            
+            result = self.industry_expert_service.fetch_industry_news(robot_config, api_key)
+            
+            if result['success']:
+                return self.format_response(
+                    message=f'成功获取{result["news_count"]}条资讯',
+                    data=result
+                )
+            else:
+                return self.format_error(500, result.get('error', '获取资讯失败'))
+        except Exception as e:
+            return self.format_error(500, f'获取资讯失败: {str(e)}')
+
+    def analyze_expert_news(self, robot_id, news_id, api_key):
+        """分析资讯并生成专家见解"""
+        try:
+            robot_config = self.robot_users_model.get_robot_config(robot_id)
+            if not robot_config:
+                return self.format_error(404, f'机器人ID {robot_id} 不存在')
+            
+            if not robot_config.get('is_industry_expert'):
+                return self.format_error(400, f'机器人ID {robot_id} 不是行业专家')
+            
+            result = self.industry_expert_service.analyze_news(news_id, robot_config, api_key)
+            
+            if result['success']:
+                return self.format_response(
+                    message='分析成功',
+                    data=result
+                )
+            else:
+                return self.format_error(500, result.get('error', '分析失败'))
+        except Exception as e:
+            return self.format_error(500, f'分析失败: {str(e)}')
+
+    def create_expert_post(self, robot_id, analysis_id, api_key):
+        """基于分析创建专家动态"""
+        try:
+            robot_config = self.robot_users_model.get_robot_config(robot_id)
+            if not robot_config:
+                return self.format_error(404, f'机器人ID {robot_id} 不存在')
+            
+            if not robot_config.get('is_industry_expert'):
+                return self.format_error(400, f'机器人ID {robot_id} 不是行业专家')
+            
+            result = self.industry_expert_service.create_expert_post(analysis_id, robot_config, api_key)
+            
+            if result['success']:
+                return self.format_response(
+                    message='动态创建成功',
+                    data=result
+                )
+            else:
+                return self.format_error(500, result.get('error', '创建动态失败'))
+        except Exception as e:
+            return self.format_error(500, f'创建动态失败: {str(e)}')
+
+    def get_expert_statistics(self, robot_id):
+        """获取专家统计信息"""
+        try:
+            robot_config = self.robot_users_model.get_robot_config(robot_id)
+            if not robot_config:
+                return self.format_error(404, f'机器人ID {robot_id} 不存在')
+            
+            if not robot_config.get('is_industry_expert'):
+                return self.format_error(400, f'机器人ID {robot_id} 不是行业专家')
+            
+            result = self.industry_expert_service.get_expert_statistics(robot_id)
+            
+            if result['success']:
+                return self.format_response(
+                    message='获取统计信息成功',
+                    data=result
+                )
+            else:
+                return self.format_error(500, result.get('error', '获取统计信息失败'))
+        except Exception as e:
+            return self.format_error(500, f'获取统计信息失败: {str(e)}')
+
+    def get_industry_experts(self):
+        """获取所有行业专家"""
+        try:
+            experts = self.robot_users_model.get_industry_experts()
+            
+            today = datetime.datetime.now().date()
+            
+            for expert in experts:
+                stats = self.robot_users_model.get_daily_stats(expert['robot_id'], today)
+                
+                expert['today_posts'] = stats['posts_count'] if stats else 0
+                expert['today_likes'] = stats['likes_count'] if stats else 0
+                expert['today_comments'] = stats['comments_count'] if stats else 0
+                expert['today_news_fetched'] = stats.get('news_fetched', 0) if stats else 0
+                expert['today_news_analyzed'] = stats.get('news_analyzed', 0) if stats else 0
+            
+            return self.format_response(
+                message='获取专家列表成功',
+                data={
+                    'experts': experts,
+                    'total': len(experts)
+                }
+            )
+        except Exception as e:
+            return self.format_error(500, f'获取专家列表失败: {str(e)}')
+
+    def get_industries(self):
+        """获取所有行业分类"""
+        try:
+            industries = self.robot_users_model.get_all_industries()
+            
+            return self.format_response(
+                message='获取行业列表成功',
+                data={
+                    'industries': industries,
+                    'total': len(industries)
+                }
+            )
+        except Exception as e:
+            return self.format_error(500, f'获取行业列表失败: {str(e)}')
