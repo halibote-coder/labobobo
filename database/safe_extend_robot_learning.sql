@@ -47,14 +47,12 @@ ALTER TABLE `robot_learning` ADD COLUMN `learning_weight` DECIMAL(3,2) DEFAULT 1
 -- 添加适应次数字段
 ALTER TABLE `robot_learning` ADD COLUMN `adaptation_count` INT(11) DEFAULT 0 COMMENT '适应次数';
 
--- 添加成功次数字段
-ALTER TABLE `robot_learning` ADD COLUMN `success_count` INT(11) DEFAULT 0 COMMENT '成功次数';
+
 
 -- 添加失败次数字段
 ALTER TABLE `robot_learning` ADD COLUMN `failure_count` INT(11) DEFAULT 0 COMMENT '失败次数';
 
--- 添加更新时间字段
-ALTER TABLE `robot_learning` ADD COLUMN `updated_at` DATETIME DEFAULT NULL COMMENT '更新时间';
+
 
 -- 3. 添加索引
 
