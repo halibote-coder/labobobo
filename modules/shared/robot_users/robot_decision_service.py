@@ -7,12 +7,21 @@ import random
 from datetime import datetime, timedelta
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotDecisionService:
     """机器人决策服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
         
         # 决策权重
         self.decision_weights = {
@@ -201,14 +210,12 @@ class RobotDecisionService:
         }
     
     def _get_memory_factor(self, robot_id):
-        """获取记忆因素"""
+        """获取记忆因素（使用统一的robot_learning表）"""
         # 获取最近的发帖记忆
-        recent_posts = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'post'
-            ORDER BY created_at DESC 
-            LIMIT 5''',
-            (robot_id,)
+        recent_posts = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='post',
+            limit=5
         )
         
         if not recent_posts:

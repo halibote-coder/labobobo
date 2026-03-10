@@ -8,12 +8,21 @@ import random
 from datetime import datetime, timedelta
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotLearningAdaptationService:
     """机器人学习适应服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
         
         # 学习类型
         self.learning_types = {
@@ -103,17 +112,17 @@ class RobotLearningAdaptationService:
         }
     
     def record_learning_experience(self, robot_id, experience_data):
-        """记录学习经验"""
-        experience_record = {
-            'robot_id': robot_id,
-            'memory_type': 'learning_experience',
-            'content': json.dumps(experience_data, ensure_ascii=False),
-            'emotion': experience_data.get('emotion', 'neutral'),
-            'importance': experience_data.get('importance', 7),
-            'created_at': datetime.now()
-        }
+        """记录学习经验（使用统一的robot_learning表）"""
+        experience_content = json.dumps(experience_data, ensure_ascii=False)
         
-        memory_id = self.db.insert('robot_memory', experience_record)
+        memory_id = self.learning_service.add_learning(
+            robot_id=robot_id,
+            learning_type='learning_experience',
+            content=experience_content,
+            source_type='adaptation',
+            emotion=experience_data.get('emotion', 'neutral'),
+            importance=experience_data.get('importance', 7)
+        )
         
         # 更新学习指标
         self._update_learning_metrics(robot_id, experience_data)
@@ -126,14 +135,12 @@ class RobotLearningAdaptationService:
         pass
     
     def analyze_learning_patterns(self, robot_id):
-        """分析学习模式"""
+        """分析学习模式（使用统一的robot_learning表）"""
         # 获取学习经验记录
-        learning_records = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'learning_experience'
-            ORDER BY created_at DESC 
-            LIMIT 50''',
-            (robot_id,)
+        learning_records = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='learning_experience',
+            limit=50
         )
         
         if not learning_records:
@@ -459,14 +466,12 @@ class RobotLearningAdaptationService:
         })
     
     def get_learning_progress(self, robot_id):
-        """获取学习进度"""
+        """获取学习进度（使用统一的robot_learning表）"""
         # 获取学习经验记录
-        learning_records = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'learning_experience'
-            ORDER BY created_at DESC 
-            LIMIT 100''',
-            (robot_id,)
+        learning_records = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='learning_experience',
+            limit=100
         )
         
         if not learning_records:

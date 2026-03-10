@@ -8,12 +8,21 @@ import random
 from datetime import datetime, timedelta
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotEmotionService:
     """机器人情感深度服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
         
         # 情感维度定义
         self.emotion_dimensions = {
@@ -113,12 +122,10 @@ class RobotEmotionService:
         }
         
         # 获取最近的情感变化
-        recent_emotions = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'emotion'
-            ORDER BY created_at DESC 
-            LIMIT 10''',
-            (robot_id,)
+        recent_emotions = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='emotion',
+            limit=10
         )
         
         if recent_emotions:
@@ -276,17 +283,17 @@ class RobotEmotionService:
         return 'moderate'
     
     def _record_emotion_change(self, robot_id, old_state, new_state):
-        """记录情感变化"""
-        change_record = {
-            'robot_id': robot_id,
-            'memory_type': 'emotion',
-            'content': f"情感从{old_state['primary_emotion']}变为{new_state['primary_emotion']}，触发事件：{new_state['trigger']}",
-            'emotion': new_state['primary_emotion'],
-            'importance': 6,
-            'created_at': datetime.now()
-        }
+        """记录情感变化（使用统一的robot_learning表）"""
+        change_content = f"情感从{old_state['primary_emotion']}变为{new_state['primary_emotion']}，触发事件：{new_state['trigger']}"
         
-        self.db.insert('robot_memory', change_record)
+        self.learning_service.add_learning(
+            robot_id=robot_id,
+            learning_type='emotion',
+            content=change_content,
+            source_type='emotion_service',
+            emotion=new_state['primary_emotion'],
+            importance=6
+        )
     
     def get_emotional_expression(self, robot_id, context_type='post'):
         """获取情感表达建议"""
@@ -404,27 +411,29 @@ class RobotEmotionService:
         return random.random() < probability
     
     def get_emotional_summary(self, robot_id, days=7):
-        """获取情感总结"""
-        end_date = datetime.now()
-        start_date = end_date - timedelta(days=days)
-        
-        emotions = self.db.query(
-            '''SELECT emotion, COUNT(*) as count 
-            FROM robot_memory 
-            WHERE robot_id = %s 
-            AND memory_type = 'emotion'
-            AND created_at >= %s
-            GROUP BY emotion 
-            ORDER BY count DESC''',
-            (robot_id, start_date)
+        """获取情感总结（使用统一的robot_learning表）"""
+        # 获取最近的学习记录
+        emotions = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='emotion',
+            limit=100
         )
+        
+        # 统计情感分布
+        emotion_counts = {}
+        for emotion_record in emotions:
+            emotion = emotion_record.get('emotion', 'neutral')
+            emotion_counts[emotion] = emotion_counts.get(emotion, 0) + 1
+        
+        # 排序
+        sorted_emotions = sorted(emotion_counts.items(), key=lambda x: x[1], reverse=True)
         
         summary = {
             'period_days': days,
-            'total_emotions': len(emotions),
-            'dominant_emotion': emotions[0]['emotion'] if emotions else 'neutral',
-            'emotion_distribution': {e['emotion']: e['count'] for e in emotions},
-            'emotional_stability': self._calculate_emotional_stability(emotions)
+            'total_emotions': len(sorted_emotions),
+            'dominant_emotion': sorted_emotions[0][0] if sorted_emotions else 'neutral',
+            'emotion_distribution': {e[0]: e[1] for e in sorted_emotions},
+            'emotional_stability': self._calculate_emotional_stability(sorted_emotions)
         }
         
         return summary

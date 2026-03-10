@@ -1,6 +1,7 @@
 """
 机器人用户数据模型
 """
+import datetime
 from config.database import BaseMySql
 
 
@@ -55,7 +56,7 @@ class RobotUsersModel:
         """更新最后点赞时间"""
         return self.db.update(
             'robot_users_config',
-            {'last_like_time': None},
+            {'last_like_time': datetime.datetime.now()},
             where='robot_id = %s',
             where_params=(robot_id,)
         )

@@ -8,54 +8,37 @@ import random
 import datetime
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotEvolutionService:
     """机器人进化服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
     
     def add_memory(self, robot_id, memory_type, content, target_id=None, emotion='neutral', importance=5):
-        """添加记忆"""
-        memory_data = {
-            'robot_id': robot_id,
-            'memory_type': memory_type,
-            'target_id': target_id,
-            'content': content,
-            'emotion': emotion,
-            'importance': importance,
-            'created_at': datetime.datetime.now()
-        }
-        
-        return self.db.insert('robot_memory', memory_data)
+        """添加记忆（使用统一的robot_learning表）"""
+        return self.learning_service.add_learning(
+            robot_id=robot_id,
+            learning_type=memory_type,
+            content=content,
+            source_type='evolution',
+            target_id=target_id,
+            emotion=emotion,
+            importance=importance
+        )
     
     def recall_memories(self, robot_id, memory_type=None, limit=10):
-        """回忆记忆"""
-        where_clause = 'robot_id = %s'
-        where_params = [robot_id]
-        
-        if memory_type:
-            where_clause += ' AND memory_type = %s'
-            where_params.append(memory_type)
-        
-        memories = self.db.query(
-            f'SELECT * FROM robot_memory WHERE {where_clause} ORDER BY importance DESC, created_at DESC LIMIT %s',
-            where_params + [limit]
-        )
-        
-        # 更新回忆次数
-        for memory in memories:
-            self.db.update(
-                'robot_memory',
-                {
-                    'recall_count': memory['recall_count'] + 1,
-                    'last_recalled': datetime.datetime.now()
-                },
-                where='id = %s',
-                where_params=(memory['id'],)
-            )
-        
-        return memories
+        """回忆记忆（使用统一的robot_learning表）"""
+        return self.learning_service.recall_learnings(robot_id, learning_type=memory_type, limit=limit)
     
     def build_relationship(self, robot_id, target_user_id, relationship_type='friend'):
         """建立关系"""
@@ -262,20 +245,12 @@ class RobotEvolutionService:
         return relationships
     
     def get_top_memories(self, robot_id, memory_type=None, limit=5):
-        """获取最重要的记忆"""
-        where_clause = 'robot_id = %s'
-        where_params = [robot_id]
-        
-        if memory_type:
-            where_clause += ' AND memory_type = %s'
-            where_params.append(memory_type)
-        
-        memories = self.db.query(
-            f'SELECT * FROM robot_memory WHERE {where_clause} ORDER BY importance DESC, recall_count DESC LIMIT %s',
-            where_params + [limit]
+        """获取最重要的记忆（使用统一的robot_learning表）"""
+        return self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type=memory_type,
+            limit=limit
         )
-        
-        return memories
     
     def reflect_on_day(self, robot_id):
         """反思一天的经历"""

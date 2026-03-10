@@ -9,6 +9,14 @@ from datetime import datetime, timedelta
 from config.database import BaseMySql
 from modules.shared.robot_users.robot_users_models import RobotUsersModel
 
+try:
+    from modules.shared.robot_users.deepseek_cache_service import DeepSeekCacheService, RobotDeepLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from modules.shared.robot_users.deepseek_cache_service import DeepSeekCacheService, RobotDeepLearningService
+
 
 class IndustryExpertService:
     """行业专家服务类"""
@@ -16,6 +24,8 @@ class IndustryExpertService:
     def __init__(self):
         self.robot_users_model = RobotUsersModel()
         self.db = BaseMySql()
+        self.cache_service = DeepSeekCacheService()
+        self.deep_learning_service = RobotDeepLearningService()
 
     def format_response(self, data=None, message='success', has_more=False):
         """格式化响应"""
@@ -162,7 +172,7 @@ class IndustryExpertService:
 
 资讯要真实可信，符合当前行业发展趋势。"""
             
-            result = self._call_deepseek_api(prompt, api_key, expert_config)
+            result = self._call_deepseek_api(prompt, api_key, expert_config, context_type='news_fetch')
             
             if result['success']:
                 try:
@@ -275,7 +285,7 @@ class IndustryExpertService:
 
 分析要专业、深入、有见地，体现专家水平。"""
             
-            result = self._call_deepseek_api(prompt, api_key, expert_config)
+            result = self._call_deepseek_api(prompt, api_key, expert_config, context_type='news_analysis')
             
             if result['success']:
                 try:
@@ -424,8 +434,21 @@ class IndustryExpertService:
                 'error': f'创建动态失败: {str(e)}'
             }
 
-    def _call_deepseek_api(self, prompt, api_key, robot_config=None):
-        """调用DeepSeek API"""
+    def _call_deepseek_api(self, prompt, api_key, robot_config=None, context_type='general'):
+        """调用DeepSeek API（带缓存）"""
+        robot_id = robot_config.get('robot_id') if robot_config else None
+        
+        # 检查缓存
+        cached_response = self.cache_service.get_cached_response(
+            request_type=context_type,
+            request_content=prompt,
+            robot_id=robot_id,
+            context_type=context_type
+        )
+        
+        if cached_response:
+            return cached_response
+        
         try:
             api_url = 'https://api.deepseek.com/v1/chat/completions'
             
@@ -494,9 +517,30 @@ class IndustryExpertService:
                 result = response.json()
                 content = result['choices'][0]['message']['content'].strip()
                 
+                # 缓存成功的响应
+                self.cache_service.cache_response(
+                    request_type=context_type,
+                    request_content=prompt,
+                    response_content=content,
+                    robot_id=robot_id,
+                    context_type=context_type
+                )
+                
+                # 如果是分析内容，添加到深度学习表
+                if context_type in ['news_analysis', 'expert_insight']:
+                    self.deep_learning_service.add_deep_content(
+                        robot_id=robot_id,
+                        content_type='insight',
+                        content=content,
+                        source_type='deepseek_api',
+                        emotion='neutral',
+                        importance=random.randint(7, 10)
+                    )
+                
                 return {
                     'success': True,
-                    'content': content
+                    'content': content,
+                    'source': 'deepseek_api'
                 }
             else:
                 return {

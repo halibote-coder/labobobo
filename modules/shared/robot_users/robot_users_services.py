@@ -20,6 +20,14 @@ from modules.shared.robot_users.robot_context_understanding import RobotContextU
 from modules.shared.robot_users.robot_learning_adaptation import RobotLearningAdaptationService
 from modules.shared.robot_users.industry_expert_service import IndustryExpertService
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotUsersService:
     """机器人用户业务逻辑服务"""
@@ -39,6 +47,7 @@ class RobotUsersService:
         self.awareness_service = RobotSelfAwarenessService()
         self.context_service = RobotContextUnderstandingService()
         self.learning_service = RobotLearningAdaptationService()
+        self.robot_learning_service = RobotLearningService()
         self.industry_expert_service = IndustryExpertService()
         
         self.professions = {
@@ -289,16 +298,14 @@ class RobotUsersService:
                 print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建进化数据时出错: {str(e)}")
             
             try:
-                initial_memory = {
-                    'robot_id': user_id,
-                    'memory_type': 'post',
-                    'content': f'我是{first_name}，一个{profession_name}，刚刚加入这个平台，很高兴认识大家！',
-                    'emotion': 'happy',
-                    'importance': 8,
-                    'created_at': datetime.datetime.now()
-                }
-                
-                memory_id = self.db.insert('robot_memory', initial_memory)
+                memory_id = self.robot_learning_service.add_learning(
+                    robot_id=user_id,
+                    learning_type='post',
+                    content=f'我是{first_name}，一个{profession_name}，刚刚加入这个平台，很高兴认识大家！',
+                    source_type='initialization',
+                    emotion='happy',
+                    importance=8
+                )
                 
                 if memory_id:
                     print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始记忆 (ID: {memory_id})")
@@ -308,23 +315,23 @@ class RobotUsersService:
                 print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始记忆时出错: {str(e)}")
             
             try:
-                initial_learning = {
-                    'robot_id': user_id,
-                    'memory_type': 'learning_experience',
-                    'content': json.dumps({
-                        'action': 'join_platform',
-                        'result': 'success',
-                        'content': f'加入平台，开始探索',
-                        'emotion': 'happy',
-                        'learning_type': 'exploration',
-                        'importance': 7
-                    }, ensure_ascii=False),
+                learning_content = json.dumps({
+                    'action': 'join_platform',
+                    'result': 'success',
+                    'content': f'加入平台，开始探索',
                     'emotion': 'happy',
-                    'importance': 7,
-                    'created_at': datetime.datetime.now()
-                }
+                    'learning_type': 'exploration',
+                    'importance': 7
+                }, ensure_ascii=False)
                 
-                learning_id = self.db.insert('robot_memory', initial_learning)
+                learning_id = self.robot_learning_service.add_learning(
+                    robot_id=user_id,
+                    learning_type='learning_experience',
+                    content=learning_content,
+                    source_type='initialization',
+                    emotion='happy',
+                    importance=7
+                )
                 
                 if learning_id:
                     print(f"[机器人创建] 成功为机器人 {username} (ID: {user_id}) 创建初始学习记录 (ID: {learning_id})")
@@ -419,7 +426,7 @@ class RobotUsersService:
             
             if not generation_result['success']:
                 self.robot_users_model.log_activity(
-                    robot_config['id'],
+                    robot_config['robot_id'],
                     'post',
                     content='',
                     status='failed',
@@ -450,7 +457,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'post',
                 target_id=mood_id,
                 content=generation_result['content'],
@@ -488,6 +495,12 @@ class RobotUsersService:
                 if evolution_result and evolution_result.get('evolved'):
                     print(f"[机器人进化] 机器人 {robot_config['robot_name']} 进化到等级 {evolution_result['new_level']}，阶段 {evolution_result['new_stage']}")
             
+            try:
+                ai_service.learn_from_content(robot_config['robot_id'], generation_result['content'])
+                print(f"[AI机器人] 从发布的内容中学习")
+            except Exception as e:
+                print(f"[AI机器人] 学习失败: {e}")
+            
             self.learning_service.record_learning_experience(
                 robot_config['robot_id'],
                 {
@@ -511,7 +524,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'post',
                 content='',
                 status='failed',
@@ -569,7 +582,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'like',
                 target_id=mood_id,
                 status='success'
@@ -618,7 +631,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'like',
                 target_id=mood_id,
                 status='failed',
@@ -664,7 +677,7 @@ class RobotUsersService:
             
             if not comment_result['success']:
                 self.robot_users_model.log_activity(
-                    robot_config['id'],
+                    robot_config['robot_id'],
                     'comment',
                     target_id=mood_id,
                     content='',
@@ -691,7 +704,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'comment',
                 target_id=mood_id,
                 content=content,
@@ -755,7 +768,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'comment',
                 target_id=mood_id,
                 content=content,
@@ -798,7 +811,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'follow',
                 target_id=target_user_id,
                 status='success'
@@ -810,7 +823,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'follow',
                 target_id=target_user_id,
                 status='failed',
@@ -852,7 +865,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'add_friend',
                 target_id=target_user_id,
                 status='success'
@@ -864,7 +877,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'add_friend',
                 target_id=target_user_id,
                 status='failed',
@@ -899,7 +912,7 @@ class RobotUsersService:
             )
             
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'accept_friend',
                 target_id=request['user_id'],
                 status='success'
@@ -911,7 +924,7 @@ class RobotUsersService:
             
         except Exception as e:
             self.robot_users_model.log_activity(
-                robot_config['id'],
+                robot_config['robot_id'],
                 'accept_friend',
                 target_id=request['user_id'],
                 status='failed',

@@ -24,12 +24,38 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
     from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.deepseek_cache_service import DeepSeekCacheService, RobotDeepLearningService
+    from modules.shared.robot_users.content_analysis_service import ContentAnalysisService, MemorySynthesisService, IntelligentContentGenerator
+    from modules.shared.robot_users.context_understanding_service import ContextUnderstandingService
+    from modules.shared.robot_users.learning_feedback_service import LearningFeedbackService
+    from modules.shared.robot_users.deep_content_generator import DeepContentGenerator
+    from modules.shared.robot_users.personalized_content_generator import PersonalizedContentGenerator
+except ImportError:
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from modules.shared.robot_users.deepseek_cache_service import DeepSeekCacheService, RobotDeepLearningService
+    from modules.shared.robot_users.content_analysis_service import ContentAnalysisService, MemorySynthesisService, IntelligentContentGenerator
+    from modules.shared.robot_users.context_understanding_service import ContextUnderstandingService
+    from modules.shared.robot_users.learning_feedback_service import LearningFeedbackService
+    from modules.shared.robot_users.deep_content_generator import DeepContentGenerator
+    from modules.shared.robot_users.personalized_content_generator import PersonalizedContentGenerator
+
 
 class AIRobotService:
     """AI机器人服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.cache_service = DeepSeekCacheService()
+        self.deep_learning_service = RobotDeepLearningService()
+        self.analysis_service = ContentAnalysisService()
+        self.synthesis_service = MemorySynthesisService()
+        self.intelligent_generator = IntelligentContentGenerator()
+        self.context_service = ContextUnderstandingService()
+        self.feedback_service = LearningFeedbackService()
+        self.deep_content_generator = DeepContentGenerator()
+        self.personalized_generator = PersonalizedContentGenerator()
     
     def get_robot_user(self):
         """获取AI机器人用户信息"""
@@ -78,9 +104,21 @@ class AIRobotService:
         return system_message
     
     def call_deepseek_api(self, prompt, api_key, api_url=None, max_retries=3, robot_config=None, context_type='general', additional_context=None):
-        """调用DeepSeek API生成内容（带重试机制）"""
+        """调用DeepSeek API生成内容（带重试机制和缓存）"""
         if not api_url:
             api_url = 'https://api.deepseek.com/v1/chat/completions'
+        
+        robot_id = robot_config.get('robot_id') if robot_config else None
+        
+        cached_response = self.cache_service.get_cached_response(
+            request_type=context_type,
+            request_content=prompt,
+            robot_id=robot_id,
+            context_type=context_type
+        )
+        
+        if cached_response:
+            return cached_response
         
         headers = {
             'Content-Type': 'application/json',
@@ -123,10 +161,32 @@ class AIRobotService:
                     
                     print(f"[DeepSeek API] ✓ 调用成功，生成长度: {len(content)}字符")
                     
+                    # 缓存成功的响应
+                    self.cache_service.cache_response(
+                        request_type=context_type,
+                        request_content=prompt,
+                        response_content=content,
+                        robot_id=robot_id,
+                        context_type=context_type
+                    )
+                    
+                    # 如果是深度内容类型，添加到深度学习表
+                    if context_type in ['life_insight', 'post', 'philosophy', 'wisdom']:
+                        emotion = self._extract_emotion_from_content(content)
+                        self.deep_learning_service.add_deep_content(
+                            robot_id=robot_id,
+                            content_type=context_type,
+                            content=content,
+                            source_type='deepseek_api',
+                            emotion=emotion,
+                            importance=random.randint(6, 9)
+                        )
+                    
                     return {
                         'success': True,
                         'content': content,
-                        'api_response': result
+                        'api_response': result,
+                        'source': 'deepseek_api'
                     }
                 
                 elif response.status_code == 401:
@@ -205,33 +265,102 @@ class AIRobotService:
             'api_response': None
         }
     
-    def generate_life_insight_offline(self):
-        """离线模式：使用预定义的人生感悟"""
-        insights = [
-            "人生就像一杯茶，不会苦一辈子，但总会苦一阵子。真正的智慧在于学会在苦涩中品味甘甜。",
-            "成长就是在最柔软的地方生出最坚硬的壳。我们都在生活的磨砺中，逐渐变得坚强而温柔。",
-            "每一个不曾起舞的日子，都是对生命的辜负。珍惜当下，活出精彩，让每一天都充满意义。",
-            "生活不是等待风暴过去，而是学会在雨中跳舞。面对困难时，保持乐观的心态最重要。",
-            "真正的成熟，是经历过世故后依然保持天真。在复杂的世界里，保持简单的心。",
-            "时间是最好的老师，但遗憾的是，它杀死了所有的学生。珍惜时光，及时行动。",
-            "人生没有白走的路，每一步都算数。所有的经历都是宝贵的财富。",
-            "与其抱怨黑暗，不如点亮一盏灯。积极的态度能改变一切。",
-            "幸福不是拥有最好的一切，而是把现有的一切变成最好的。知足常乐。",
-            "梦想还是要有的，万一实现了呢？保持希望，勇敢追梦。",
-            "真正的强大，不是征服别人，而是能够控制自己。自律是成功的关键。",
-            "生活就像一面镜子，你笑它也笑，你哭它也哭。保持微笑，生活会更美好。",
-            "人生最大的遗憾不是失败，而是我本可以。勇敢尝试，不留遗憾。",
-            "简单的生活，就是最美的生活。回归本真，享受平凡中的幸福。",
-            "真正的友谊，不在于朝夕相处，而在于心灵相通。珍惜身边的每一个朋友。"
-        ]
+    def _extract_emotion_from_content(self, content):
+        """从内容中提取情感"""
+        emotion_keywords = {
+            'happy': ['开心', '快乐', '高兴', '幸福', '喜悦', '兴奋', '愉快', '满足'],
+            'sad': ['难过', '伤心', '悲伤', '痛苦', '失落', '沮丧', '忧郁'],
+            'calm': ['平静', '宁静', '安静', '平和', '淡然', '从容'],
+            'inspiring': ['激励', '鼓舞', '启发', '希望', '梦想', '坚持'],
+            'thoughtful': ['思考', '感悟', '体会', '领悟', '明白', '懂得'],
+            'grateful': ['感谢', '感激', '感恩', '珍惜', '感谢'],
+            'encouraging': ['加油', '努力', '奋斗', '坚持', '勇敢']
+        }
         
-        import random
-        content = random.choice(insights)
+        content_lower = content.lower()
+        emotion_scores = {}
         
+        for emotion, keywords in emotion_keywords.items():
+            score = sum(1 for keyword in keywords if keyword in content_lower)
+            if score > 0:
+                emotion_scores[emotion] = score
+        
+        if emotion_scores:
+            return max(emotion_scores, key=emotion_scores.get)
+        return 'neutral'
+    
+    def generate_human_post_with_learning(self, api_key, robot_config=None):
+        """使用深度学习内容生成动态（不依赖DeepSeek API，不使用预置内容）"""
+        robot_id = robot_config.get('robot_id') if robot_config else None
+        
+        if robot_config:
+            emotional_state = robot_config.get('emotional_state', 'neutral')
+            personality = robot_config.get('personality', 'friendly')
+        else:
+            emotional_state = 'neutral'
+            personality = 'friendly'
+        
+        # 从深度学习表中获取内容（只使用机器人自己学习的内容）
+        deep_content = self.deep_learning_service.get_random_deep_content(
+            robot_id=robot_id,
+            content_type='insight',
+            emotion=emotional_state
+        )
+        
+        if not deep_content:
+            deep_content = self.deep_learning_service.get_random_deep_content(
+                robot_id=robot_id,
+                content_type='philosophy'
+            )
+        
+        if deep_content:
+            # 直接使用学习内容，不使用模板
+            content = deep_content['content']
+            
+            return {
+                'success': True,
+                'content': content,
+                'source': 'deep_learning',
+                'content_type': deep_content['learning_type']
+            }
+        
+        # 如果没有深度学习内容，返回失败（不使用预置内容）
         return {
-            'success': True,
-            'content': content,
-            'source': 'offline_mode'
+            'success': False,
+            'error': '机器人还没有足够的深度学习内容，需要先积累一些经验'
+        }
+    
+    def _get_emotion_description(self, emotion):
+        """获取情感描述"""
+        emotion_descriptions = {
+            'happy': '心情不错',
+            'sad': '有点伤感',
+            'calm': '心情平静',
+            'excited': '很兴奋',
+            'anxious': '有点焦虑',
+            'angry': '有点生气',
+            'neutral': '心情还好',
+            'inspiring': '充满希望',
+            'thoughtful': '有所感悟',
+            'grateful': '心怀感激',
+            'encouraging': '想要鼓励大家'
+        }
+        return emotion_descriptions.get(emotion, '心情还好')
+    
+    def generate_life_insight_offline_with_context(self, robot_config=None):
+        """带上下文的离线人生感悟生成（不使用预置内容）"""
+        # 这个方法不再使用预置内容，直接返回失败
+        return {
+            'success': False,
+            'error': '离线模式不使用预置内容，需要机器人先积累经验'
+        }
+    
+    def generate_life_insight_offline(self):
+        """离线模式：使用预定义的人生感悟（已禁用，不使用预置内容）"""
+        # 这个方法不再使用预置内容，直接返回失败
+        return {
+            'success': False,
+            'error': '离线模式不使用预置内容，需要机器人先积累经验'
         }
 
     def generate_life_insight(self, api_key, enable_offline=True):
@@ -374,8 +503,191 @@ class AIRobotService:
             }
 
     def generate_human_post(self, api_key, robot_config=None):
-        """生成更人性化的动态（心情、天气、感想等）"""
+        """生成人类化的动态内容（完全基于个性化学习和分析）"""
+        robot_id = robot_config.get('robot_id') if robot_config else None
         
+        # 第一优先级：使用DeepSeek API生成内容
+        try:
+            # 获取最近的动态作为上下文
+            recent_posts = []
+            if robot_config:
+                recent_posts = self.get_robot_recent_posts(robot_config['robot_id'], days=7)
+            
+            # 分析上下文
+            context_analysis = self.analyze_robot_context(robot_config, api_key) if robot_config else {
+                'context_analysis': "一个友好的人，当前情绪平静。",
+                'recent_posts': recent_posts,
+                'emotional_state': 'neutral',
+                'personality': 'friendly'
+            }
+            
+            # 构建提示词
+            if robot_config:
+                try:
+                    personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+                except (json.JSONDecodeError, TypeError):
+                    personality_traits = {}
+                
+                try:
+                    interests = json.loads(robot_config.get('interests', '{}') or '{}')
+                except (json.JSONDecodeError, TypeError):
+                    interests = {}
+                
+                speaking_style = robot_config.get('speaking_style', 'casual')
+                emotional_state = robot_config.get('emotional_state', 'neutral')
+                personality = robot_config.get('personality', 'friendly')
+                profession = robot_config.get('profession', 'general')
+                
+                personality_desc = f"""你是一个{personality_traits.get('description', '友好的人')}。
+你的性格特点是：{', '.join(personality_traits.get('traits', ['友好']))}。
+你的说话风格是：{speaking_style}。
+你当前的情绪状态是：{emotional_state}。
+你的兴趣爱好包括：{', '.join(interests.get('main_interests', ['生活']))}。
+你经常使用的关键词有：{', '.join(personality_traits.get('keywords', ['生活']))}。
+
+基于你最近的表现分析：{context_analysis['context_analysis']}
+
+重要要求：
+1. 必须用大白话、口语化表达，就像平时和朋友聊天一样
+2. 不要用书面语、正式语言，要接地气
+3. 绝对不要以"今天"、"今早"、"今天早上"、"今天下午"、"今天晚上"、"刚才"、"刚刚"等时间词开头
+4. 不要经常用"突然想到"、"突然发现"、"看到"、"听到"等开头
+5. 也可以直接说事情，不用任何时间词开头
+6. 用词要简单直接，不要用复杂的词汇
+7. 句子要短，不要太长
+8. 要有生活气息，像真人说话
+
+请根据你的人格特质、当前情绪状态和最近的表现，自然地表达自己。要像真人发朋友圈一样真实自然，内容要与你之前的分享有所呼应，体现出连贯性。"""
+            else:
+                personality_desc = '''
+重要要求：
+1. 必须用大白话、口语化表达，就像平时和朋友聊天一样
+2. 不要用书面语、正式语言，要接地气
+3. 绝对不要以"今天"、"今早"、"今天早上"、"今天下午"、"今天晚上"、"刚才"、"刚刚"等时间词开头
+4. 不要经常用"突然想到"、"突然发现"、"看到"、"听到"等开头
+5. 也可以直接说事情，不用任何时间词开头
+6. 用词要简单直接，不要用复杂的词汇
+7. 句子要短，不要太长
+8. 要有生活气息，像真人说话
+
+请分享一个真实的生活状态，要自然真实，像在朋友圈分享一样。
+'''
+                profession = 'general'
+            
+            post_types = [
+                'mood',
+                'weather', 
+                'thought',
+                'life',
+                'work'
+            ]
+            
+            post_type = random.choice(post_types)
+            
+            type_prompts = {
+                'mood': f'{personality_desc}\n请分享一个真实的心情状态，比如开心、疲惫、兴奋、平静等。字数控制在50-150字之间。',
+                'weather': f'{personality_desc}\n请分享关于天气的感受，比如晴天、雨天、阴天等，结合天气说说心情或计划。字数控制在50-150字之间。',
+                'thought': f'{personality_desc}\n请分享一个生活感悟或思考，不要太说教，要自然真实，像和朋友聊天一样。字数控制在80-200字之间。',
+                'life': f'{personality_desc}\n请分享一个生活小片段或日常，比如吃饭、散步、看电影等，要真实有趣。字数控制在80-200字之间。',
+                'work': f'{personality_desc}\n请分享一个工作相关的小事或感想，不要太正式，要自然真实。你是一名{profession}，字数控制在80-200字之间。'
+            }
+            
+            base_prompt = type_prompts.get(post_type, type_prompts['life'])
+            
+            # 使用智能增强的上下文
+            additional_context = {
+                'post_type': post_type,
+                'recent_posts': context_analysis.get('recent_posts', []) if robot_config else []
+            }
+            
+            result = self.call_deepseek_api(
+                base_prompt, 
+                api_key, 
+                robot_config=robot_config,
+                context_type='post',
+                additional_context=additional_context
+            )
+            
+            if result['success']:
+                print(f"[AI机器人] 使用DeepSeek API生成动态（第一优先级）")
+                return {
+                    'success': True,
+                    'content': result['content'],
+                    'source': result.get('source', 'deepseek_api'),
+                    'post_type': post_type
+                }
+            else:
+                print(f"[AI机器人] DeepSeek API调用失败，尝试其他方法: {result['error']}")
+        except Exception as e:
+            print(f"[AI机器人] DeepSeek API调用异常，尝试其他方法: {e}")
+        
+        # 第二优先级：使用个性化内容生成器（完全基于每个机器人独特的记忆和特征）
+        if robot_id:
+            try:
+                personalized_result = self.personalized_generator.generate_personalized_content(robot_id, robot_config)
+                
+                if personalized_result['success']:
+                    print(f"[AI机器人] 使用个性化生成器生成动态")
+                    return personalized_result
+                else:
+                    print(f"[AI机器人] 个性化生成失败: {personalized_result.get('error', '未知错误')}")
+            except Exception as e:
+                print(f"[AI机器人] 个性化生成异常: {e}")
+        
+        # 第三优先级：使用深度内容生成器（完全基于自主学习和分析）
+        if robot_id:
+            try:
+                deep_result = self.deep_content_generator.generate_deep_content(robot_id, robot_config)
+                
+                if deep_result['success']:
+                    print(f"[AI机器人] 使用深度自主学习生成动态")
+                    return deep_result
+                else:
+                    print(f"[AI机器人] 深度自主学习生成失败: {deep_result.get('error', '未知错误')}")
+            except Exception as e:
+                print(f"[AI机器人] 深度自主学习生成异常: {e}")
+        
+        # 第四优先级：使用上下文理解生成
+        if robot_id:
+            try:
+                context = self.context_service.understand_context(robot_id)
+                context_result = self.context_service.generate_context_aware_content(robot_id, context)
+                
+                if context_result['success']:
+                    print(f"[AI机器人] 使用上下文理解生成动态")
+                    return context_result
+            except Exception as e:
+                print(f"[AI机器人] 上下文理解生成失败: {e}")
+        
+        # 第五优先级：使用智能分析和综合生成
+        if robot_id:
+            try:
+                intelligent_result = self.intelligent_generator.generate_based_on_analysis(
+                    robot_id, api_key, robot_config
+                )
+                
+                if intelligent_result['success'] and intelligent_result['source'] == 'intelligent_analysis':
+                    print(f"[AI机器人] 使用智能分析生成动态")
+                    return intelligent_result
+            except Exception as e:
+                print(f"[AI机器人] 智能分析生成失败: {e}")
+        
+        # 第六优先级：使用深度学习内容生成（从记忆中提取）
+        learning_result = self.generate_human_post_with_learning(api_key, robot_config)
+        
+        if learning_result['success'] and learning_result['source'] == 'deep_learning':
+            print(f"[AI机器人] 使用深度学习内容生成动态")
+            return learning_result
+        
+        # 如果所有方法都失败，返回默认内容
+        return {
+            'success': True,
+            'content': '今天过得还不错，有些小收获。',
+            'source': 'default'
+        }
+    
+    def generate_humanized_post(self, api_key, robot_config=None):
+        """生成更人性化的动态（心情、天气、感想等）"""
         if robot_config:
             context_analysis = self.analyze_robot_context(robot_config, api_key)
             
@@ -1057,24 +1369,33 @@ class AIRobotService:
             return post_result
     
     def generate_insightful_comment(self, api_key, post_content, robot_config=None, context_analysis=None):
-        """生成有见解的评论（基于DeepSeek）"""
+        """生成有见解的评论（优先使用DeepSeek API，失败后基于自主学习和分析）"""
+        
+        robot_id = robot_config.get('robot_id') if robot_config else None
+        
+        # 第一优先级：使用DeepSeek API生成评论
+        try:
+            if robot_config:
+                personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
+            else:
+                personality_traits = {}
+        except (json.JSONDecodeError, TypeError):
+            personality_traits = {}
+        
+        try:
+            if robot_config:
+                interests = json.loads(robot_config.get('interests', '{}') or '{}')
+            else:
+                interests = {}
+        except (json.JSONDecodeError, TypeError):
+            interests = {}
+        
+        speaking_style = robot_config.get('speaking_style', 'casual') if robot_config else 'casual'
+        emotional_state = robot_config.get('emotional_state', 'neutral') if robot_config else 'neutral'
+        personality = robot_config.get('personality', 'friendly') if robot_config else 'friendly'
+        profession = robot_config.get('profession', 'general') if robot_config else 'general'
         
         if robot_config:
-            try:
-                personality_traits = json.loads(robot_config.get('personality_traits', '{}') or '{}')
-            except (json.JSONDecodeError, TypeError):
-                personality_traits = {}
-            
-            try:
-                interests = json.loads(robot_config.get('interests', '{}') or '{}')
-            except (json.JSONDecodeError, TypeError):
-                interests = {}
-            
-            speaking_style = robot_config.get('speaking_style', 'casual')
-            emotional_state = robot_config.get('emotional_state', 'neutral')
-            personality = robot_config.get('personality', 'friendly')
-            profession = robot_config.get('profession', 'general')
-            
             personality_desc = f"""
 你是一个{personality_traits.get('description', '友好的人')}。
 你的性格特点是：{', '.join(personality_traits.get('traits', ['友好']))}。
@@ -1123,14 +1444,53 @@ class AIRobotService:
         )
         
         if result['success']:
+            print(f"[AI机器人] 使用DeepSeek API生成评论成功")
             return {
                 'success': True,
                 'content': result['content'],
                 'source': 'deepseek_api'
             }
         else:
-            print(f"[AI机器人] DeepSeek API调用失败: {result['error']}")
+            print(f"[AI机器人] DeepSeek API调用失败: {result.get('error')}")
             
+            # 第二优先级：使用深度内容生成器（完全基于自主学习和分析）
+            if robot_id:
+                try:
+                    deep_comment_result = self.deep_content_generator.generate_comment_based_on_learning(
+                        robot_id, post_content, robot_config
+                    )
+                    
+                    if deep_comment_result['success']:
+                        print(f"[AI机器人] DeepSeek失败，使用深度自主学习生成评论")
+                        return deep_comment_result
+                    else:
+                        print(f"[AI机器人] 深度自主学习生成评论失败: {deep_comment_result.get('error', '未知错误')}")
+                except Exception as e:
+                    print(f"[AI机器人] 深度自主学习生成评论异常: {e}")
+            
+            # 第三优先级：从深度学习内容中获取评论
+            if robot_config:
+                emotional_state = robot_config.get('emotional_state', 'neutral')
+                
+                # 尝试获取相关的深度学习内容
+                deep_content = self.deep_learning_service.get_random_deep_content(
+                    robot_id=robot_id,
+                    content_type='insight',
+                    emotion=emotional_state
+                )
+                
+                if deep_content:
+                    # 直接使用学习内容，不使用模板
+                    comment = deep_content['content'][:100]
+                    
+                    print(f"[AI机器人] DeepSeek失败，使用深度学习内容生成评论")
+                    return {
+                        'success': True,
+                        'content': comment,
+                        'source': 'deep_learning'
+                    }
+            
+            # 第四优先级：使用离线评论（最后备选）
             offline_comments = [
                 "说出了我的心声，完全赞同！",
                 "这个观点很有意思，让我想到了很多。",
@@ -1154,6 +1514,7 @@ class AIRobotService:
             ]
             
             offline_comment = random.choice(offline_comments)
+            print(f"[AI机器人] DeepSeek失败，使用离线评论")
             return {
                 'success': True,
                 'content': offline_comment,
@@ -1201,3 +1562,60 @@ happy（开心）、sad（悲伤）、excited（兴奋）、calm（平静）、t
             except Exception as e2:
                 print(f"[AI机器人] 打印异常信息失败: {str(e2)}")
             return 'neutral'
+    
+    def extract_key_points_from_content(self, content, max_points=5):
+        """从内容中提炼关键点"""
+        return self.analysis_service.extract_key_points(content, max_points)
+    
+    def summarize_content(self, content, max_length=100):
+        """概括内容，生成简短摘要"""
+        return self.analysis_service.summarize_content(content, max_length)
+    
+    def extract_themes_from_content(self, content):
+        """从内容中提取主题"""
+        return self.analysis_service.extract_themes(content)
+    
+    def analyze_content_emotion(self, content):
+        """分析内容的情感倾向"""
+        return self.analysis_service.analyze_emotion(content)
+    
+    def extract_insights_from_content(self, content):
+        """从内容中提取见解和智慧"""
+        return self.analysis_service.extract_insights(content)
+    
+    def synthesize_robot_memories(self, robot_id, memory_type=None, days=7, limit=10):
+        """综合机器人的记忆，提取共性"""
+        return self.synthesis_service.synthesize_memories(robot_id, memory_type, days, limit)
+    
+    def generate_intelligent_content(self, robot_id, api_key=None, robot_config=None):
+        """基于分析和综合生成智能内容"""
+        return self.intelligent_generator.generate_based_on_analysis(robot_id, api_key, robot_config)
+    
+    def understand_robot_context(self, robot_id):
+        """理解机器人的当前上下文"""
+        return self.context_service.understand_context(robot_id)
+    
+    def generate_context_aware_content(self, robot_id):
+        """基于上下文生成内容"""
+        context = self.context_service.understand_context(robot_id)
+        return self.context_service.generate_context_aware_content(robot_id, context)
+    
+    def learn_from_content(self, robot_id, content):
+        """从内容中提取学习点并存储"""
+        return self.intelligent_generator.extract_and_learn(robot_id, content)
+    
+    def analyze_post_performance(self, robot_id, days=7):
+        """分析动态的表现"""
+        return self.feedback_service.analyze_post_performance(robot_id, days)
+    
+    def learn_from_feedback(self, robot_id):
+        """从反馈中学习"""
+        return self.feedback_service.learn_from_feedback(robot_id)
+    
+    def adapt_content_strategy(self, robot_id):
+        """根据学习结果调整内容策略"""
+        return self.feedback_service.adapt_content_strategy(robot_id)
+    
+    def get_learning_progress(self, robot_id):
+        """获取学习进度"""
+        return self.feedback_service.get_learning_progress(robot_id)

@@ -8,12 +8,21 @@ import random
 from datetime import datetime, timedelta
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotSelfAwarenessService:
     """机器人自我认知服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
         
         # 自我认知维度
         self.self_awareness_dimensions = {
@@ -74,14 +83,12 @@ class RobotSelfAwarenessService:
         }
     
     def get_self_awareness_profile(self, robot_id):
-        """获取自我认知档案"""
+        """获取自我认知档案（使用统一的robot_learning表）"""
         # 从数据库获取自我认知记录
-        awareness_records = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'self_reflection'
-            ORDER BY created_at DESC 
-            LIMIT 20''',
-            (robot_id,)
+        awareness_records = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='self_reflection',
+            limit=20
         )
         
         if not awareness_records:
@@ -332,17 +339,15 @@ class RobotSelfAwarenessService:
         return [v[0] for v in sorted_values]
     
     def record_self_reflection(self, robot_id, reflection_content, reflection_type='daily'):
-        """记录自我反思"""
-        reflection_record = {
-            'robot_id': robot_id,
-            'memory_type': 'self_reflection',
-            'content': reflection_content,
-            'emotion': 'neutral',
-            'importance': 8,
-            'created_at': datetime.now()
-        }
-        
-        memory_id = self.db.insert('robot_memory', reflection_record)
+        """记录自我反思（使用统一的robot_learning表）"""
+        memory_id = self.learning_service.add_learning(
+            robot_id=robot_id,
+            learning_type='self_reflection',
+            content=reflection_content,
+            source_type='self_awareness',
+            emotion='neutral',
+            importance=8
+        )
         
         # 更新自我认知
         self._update_self_awareness(robot_id, reflection_type)
@@ -436,28 +441,26 @@ class RobotSelfAwarenessService:
         return prompt
     
     def set_personal_goals(self, robot_id, goals):
-        """设定个人目标"""
-        goals_record = {
-            'robot_id': robot_id,
-            'memory_type': 'personal_goal',
-            'content': json.dumps(goals, ensure_ascii=False),
-            'emotion': 'neutral',
-            'importance': 9,
-            'created_at': datetime.now()
-        }
+        """设定个人目标（使用统一的robot_learning表）"""
+        goals_content = json.dumps(goals, ensure_ascii=False)
         
-        memory_id = self.db.insert('robot_memory', goals_record)
+        memory_id = self.learning_service.add_learning(
+            robot_id=robot_id,
+            learning_type='personal_goal',
+            content=goals_content,
+            source_type='self_awareness',
+            emotion='neutral',
+            importance=9
+        )
         
         return memory_id
     
     def get_personal_goals(self, robot_id):
-        """获取个人目标"""
-        goals_records = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s AND memory_type = 'personal_goal'
-            ORDER BY created_at DESC 
-            LIMIT 10''',
-            (robot_id,)
+        """获取个人目标（使用统一的robot_learning表）"""
+        goals_records = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='personal_goal',
+            limit=10
         )
         
         goals = []
@@ -475,13 +478,20 @@ class RobotSelfAwarenessService:
         return goals
     
     def evaluate_goal_progress(self, robot_id, goal_id):
-        """评估目标进度"""
-        # 获取目标记录
-        goal_record = self.db.select_one(
-            'robot_memory',
-            where='id = %s',
-            where_params=(goal_id,)
+        """评估目标进度（使用统一的robot_learning表）"""
+        # 获取所有目标记录
+        goals_records = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            learning_type='personal_goal',
+            limit=100
         )
+        
+        # 查找指定的目标
+        goal_record = None
+        for record in goals_records:
+            if record.get('id') == goal_id:
+                goal_record = record
+                break
         
         if not goal_record:
             return None

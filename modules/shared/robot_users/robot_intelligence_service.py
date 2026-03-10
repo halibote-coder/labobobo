@@ -8,27 +8,33 @@ import random
 from datetime import datetime, timedelta
 from config.database import BaseMySql
 
+try:
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+except ImportError:
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    from modules.shared.robot_users.robot_learning_service import RobotLearningService
+
 
 class RobotIntelligenceService:
     """机器人智能增强服务类"""
     
     def __init__(self):
         self.db = BaseMySql()
+        self.learning_service = RobotLearningService()
     
     def get_relevant_memories(self, robot_id, context, limit=5):
-        """获取与当前上下文相关的记忆"""
+        """获取与当前上下文相关的记忆（使用统一的robot_learning表）"""
         # 简单的关键词匹配
         keywords = self._extract_keywords(context)
         
         if not keywords:
             return []
         
-        memories = self.db.query(
-            '''SELECT * FROM robot_memory 
-            WHERE robot_id = %s 
-            ORDER BY importance DESC, recall_count DESC 
-            LIMIT %s''',
-            (robot_id, limit * 3)
+        memories = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            limit=limit * 3
         )
         
         # 过滤相关记忆
@@ -102,21 +108,24 @@ class RobotIntelligenceService:
         return interactions
     
     def analyze_emotional_context(self, robot_id):
-        """分析机器人的情绪上下文"""
-        # 获取最近的记忆
-        recent_memories = self.db.query(
-            '''SELECT emotion, COUNT(*) as count 
-            FROM robot_memory 
-            WHERE robot_id = %s 
-            AND created_at >= %s
-            GROUP BY emotion 
-            ORDER BY count DESC 
-            LIMIT 5''',
-            (robot_id, datetime.now() - timedelta(days=7))
+        """分析机器人的情绪上下文（使用统一的robot_learning表）"""
+        # 获取最近的学习记录
+        recent_memories = self.learning_service.get_learnings(
+            robot_id=robot_id,
+            limit=100
         )
         
+        # 统计情绪分布
+        emotion_counts = {}
+        for memory in recent_memories:
+            emotion = memory.get('emotion', 'neutral')
+            emotion_counts[emotion] = emotion_counts.get(emotion, 0) + 1
+        
+        # 排序
+        sorted_emotions = sorted(emotion_counts.items(), key=lambda x: x[1], reverse=True)
+        
         emotional_context = {
-            'dominant_emotions': [m['emotion'] for m in recent_memories],
+            'dominant_emotions': [e[0] for e in sorted_emotions[:5]],
             'recent_activities': len(recent_memories)
         }
         
