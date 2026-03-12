@@ -145,8 +145,8 @@ class RobotDeepLearningService:
         )
     
     def get_random_deep_content(self, robot_id, content_type=None, emotion=None):
-        """随机获取一条深度学习内容"""
-        return self.learning_service.get_random_learning(
+        """随机获取一条深度学习内容（排除自我反思类型）"""
+        return self.learning_service.get_random_learning_for_post(
             robot_id=robot_id,
             learning_type=content_type,
             emotion=emotion

@@ -341,6 +341,57 @@
             font-size: 48px;
             margin-bottom: 10px;
         }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .pagination button {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .pagination button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .pagination-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .page-size-select {
+            padding: 8px 12px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #667eea;
+            background: white;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -399,9 +450,6 @@
             <button class="btn btn-primary" onclick="createRobots()">
                 <i class="fas fa-plus"></i> 创建机器人
             </button>
-            <button class="btn btn-success" onclick="createSpecificRobots()">
-                <i class="fas fa-user-plus"></i> 创建特定机器人
-            </button>
             <button class="btn btn-success" onclick="startScheduler()">
                 <i class="fas fa-play"></i> 启动调度器
             </button>
@@ -419,6 +467,19 @@
         <div id="robotsList">
             <div class="loading"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
         </div>
+        <div class="pagination" id="pagination" style="display: none;">
+            <button onclick="goToPage(1)" id="firstPageBtn">首页</button>
+            <button onclick="goToPage(currentPage - 1)" id="prevPageBtn">上一页</button>
+            <span class="pagination-info" id="pageInfo"></span>
+            <button onclick="goToPage(currentPage + 1)" id="nextPageBtn">下一页</button>
+            <button onclick="goToPage(totalPages)" id="lastPageBtn">末页</button>
+            <select class="page-size-select" id="pageSizeSelect" onchange="changePageSize()">
+                <option value="5">5条/页</option>
+                <option value="10" selected>10条/页</option>
+                <option value="20">20条/页</option>
+                <option value="50">50条/页</option>
+            </select>
+        </div>
     </div>
 
     <div class="log-panel">
@@ -431,6 +492,10 @@
 
 <script>
     let refreshInterval = null;
+    let currentPage = 1;
+    let pageSize = 10;
+    let totalPages = 1;
+    let totalCount = 0;
 
     function showNotification(message, type) {
         console.log(`[${type.toUpperCase()}] ${message}`);
@@ -575,10 +640,15 @@
 
     async function updateRobotsList() {
         try {
-            const result = await apiCall('/api/robot_users/list');
+            const result = await apiCall(`/api/robot_users/list?page=${currentPage}&page_size=${pageSize}`);
             
             if (result.code === 0) {
                 const robotsListDiv = document.getElementById('robotsList');
+                const paginationDiv = document.getElementById('pagination');
+                
+                totalCount = result.data.total;
+                totalPages = result.data.total_pages;
+                currentPage = result.data.page;
                 
                 if (result.data.robots.length === 0) {
                     robotsListDiv.innerHTML = `
@@ -587,6 +657,7 @@
                             <p>暂无机器人用户</p>
                         </div>
                     `;
+                    paginationDiv.style.display = 'none';
                     return;
                 }
 
@@ -675,10 +746,35 @@
                 });
 
                 robotsListDiv.innerHTML = html;
+                updatePaginationUI();
+                paginationDiv.style.display = 'flex';
             }
         } catch (error) {
             console.error('获取机器人列表失败:', error);
         }
+    }
+
+    function updatePaginationUI() {
+        document.getElementById('pageInfo').textContent = `第 ${currentPage}/${totalPages} 页，共 ${totalCount} 条`;
+        
+        document.getElementById('firstPageBtn').disabled = currentPage <= 1;
+        document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+        document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+        document.getElementById('lastPageBtn').disabled = currentPage >= totalPages;
+        
+        document.getElementById('pageSizeSelect').value = pageSize;
+    }
+
+    function goToPage(page) {
+        if (page < 1 || page > totalPages) return;
+        currentPage = page;
+        updateRobotsList();
+    }
+
+    function changePageSize() {
+        pageSize = parseInt(document.getElementById('pageSizeSelect').value);
+        currentPage = 1;
+        updateRobotsList();
     }
 
     async function updateActivityLogs() {

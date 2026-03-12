@@ -30,7 +30,7 @@ class MobileMessagesService:
             'data': None
         }
 
-    def send_message(self, sender_id, receiver_id, content):
+    def send_message(self, sender_id, receiver_id, content, subject=''):
         """发送消息"""
         if sender_id == receiver_id:
             return self.format_error(400, '不能给自己发送消息')
@@ -38,7 +38,7 @@ class MobileMessagesService:
         new_message = {
             'sender_id': sender_id,
             'receiver_id': receiver_id,
-            'subject': '',
+            'subject': subject,
             'content': content,
             'is_read': 0,
             'is_deleted_by_sender': 0,

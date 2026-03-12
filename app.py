@@ -45,11 +45,15 @@ from modules.shared.weuser.weuser_routes import bp as weuser_bp
 from modules.shared.api.api_routes import bp as api_bp
 from modules.shared.ai_robot.ai_robot_routes import ai_robot_bp
 from modules.shared.robot_users.robot_users_routes import robot_users_bp
+from modules.shared.robot_users.robot_nn_routes import robot_nn_bp
+from modules.shared.robot_users.robot_advanced_ai_routes import advanced_ai_routes as robot_advanced_ai_bp
+from modules.shared.robot_users.robot_phase2_routes import phase2_routes as robot_phase2_bp
+from modules.shared.robot_users.robot_phase3_routes import phase3_routes as robot_phase3_bp
 
 from modules.web.feedback.feedback_routes import bp as feedback_bp
 from modules.web.employee_admin.employee_admin_routes import bp as employee_admin_bp
 
-from modules.restart.restart_routes import restart_bp
+# from modules.restart.restart_routes import restart_bp
 
 from config import DEBUG, SECRET_KEY, DEV_DEBUG
 
@@ -179,7 +183,11 @@ def create_app():
     app.register_blueprint(feedback_bp)
     app.register_blueprint(ai_robot_bp)
     app.register_blueprint(robot_users_bp)
-    app.register_blueprint(restart_bp)
+    app.register_blueprint(robot_nn_bp)
+    app.register_blueprint(robot_advanced_ai_bp)
+    app.register_blueprint(robot_phase2_bp)
+    app.register_blueprint(robot_phase3_bp)
+    # app.register_blueprint(restart_bp)
 
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_auth_bp)
