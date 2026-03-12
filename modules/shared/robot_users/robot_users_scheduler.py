@@ -427,4 +427,11 @@ class RobotUsersScheduler:
             self.last_learning_date = current_date
 
 
-scheduler = RobotUsersScheduler()
+_scheduler = None
+
+def get_scheduler():
+    """延迟加载调度器实例"""
+    global _scheduler
+    if _scheduler is None:
+        _scheduler = RobotUsersScheduler()
+    return _scheduler

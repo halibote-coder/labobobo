@@ -28,6 +28,18 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
     from modules.shared.robot_users.robot_learning_service import RobotLearningService
 
+ENHANCED_DECISION_AVAILABLE = None
+
+def _check_enhanced_decision_available():
+    global ENHANCED_DECISION_AVAILABLE
+    if ENHANCED_DECISION_AVAILABLE is None:
+        try:
+            from modules.shared.robot_users.enhanced_robot_decision_service import EnhancedRobotDecisionService
+            ENHANCED_DECISION_AVAILABLE = True
+        except ImportError:
+            ENHANCED_DECISION_AVAILABLE = False
+    return ENHANCED_DECISION_AVAILABLE
+
 
 class RobotUsersService:
     """机器人用户业务逻辑服务"""
@@ -48,6 +60,9 @@ class RobotUsersService:
         self.context_service = RobotContextUnderstandingService()
         self.learning_service = RobotLearningAdaptationService()
         self.robot_learning_service = RobotLearningService()
+        
+        self.enhanced_decision_service = None
+        self._enhanced_decision_checked = False
         self.industry_expert_service = IndustryExpertService()
         
         self.professions = {
@@ -119,15 +134,29 @@ class RobotUsersService:
             'code': 0,
             'message': message,
             'data': data,
-            'has_more': has_more
+            'has_more': has_more,
+            'success': True
         }
+
+    def _get_enhanced_decision_service(self):
+        if not self._enhanced_decision_checked:
+            self._enhanced_decision_checked = True
+            if _check_enhanced_decision_available():
+                try:
+                    from modules.shared.robot_users.enhanced_robot_decision_service import EnhancedRobotDecisionService
+                    self.enhanced_decision_service = EnhancedRobotDecisionService()
+                    print("[机器人服务] 增强决策服务初始化成功")
+                except Exception as e:
+                    print(f"[机器人服务] 增强决策服务初始化失败: {str(e)}")
+        return self.enhanced_decision_service
 
     def format_error(self, code, message):
         """格式化错误响应"""
         return {
             'code': code,
             'message': message,
-            'data': None
+            'data': None,
+            'success': False
         }
 
     def create_robot_users(self, count=10):
@@ -315,19 +344,10 @@ class RobotUsersService:
                 print(f"[机器人创建] 错误: 为机器人 {username} (ID: {user_id}) 创建初始记忆时出错: {str(e)}")
             
             try:
-                learning_content = json.dumps({
-                    'action': 'join_platform',
-                    'result': 'success',
-                    'content': f'加入平台，开始探索',
-                    'emotion': 'happy',
-                    'learning_type': 'exploration',
-                    'importance': 7
-                }, ensure_ascii=False)
-                
                 learning_id = self.robot_learning_service.add_learning(
                     robot_id=user_id,
-                    learning_type='learning_experience',
-                    content=learning_content,
+                    learning_type='exploration',
+                    content=f'加入平台，开始探索',
                     source_type='initialization',
                     emotion='happy',
                     importance=7
@@ -408,20 +428,27 @@ class RobotUsersService:
         return current_count < robot_config['daily_follow_limit']
 
     def post_mood(self, robot_config, api_key):
-        """发布动态"""
+        """发布动态 - 使用增强的AI能力"""
         if not self.can_post_today(robot_config):
             return {'success': False, 'message': '今日发动态数量已达上限'}
         
         ai_service = AIRobotService()
         
         try:
-            decision = self.decision_service.make_posting_decision(robot_config['robot_id'])
+            # 优先使用增强决策服务
+            if self._get_enhanced_decision_service():
+                decision = self._get_enhanced_decision_service().make_enhanced_posting_decision(
+                    robot_config['robot_id'], robot_config
+                )
+            else:
+                decision = self.decision_service.make_posting_decision(robot_config['robot_id'])
             
             if decision['action'] == 'wait':
                 return {'success': False, 'message': f'暂时不发帖: {decision["reason"]}'}
             
             emotional_state = self.emotion_service.get_current_emotional_state(robot_config['robot_id'])
             
+            # 使用增强的上下文生成内容
             generation_result = ai_service.generate_human_post(api_key, robot_config)
             
             if not generation_result['success']:
@@ -474,6 +501,21 @@ class RobotUsersService:
                 'posted_content',
                 {'content': generation_result['content'], 'decision': decision}
             )
+            
+            # 使用增强的学习能力
+            if self._get_enhanced_decision_service():
+                learning_result = self._get_enhanced_decision_service().learn_from_interaction(
+                    robot_config['robot_id'],
+                    'post',
+                    {
+                        'content': generation_result['content'],
+                        'emotion': new_emotional_state,
+                        'decision': decision,
+                        'timestamp': datetime.datetime.now()
+                    }
+                )
+                if learning_result['success']:
+                    print(f"[增强机器人] 发帖学习成功: {learning_result['learned_features']}")
             
             evolution_info = self.evolution_service.get_evolution_info(robot_config['robot_id'])
             if evolution_info:
@@ -533,7 +575,7 @@ class RobotUsersService:
             return {'success': False, 'message': f'发布动态失败: {str(e)}'}
 
     def like_mood(self, robot_config, mood_id):
-        """点赞动态"""
+        """点赞动态 - 使用增强的AI能力"""
         if not self.can_like_today(robot_config):
             return {'success': False, 'message': '今日点赞数量已达上限'}
         
@@ -553,11 +595,20 @@ class RobotUsersService:
         if existing_like:
             return {'success': False, 'message': '已经点赞过了'}
         
-        interaction_decision = self.decision_service.make_interaction_decision(
-            robot_config['robot_id'],
-            mood['user_id'],
-            'post'
-        )
+        # 优先使用增强决策服务
+        if self._get_enhanced_decision_service():
+            interaction_decision = self._get_enhanced_decision_service().make_enhanced_liking_decision(
+                robot_config['robot_id'],
+                mood['content'],
+                mood['user_id'],
+                robot_config
+            )
+        else:
+            interaction_decision = self.decision_service.make_interaction_decision(
+                robot_config['robot_id'],
+                mood['user_id'],
+                'post'
+            )
         
         if interaction_decision['action'] == 'skip':
             return {'success': False, 'message': f'暂时不互动: {interaction_decision["reason"]}'}
@@ -596,32 +647,26 @@ class RobotUsersService:
                 relationship_type='frequent_interact'
             )
             
-            self.evolution_service.add_memory(
-                robot_id=robot_config['robot_id'],
-                memory_type='interaction',
-                content=f'点赞了用户{mood["user_id"]}的动态',
-                target_id=mood['user_id'],
-                emotion='positive',
-                importance=2
-            )
-            
             self.emotion_service.update_emotional_state(
                 robot_config['robot_id'],
                 'received_like',
                 {'target_user_id': mood['user_id'], 'decision': interaction_decision}
             )
             
-            self.learning_service.record_learning_experience(
-                robot_config['robot_id'],
-                {
-                    'action': 'like',
-                    'result': 'success',
-                    'target_user_id': mood['user_id'],
-                    'emotion': 'positive',
-                    'learning_type': 'positive_reinforcement',
-                    'importance': 3
-                }
-            )
+            # 使用增强的学习能力
+            if self.enhanced_decision_service:
+                learning_result = self.enhanced_decision_service.learn_from_interaction(
+                    robot_config['robot_id'],
+                    'like',
+                    {
+                        'target_user_id': mood['user_id'],
+                        'mood_content': mood['content'],
+                        'decision': interaction_decision,
+                        'timestamp': datetime.datetime.now()
+                    }
+                )
+                if learning_result['success']:
+                    print(f"[增强机器人] 点赞学习成功: {learning_result['learned_features']}")
             
             return {
                 'success': True,
@@ -640,7 +685,7 @@ class RobotUsersService:
             return {'success': False, 'message': f'点赞失败: {str(e)}'}
 
     def comment_mood(self, robot_config, mood_id, content):
-        """评论动态"""
+        """评论动态 - 使用增强的AI能力"""
         if not self.can_comment_today(robot_config):
             return {'success': False, 'message': '今日评论数量已达上限'}
         
@@ -651,11 +696,20 @@ class RobotUsersService:
         if mood['user_id'] == robot_config['robot_id']:
             return {'success': False, 'message': '不能给自己的动态评论'}
         
-        interaction_decision = self.decision_service.make_interaction_decision(
-            robot_config['robot_id'],
-            mood['user_id'],
-            'comment'
-        )
+        # 优先使用增强决策服务
+        if self._get_enhanced_decision_service():
+            interaction_decision = self._get_enhanced_decision_service().make_enhanced_commenting_decision(
+                robot_config['robot_id'],
+                mood['content'],
+                mood['user_id'],
+                robot_config
+            )
+        else:
+            interaction_decision = self.decision_service.make_interaction_decision(
+                robot_config['robot_id'],
+                mood['user_id'],
+                'comment'
+            )
         
         if interaction_decision['action'] == 'skip':
             return {'success': False, 'message': f'暂时不互动: {interaction_decision["reason"]}'}
@@ -668,6 +722,7 @@ class RobotUsersService:
         ai_service = AIRobotService()
         
         try:
+            # 使用增强的上下文生成评论
             comment_result = ai_service.generate_insightful_comment(
                 self.api_key if hasattr(self, 'api_key') else None, 
                 mood['content'], 
@@ -719,22 +774,6 @@ class RobotUsersService:
                 relationship_type='frequent_interact'
             )
             
-            self.evolution_service.add_memory(
-                robot_id=robot_config['robot_id'],
-                memory_type='interaction',
-                content=f'评论了用户{mood["user_id"]}的动态：{comment_result["content"]}',
-                target_id=mood['user_id'],
-                emotion='positive',
-                importance=4
-            )
-            
-            self.evolution_service.learn_from_interaction(
-                robot_id=robot_config['robot_id'],
-                learning_type='comment',
-                content=comment_result['content'],
-                source='interaction'
-            )
-            
             self.emotion_service.update_emotional_state(
                 robot_config['robot_id'],
                 'commented_on_post',
@@ -745,18 +784,22 @@ class RobotUsersService:
                 }
             )
             
-            self.learning_service.record_learning_experience(
-                robot_config['robot_id'],
-                {
-                    'action': 'comment',
-                    'result': 'success',
-                    'target_user_id': mood['user_id'],
-                    'content': comment_result['content'],
-                    'emotion': 'positive',
-                    'learning_type': 'social_learning',
-                    'importance': 4
-                }
-            )
+            # 使用增强的学习能力
+            if self.enhanced_decision_service:
+                learning_result = self.enhanced_decision_service.learn_from_interaction(
+                    robot_config['robot_id'],
+                    'comment',
+                    {
+                        'target_user_id': mood['user_id'],
+                        'mood_content': mood['content'],
+                        'comment_content': comment_result['content'],
+                        'decision': interaction_decision,
+                        'context': context_analysis,
+                        'timestamp': datetime.datetime.now()
+                    }
+                )
+                if learning_result['success']:
+                    print(f"[增强机器人] 评论学习成功: {learning_result['learned_features']}")
             
             return {
                 'success': True,
@@ -832,7 +875,7 @@ class RobotUsersService:
             return {'success': False, 'message': f'关注失败: {str(e)}'}
 
     def send_friend_request(self, robot_config, target_user_id):
-        """发送好友请求"""
+        """发送好友请求 - 使用增强的AI能力"""
         if robot_config['robot_id'] == target_user_id:
             return {'success': False, 'message': '不能添加自己为好友'}
         
@@ -845,14 +888,30 @@ class RobotUsersService:
         if existing:
             return {'success': False, 'message': '已经是好友或已发送请求'}
         
+        # 优先使用增强决策服务
+        if self._get_enhanced_decision_service():
+            friend_decision = self._get_enhanced_decision_service().make_enhanced_friend_request_decision(
+                robot_config['robot_id'],
+                target_user_id,
+                robot_config
+            )
+        else:
+            friend_decision = {'action': 'send_request', 'confidence': 0.5, 'reason': '基础决策'}
+        
+        if friend_decision['action'] == 'skip':
+            return {'success': False, 'message': f'暂不发送好友请求: {friend_decision["reason"]}'}
+        
         try:
+            # 使用增强的决策生成好友请求消息
+            friend_message = friend_decision.get('message', '你好，想和你成为好友')
+            
             self.db.insert(
                 'user_friends',
                 {
                     'user_id': robot_config['robot_id'],
                     'friend_id': target_user_id,
                     'status': 'pending',
-                    'message': '你好，想和你成为好友',
+                    'message': friend_message,
                     'created_at': datetime.datetime.now()
                 }
             )
@@ -873,7 +932,26 @@ class RobotUsersService:
             
             self.robot_users_model.update_last_friend_action_time(robot_config['robot_id'])
             
-            return {'success': True, 'message': '好友请求已发送'}
+            # 使用增强的学习能力
+            if self.enhanced_decision_service:
+                learning_result = self.enhanced_decision_service.learn_from_interaction(
+                    robot_config['robot_id'],
+                    'add_friend',
+                    {
+                        'target_user_id': target_user_id,
+                        'decision': friend_decision,
+                        'message': friend_message,
+                        'timestamp': datetime.datetime.now()
+                    }
+                )
+                if learning_result['success']:
+                    print(f"[增强机器人] 加好友学习成功: {learning_result['learned_features']}")
+            
+            return {
+                'success': True,
+                'message': '好友请求已发送',
+                'decision': friend_decision
+            }
             
         except Exception as e:
             self.robot_users_model.log_activity(

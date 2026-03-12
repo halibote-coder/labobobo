@@ -1,6 +1,7 @@
 """
 机器人决策系统
 让机器人能够做出智能、人性化的决策
+集成神经网络增强决策能力
 """
 
 import random
@@ -15,13 +16,32 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
     from modules.shared.robot_users.robot_learning_service import RobotLearningService
 
+try:
+    from modules.shared.robot_users.robot_neural_network_service import RobotNeuralNetworkService
+    NEURAL_NETWORK_AVAILABLE = True
+except ImportError:
+    NEURAL_NETWORK_AVAILABLE = False
+    print("[决策服务] 神经网络服务不可用，将使用规则引擎")
+
 
 class RobotDecisionService:
     """机器人决策服务类"""
     
-    def __init__(self):
+    def __init__(self, use_neural_network=True):
         self.db = BaseMySql()
         self.learning_service = RobotLearningService()
+        self.use_neural_network = use_neural_network and NEURAL_NETWORK_AVAILABLE
+        
+        if self.use_neural_network:
+            try:
+                self.nn_service = RobotNeuralNetworkService()
+                print("[决策服务] 神经网络服务已启用")
+            except Exception as e:
+                print(f"[决策服务] 神经网络服务初始化失败: {str(e)}")
+                self.use_neural_network = False
+                self.nn_service = None
+        else:
+            self.nn_service = None
         
         # 决策权重
         self.decision_weights = {
@@ -40,34 +60,74 @@ class RobotDecisionService:
         }
     
     def make_posting_decision(self, robot_id):
-        """做出发帖决策"""
-        # 收集决策因素
-        factors = self._collect_posting_factors(robot_id)
+        """做出发帖决策（优先使用神经网络）"""
+        if self.use_neural_network and self.nn_service:
+            try:
+                nn_decision = self._make_nn_decision(robot_id)
+                if nn_decision:
+                    return nn_decision
+            except Exception as e:
+                print(f"[决策服务] 神经网络决策失败，降级到规则引擎: {str(e)}")
         
-        # 计算决策分数
+        return self._make_rule_based_decision(robot_id)
+    
+    def _make_nn_decision(self, robot_id):
+        """使用神经网络做出决策"""
+        context_features = {
+            'robot_id': robot_id,
+            'timestamp': datetime.now()
+        }
+        
+        nn_result = self.nn_service.predict_decision(robot_id, context_features)
+        
+        if nn_result['action'] == 'post':
+            return {
+                'action': 'post',
+                'confidence': nn_result['confidence'],
+                'reason': f'神经网络预测应该发帖（置信度：{nn_result["confidence"]:.2%}）',
+                'content_type': self._determine_content_type_nn(robot_id),
+                'source': 'neural_network',
+                'probabilities': nn_result.get('probabilities', {})
+            }
+        else:
+            factors = self._collect_posting_factors(robot_id)
+            return {
+                'action': 'wait',
+                'confidence': nn_result['confidence'],
+                'reason': f'神经网络建议暂缓发帖（置信度：{nn_result["confidence"]:.2%}）',
+                'suggested_action': self._suggest_alternative_action(factors),
+                'source': 'neural_network',
+                'probabilities': nn_result.get('probabilities', {})
+            }
+    
+    def _make_rule_based_decision(self, robot_id):
+        """使用规则引擎做出决策（降级方案）"""
+        factors = self._collect_posting_factors(robot_id)
         decision_score = self._calculate_decision_score(factors)
         
-        # 根据分数决定是否发帖
         if decision_score >= self.decision_thresholds['high_confidence']:
             return {
                 'action': 'post',
                 'confidence': decision_score,
                 'reason': '高度确信应该发帖',
-                'content_type': self._determine_content_type(factors)
+                'content_type': self._determine_content_type(factors),
+                'source': 'rule_engine'
             }
         elif decision_score >= self.decision_thresholds['medium_confidence']:
             return {
                 'action': 'maybe_post',
                 'confidence': decision_score,
                 'reason': '可能应该发帖',
-                'content_type': self._determine_content_type(factors)
+                'content_type': self._determine_content_type(factors),
+                'source': 'rule_engine'
             }
         else:
             return {
                 'action': 'wait',
                 'confidence': decision_score,
                 'reason': '暂时不发帖',
-                'suggested_action': self._suggest_alternative_action(factors)
+                'suggested_action': self._suggest_alternative_action(factors),
+                'source': 'rule_engine'
             }
     
     def _collect_posting_factors(self, robot_id):
@@ -320,6 +380,42 @@ class RobotDecisionService:
         }
         
         content_types = emotion_content_types.get(emotional_state, ['mood', 'life'])
+        
+        return random.choice(content_types)
+    
+    def _determine_content_type_nn(self, robot_id):
+        """使用神经网络确定内容类型"""
+        robot_config = self.db.select_one(
+            'robot_users_config',
+            where='robot_id = %s',
+            where_params=(robot_id,)
+        )
+        
+        if not robot_config:
+            return 'mood'
+        
+        emotional_state = robot_config.get('emotional_state', 'neutral')
+        profession = robot_config.get('profession', 'general')
+        
+        profession_content_map = {
+            'programmer': ['tech', 'work', 'thought'],
+            'designer': ['creative', 'life', 'thought'],
+            'teacher': ['education', 'life', 'thought'],
+            'doctor': ['health', 'life', 'thought'],
+            'chef': ['food', 'life'],
+            'photographer': ['photo', 'life', 'art'],
+            'writer': ['writing', 'thought', 'life'],
+            'athlete': ['sports', 'life', 'health'],
+            'musician': ['music', 'art', 'life'],
+            'traveler': ['travel', 'life', 'photo'],
+            'model': ['photo', 'life', 'fashion'],
+            'poet': ['poetry', 'art', 'thought'],
+            'joke_writer': ['humor', 'life'],
+            'lifewriter': ['life', 'story', 'thought'],
+            'cosplayer': ['cosplay', 'anime', 'photo']
+        }
+        
+        content_types = profession_content_map.get(profession, ['mood', 'life', 'thought'])
         
         return random.choice(content_types)
     

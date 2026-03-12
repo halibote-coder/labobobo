@@ -113,12 +113,13 @@ class RobotLearningAdaptationService:
     
     def record_learning_experience(self, robot_id, experience_data):
         """记录学习经验（使用统一的robot_learning表）"""
-        experience_content = json.dumps(experience_data, ensure_ascii=False)
+        learning_type = experience_data.get('learning_type', 'positive_reinforcement')
+        content = experience_data.get('content', '')
         
         memory_id = self.learning_service.add_learning(
             robot_id=robot_id,
-            learning_type='learning_experience',
-            content=experience_content,
+            learning_type=learning_type,
+            content=content,
             source_type='adaptation',
             emotion=experience_data.get('emotion', 'neutral'),
             importance=experience_data.get('importance', 7)
@@ -135,13 +136,15 @@ class RobotLearningAdaptationService:
         pass
     
     def analyze_learning_patterns(self, robot_id):
-        """分析学习模式（使用统一的robot_learning表）"""
-        # 获取学习经验记录
+        """分析学习模式（使用统一的robot_learning表，排除自我反思和评论）"""
+        # 获取所有学习记录
         learning_records = self.learning_service.get_learnings(
             robot_id=robot_id,
-            learning_type='learning_experience',
             limit=50
         )
+        
+        # 过滤掉自我反思和评论类型
+        learning_records = [r for r in learning_records if r.get('learning_type') not in ['self_reflection', 'comment']]
         
         if not learning_records:
             return self._create_default_learning_patterns()
@@ -182,19 +185,15 @@ class RobotLearningAdaptationService:
         # 分析成功模式
         patterns = []
         for record in successful_records[:10]:
-            try:
-                experience_data = json.loads(record.get('content', '{}'))
-                action = experience_data.get('action', '')
-                result = experience_data.get('result', '')
-                
-                if action and result == 'success':
-                    patterns.append({
-                        'action': action,
-                        'context': experience_data.get('context', ''),
-                        'frequency': successful_records.count(r)
-                    })
-            except json.JSONDecodeError:
-                continue
+            learning_type = record.get('learning_type', '')
+            content = record.get('content', '')
+            
+            if learning_type:
+                patterns.append({
+                    'learning_type': learning_type,
+                    'content': content[:100] if content else '',
+                    'source_type': record.get('source_type', '')
+                })
         
         return patterns
     
@@ -211,19 +210,15 @@ class RobotLearningAdaptationService:
         # 分析失败模式
         patterns = []
         for record in failed_records[:10]:
-            try:
-                experience_data = json.loads(record.get('content', '{}'))
-                action = experience_data.get('action', '')
-                result = experience_data.get('result', '')
-                
-                if action and result == 'failure':
-                    patterns.append({
-                        'action': action,
-                        'context': experience_data.get('context', ''),
-                        'frequency': failed_records.count(r)
-                    })
-            except json.JSONDecodeError:
-                continue
+            learning_type = record.get('learning_type', '')
+            content = record.get('content', '')
+            
+            if learning_type:
+                patterns.append({
+                    'learning_type': learning_type,
+                    'content': content[:100] if content else '',
+                    'source_type': record.get('source_type', '')
+                })
         
         return patterns
     
@@ -259,17 +254,11 @@ class RobotLearningAdaptationService:
             current_record = records[i]
             next_record = records[i + 1]
             
-            try:
-                current_data = json.loads(current_record.get('content', '{}'))
-                next_data = json.loads(next_record.get('content', '{}'))
-                
-                # 检查是否适应了新情况
-                if current_data.get('context', '') != next_data.get('context', ''):
-                    adaptation_scores.append(1)
-                else:
-                    adaptation_scores.append(0)
-            except json.JSONDecodeError:
-                continue
+            # 检查是否适应了新情况（通过source_type变化判断）
+            if current_record.get('source_type', '') != next_record.get('source_type', ''):
+                adaptation_scores.append(1)
+            else:
+                adaptation_scores.append(0)
         
         if not adaptation_scores:
             return 'developing'
@@ -294,14 +283,10 @@ class RobotLearningAdaptationService:
         }
         
         for record in records:
-            try:
-                experience_data = json.loads(record.get('content', '{}'))
-                learning_type = experience_data.get('learning_type', 'reflection')
-                
-                if learning_type in learning_types_count:
-                    learning_types_count[learning_type] += 1
-            except json.JSONDecodeError:
-                continue
+            learning_type = record.get('learning_type', 'reflection')
+            
+            if learning_type in learning_types_count:
+                learning_types_count[learning_type] += 1
         
         # 排序并返回前3个偏好
         sorted_preferences = sorted(
@@ -318,12 +303,12 @@ class RobotLearningAdaptationService:
         
         improvement_areas = []
         for pattern in failed_patterns[:5]:
-            action = pattern.get('action', '')
-            if action:
+            learning_type = pattern.get('learning_type', '')
+            if learning_type:
                 improvement_areas.append({
-                    'area': action,
-                    'frequency': pattern.get('frequency', 1),
-                    'suggestion': self._generate_improvement_suggestion(action)
+                    'area': learning_type,
+                    'content': pattern.get('content', ''),
+                    'suggestion': self._generate_improvement_suggestion(learning_type)
                 })
         
         return improvement_areas
@@ -466,13 +451,15 @@ class RobotLearningAdaptationService:
         })
     
     def get_learning_progress(self, robot_id):
-        """获取学习进度（使用统一的robot_learning表）"""
-        # 获取学习经验记录
+        """获取学习进度（使用统一的robot_learning表，排除自我反思和评论）"""
+        # 获取所有学习记录
         learning_records = self.learning_service.get_learnings(
             robot_id=robot_id,
-            learning_type='learning_experience',
             limit=100
         )
+        
+        # 过滤掉自我反思和评论类型
+        learning_records = [r for r in learning_records if r.get('learning_type') not in ['self_reflection', 'comment']]
         
         if not learning_records:
             return {
@@ -523,17 +510,11 @@ class RobotLearningAdaptationService:
             current_record = records[i]
             next_record = records[i + 1]
             
-            try:
-                current_data = json.loads(current_record.get('content', '{}'))
-                next_data = json.loads(next_record.get('content', '{}'))
-                
-                # 检查是否适应了新情况
-                if current_data.get('context', '') != next_data.get('context', ''):
-                    adaptation_scores.append(1)
-                else:
-                    adaptation_scores.append(0)
-            except json.JSONDecodeError:
-                continue
+            # 检查是否适应了新情况（通过source_type变化判断）
+            if current_record.get('source_type', '') != next_record.get('source_type', ''):
+                adaptation_scores.append(1)
+            else:
+                adaptation_scores.append(0)
         
         if not adaptation_scores:
             return 0.0

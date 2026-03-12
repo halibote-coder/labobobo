@@ -67,8 +67,44 @@ class RobotLearningService:
         return learnings
     
     def get_random_learning(self, robot_id, learning_type=None, emotion=None):
-        """随机获取一条学习记录"""
+        """随机获取一条学习记录（排除自我反思类型）"""
         learnings = self.get_learnings(robot_id, learning_type, None, emotion, limit=20)
+        
+        if learnings:
+            learning = learnings[0]
+            
+            # 更新使用次数
+            self.db.update(
+                'robot_learning',
+                {
+                    'usage_count': learning['usage_count'] + 1,
+                    'last_used_at': datetime.now()
+                },
+                where='id = %s',
+                where_params=(learning['id'],)
+            )
+            
+            return learning
+        
+        return None
+    
+    def get_random_learning_for_post(self, robot_id, learning_type=None, emotion=None):
+        """随机获取一条用于发布动态的学习记录（排除自我反思和评论类型）"""
+        where_clause = 'robot_id = %s AND learning_type != %s AND learning_type != %s'
+        where_params = [robot_id, 'self_reflection', 'comment']
+        
+        if learning_type:
+            where_clause += ' AND learning_type = %s'
+            where_params.append(learning_type)
+        
+        if emotion:
+            where_clause += ' AND emotion = %s'
+            where_params.append(emotion)
+        
+        learnings = self.db.query(
+            f'SELECT * FROM robot_learning WHERE {where_clause} ORDER BY importance DESC, created_at DESC LIMIT 20',
+            where_params
+        )
         
         if learnings:
             learning = learnings[0]
@@ -170,16 +206,27 @@ class RobotLearningService:
         
         return learnings
     
-    def get_learnings_by_date_range(self, robot_id, start_date, end_date, limit=50):
+    def get_learnings_by_date_range(self, robot_id, start_date, end_date, limit=50, exclude_self_reflection=False, exclude_comment=False):
         """按日期范围获取学习记录"""
-        learnings = self.db.query(
-            '''SELECT * FROM robot_learning 
-            WHERE robot_id = %s 
-            AND created_at >= %s AND created_at <= %s 
-            ORDER BY created_at DESC 
-            LIMIT %s''',
-            (robot_id, start_date, end_date, limit)
-        )
+        where_clause = '''WHERE robot_id = %s 
+        AND created_at >= %s AND created_at <= %s'''
+        where_params = [robot_id, start_date, end_date]
+        
+        if exclude_self_reflection:
+            where_clause += ' AND learning_type != %s'
+            where_params.append('self_reflection')
+        
+        if exclude_comment:
+            where_clause += ' AND learning_type != %s'
+            where_params.append('comment')
+        
+        query = f'''SELECT * FROM robot_learning 
+        {where_clause} 
+        ORDER BY created_at DESC 
+        LIMIT %s'''
+        where_params.append(limit)
+        
+        learnings = self.db.query(query, where_params)
         
         return learnings
     

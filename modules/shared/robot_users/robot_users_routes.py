@@ -5,7 +5,19 @@ import datetime
 from flask import Blueprint, request, jsonify
 from config.database import BaseMySql
 from modules.shared.robot_users.robot_users_services import RobotUsersService
-from modules.shared.robot_users.robot_users_scheduler import scheduler
+from modules.shared.robot_users.robot_users_scheduler import get_scheduler
+
+try:
+    from modules.shared.robot_users.robot_advanced_ai_integration import AdvancedAIIntegrationService
+    ADVANCED_AI_AVAILABLE = True
+except ImportError:
+    ADVANCED_AI_AVAILABLE = False
+
+try:
+    from modules.shared.robot_users.robot_phase2_integration import Phase2AIIntegrationService
+    PHASE2_AVAILABLE = True
+except ImportError:
+    PHASE2_AVAILABLE = False
 
 robot_users_bp = Blueprint('robot_users', __name__, url_prefix='/api/robot_users')
 
@@ -40,8 +52,17 @@ def create_robots():
 def list_robots():
     """获取机器人用户列表"""
     try:
+        page = request.args.get('page', 1, type=int)
+        page_size = request.args.get('page_size', 10, type=int)
+        
+        if page < 1:
+            page = 1
+        if page_size < 1 or page_size > 100:
+            page_size = 10
+        
         service = RobotUsersService()
-        robots = service.robot_users_model.get_all_active_robots()
+        result = service.robot_users_model.get_all_active_robots_paginated(page, page_size)
+        robots = result['robots']
         
         for robot in robots:
             today = datetime.datetime.now().date()
@@ -59,7 +80,10 @@ def list_robots():
             'message': 'success',
             'data': {
                 'robots': robots,
-                'total': len(robots)
+                'total': result['total'],
+                'page': result['page'],
+                'page_size': result['page_size'],
+                'total_pages': result['total_pages']
             }
         })
     except Exception as e:
@@ -84,7 +108,7 @@ def start_scheduler():
                 'data': {}
             }), 400
         
-        result = scheduler.start(api_key)
+        result = get_scheduler().start(api_key)
         
         return jsonify({
             'code': 0 if result['success'] else 400,
@@ -103,7 +127,7 @@ def start_scheduler():
 def stop_scheduler():
     """停止调度器"""
     try:
-        result = scheduler.stop()
+        result = get_scheduler().stop()
         
         return jsonify({
             'code': 0 if result['success'] else 400,
@@ -122,7 +146,7 @@ def stop_scheduler():
 def scheduler_status():
     """获取调度器状态"""
     try:
-        is_running = scheduler.is_running()
+        is_running = get_scheduler().is_running()
         
         service = RobotUsersService()
         robots = service.robot_users_model.get_all_active_robots()
@@ -509,5 +533,590 @@ def get_expert_analyses(robot_id):
         return jsonify({
             'code': 500,
             'message': f'获取分析记录失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/status', methods=['GET'])
+def get_advanced_ai_status():
+    """获取高级AI服务状态"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        integration_service = AdvancedAIIntegrationService()
+        status = integration_service.get_service_status()
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': status
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取服务状态失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/generate_content', methods=['POST'])
+def generate_enhanced_content():
+    """使用增强AI生成内容"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        context = data.get('context', '')
+        content_type = data.get('content_type', 'post')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.enhanced_content_generation(
+            robot_id, context, content_type
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'内容生成失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/interaction_decision', methods=['POST'])
+def make_interaction_decision():
+    """使用增强AI做出互动决策"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        target_user_id = data.get('target_user_id')
+        content = data.get('content', '')
+        
+        if not robot_id or not target_user_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id或target_user_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.enhanced_interaction_decision(
+            robot_id, target_user_id, content
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'互动决策失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/update_emotion', methods=['POST'])
+def update_robot_emotion():
+    """使用增强AI更新机器人情感"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        stimulus = data.get('stimulus', '')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.enhanced_emotion_update(
+            robot_id, stimulus
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'情感更新失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/learn', methods=['POST'])
+def enhanced_learning():
+    """使用增强AI进行学习"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        learning_type = data.get('learning_type', 'general')
+        content = data.get('content', '')
+        result_data = data.get('result', {})
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.enhanced_learning(
+            robot_id, learning_type, content, result_data
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'学习失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/analysis/<int:robot_id>', methods=['GET'])
+def get_comprehensive_analysis(robot_id):
+    """获取综合分析报告"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        integration_service = AdvancedAIIntegrationService()
+        analysis = integration_service.get_comprehensive_analysis(robot_id)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': analysis
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取分析报告失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/train_dqn', methods=['POST'])
+def train_dqn_agent():
+    """训练DQN智能体"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        episodes = data.get('episodes', 10)
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.train_dqn_agent(robot_id, episodes)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'训练失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/advanced_ai/evaluate_dqn', methods=['POST'])
+def evaluate_dqn_policy():
+    """评估DQN策略"""
+    try:
+        if not ADVANCED_AI_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '高级AI服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        num_episodes = data.get('num_episodes', 10)
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = AdvancedAIIntegrationService()
+        result = integration_service.evaluate_dqn_policy(robot_id, num_episodes)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'评估失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/status', methods=['GET'])
+def get_phase2_status():
+    """获取第二阶段服务状态"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        integration_service = Phase2AIIntegrationService()
+        status = integration_service.get_service_status()
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': status
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取服务状态失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/social_interaction', methods=['POST'])
+def enhanced_social_interaction():
+    """增强的社交互动"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        other_id = data.get('other_id')
+        interaction_type = data.get('interaction_type', 'message')
+        content = data.get('content', '')
+        
+        if not robot_id or not other_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id或other_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.enhanced_social_interaction(
+            robot_id, other_id, interaction_type, content
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'社交互动失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/adaptive_content', methods=['POST'])
+def adaptive_content_generation():
+    """自适应内容生成"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        context = data.get('context', '')
+        content_type = data.get('content_type', 'post')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.adaptive_content_generation(
+            robot_id, context, content_type
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'内容生成失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/cognitive_reasoning', methods=['POST'])
+def cognitive_reasoning():
+    """认知推理"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        situation = data.get('situation', '')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.cognitive_reasoning(robot_id, situation)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'认知推理失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/continuous_learning', methods=['POST'])
+def continuous_learning():
+    """持续学习"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        learning_data = data.get('learning_data', [])
+        learning_strategy = data.get('learning_strategy', 'balanced')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.continuous_learning(
+            robot_id, learning_data, learning_strategy
+        )
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'持续学习失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/cognitive_profile/<int:robot_id>', methods=['GET'])
+def get_cognitive_profile(robot_id):
+    """获取综合认知档案"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        integration_service = Phase2AIIntegrationService()
+        profile = integration_service.get_comprehensive_cognitive_profile(robot_id)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': profile
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'获取认知档案失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/simulate_cognition', methods=['POST'])
+def simulate_human_like_cognition():
+    """模拟类人认知"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        stimulus = data.get('stimulus', '')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.simulate_human_like_cognition(robot_id, stimulus)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'认知模拟失败: {str(e)}',
+            'data': {}
+        }), 500
+
+
+@robot_users_bp.route('/phase2/train_all', methods=['POST'])
+def train_all_models():
+    """训练所有模型"""
+    try:
+        if not PHASE2_AVAILABLE:
+            return jsonify({
+                'code': 503,
+                'message': '第二阶段服务不可用',
+                'data': {}
+            }), 503
+        
+        data = request.get_json()
+        robot_id = data.get('robot_id')
+        
+        if not robot_id:
+            return jsonify({
+                'code': 400,
+                'message': '缺少robot_id参数',
+                'data': {}
+            }), 400
+        
+        integration_service = Phase2AIIntegrationService()
+        result = integration_service.train_all_models(robot_id)
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': f'模型训练失败: {str(e)}',
             'data': {}
         }), 500

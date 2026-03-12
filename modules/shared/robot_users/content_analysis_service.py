@@ -245,18 +245,26 @@ class ContentAnalysisService:
         """从内容中提取学习要点"""
         learning_patterns = [
             '学到了', '明白', '懂得', '领悟', '体会', '发现', 
-            '认识到', '意识到', '学会', '掌握', '理解'
+            '认识到', '意识到', '学会', '掌握', '理解', '觉得',
+            '感觉', '觉得', '觉得', '觉得', '觉得', '觉得'
         ]
         
         learning_points = []
         sentences = [s.strip() for s in content.split('。') if s.strip()]
+        sentences += [s.strip() for s in content.split('！') if s.strip()]
+        sentences += [s.strip() for s in content.split('？') if s.strip()]
         
         for sentence in sentences:
             if any(pattern in sentence for pattern in learning_patterns):
                 if 10 <= len(sentence) <= 50:
                     learning_points.append(sentence)
         
-        return learning_points[:3]
+        if not learning_points:
+            for sentence in sentences:
+                if 15 <= len(sentence) <= 60:
+                    learning_points.append(sentence)
+        
+        return learning_points[:5]
 
 
 class MemorySynthesisService:
@@ -268,13 +276,16 @@ class MemorySynthesisService:
         self.learning_service = RobotLearningService()
     
     def synthesize_memories(self, robot_id, memory_type=None, days=7, limit=10):
-        """综合机器人的记忆，提取共性（使用统一的robot_learning表）"""
+        """综合机器人的记忆，提取共性（使用统一的robot_learning表，排除自我反思和评论）"""
         # 获取最近N天的学习记录
         memories = self.learning_service.get_learnings(
             robot_id=robot_id,
             learning_type=memory_type,
             limit=limit
         )
+        
+        # 过滤掉自我反思和评论类型
+        memories = [m for m in memories if m.get('learning_type') not in ['self_reflection', 'comment']]
         
         if not memories:
             return {

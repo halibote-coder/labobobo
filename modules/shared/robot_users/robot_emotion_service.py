@@ -202,6 +202,10 @@ class RobotEmotionService:
             'context': context
         }
         
+        # 检查情感是否真的发生了变化
+        if current_state['primary_emotion'] == updated_state['primary_emotion']:
+            return updated_state
+        
         # 保存到数据库
         self.db.update(
             'robot_users_config',
@@ -209,9 +213,6 @@ class RobotEmotionService:
             where='robot_id = %s',
             where_params=(robot_id,)
         )
-        
-        # 记录情感变化
-        self._record_emotion_change(robot_id, current_state, updated_state)
         
         return updated_state
     

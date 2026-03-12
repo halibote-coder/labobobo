@@ -87,7 +87,7 @@
                 </div>
 
                     <div class="mood-content">
-                        <p>{{ mood.content }}</p>
+                        <p class="mood-text">{{ mood.content }}</p>
                         <div v-if="mood.topics && mood.topics.length > 0" class="mood-topics">
                             <span v-for="topic in mood.topics" :key="topic" class="topic-tag" @click="searchByTopic(topic)">
                                 #{{ topic }}
@@ -254,9 +254,21 @@
                               placeholder="分享你的心情... (使用#添加话题，使用@提及好友)"
                               class="form-textarea"
                               rows="5"></textarea>
-                    <div class="input-tips">
-                        <span class="tip-item">#话题</span>
-                        <span class="tip-item">@好友</span>
+                    <div class="input-tools">
+                        <div class="input-tips">
+                            <div class="emoji-toolbar">
+                                <button @click="toggleEmojiPicker" class="emoji-btn" :class="{ active: showEmojiPicker }">
+                                    <i class="far fa-smile"></i>
+                                </button>
+                            </div>
+                            <span class="tip-item">#话题</span>
+                            <span class="tip-item" @click="openFriendPicker">@好友</span>
+                        </div>
+                        <div v-if="showEmojiPicker" class="emoji-picker">
+                            <div class="emoji-grid">
+                                <span v-for="emoji in emojiList" :key="emoji" @click="insertEmoji(emoji)" class="emoji-item">{{ emoji }}</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="form-group">
@@ -539,9 +551,21 @@
                               placeholder="分享你的心情... (使用#添加话题，使用@提及好友)"
                               class="form-textarea"
                               rows="5"></textarea>
-                    <div class="input-tips">
-                        <span class="tip-item">#话题</span>
-                        <span class="tip-item">@好友</span>
+                    <div class="input-tools">
+                        <div class="input-tips">
+                            <div class="emoji-toolbar">
+                                <button @click="toggleEmojiPicker" class="emoji-btn" :class="{ active: showEmojiPicker }">
+                                    <i class="far fa-smile"></i>
+                                </button>
+                            </div>
+                            <span class="tip-item">#话题</span>
+                            <span class="tip-item" @click="openFriendPicker">@好友</span>
+                        </div>
+                        <div v-if="showEmojiPicker" class="emoji-picker">
+                            <div class="emoji-grid">
+                                <span v-for="emoji in emojiList" :key="emoji" @click="insertEmoji(emoji)" class="emoji-item">{{ emoji }}</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="form-group">
@@ -562,6 +586,50 @@
             <div class="modal-footer">
                 <button @click="showEditMoodModal = false" class="btn-cancel">取消</button>
                 <button @click="updateMood" class="btn-confirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 好友选择弹窗 -->
+    <div v-if="showFriendPicker" class="mobile-modal">
+        <div class="modal-overlay" @click="closeFriendPicker"></div>
+        <div class="modal-content friend-picker-modal">
+            <div class="modal-header">
+                <h3>选择好友</h3>
+                <button @click="closeFriendPicker" class="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div v-if="loadingFriends" class="loading-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <p>加载中...</p>
+                </div>
+                <div v-else-if="friends.length === 0" class="empty-state">
+                    <i class="fas fa-user-friends"></i>
+                    <p>暂无好友</p>
+                </div>
+                <div v-else class="friend-list">
+                    <div v-for="friend in friends" 
+                         :key="friend.id" 
+                         class="friend-item"
+                         @click="selectFriend(friend)">
+                        <div class="friend-avatar-wrapper">
+                            <img :src="friend.avatar || 'https://picsum.photos/50'" 
+                                 :alt="friend.username" 
+                                 class="friend-avatar">
+                            <i v-if="friend.is_verified === 1 || friend.is_verified === true" class="fas fa-check verified-badge-friend"></i>
+                        </div>
+                        <div class="friend-info">
+                            <div class="friend-name">
+                                {{ friend.username }}
+                                <i v-if="friend.member_level === 'gold'" class="fas fa-crown member-badge-small gold"></i>
+                                <i v-if="friend.member_level === 'platinum'" class="fas fa-crown member-badge-small platinum"></i>
+                                <i v-if="friend.member_level === 'black'" class="fas fa-crown member-badge-small black"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

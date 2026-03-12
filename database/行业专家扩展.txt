@@ -12,7 +12,7 @@ ADD COLUMN last_news_fetch_time DATETIME COMMENT '最后获取资讯时间',
 ADD COLUMN daily_news_limit INT DEFAULT 5 COMMENT '每日获取资讯数量限制';
 
 -- 行业资讯表
-CREATE TABLE IF NOT EXISTS industry_news (
+CREATE TABLE IF NOT EXISTS robot_industry_news (
     id INT AUTO_INCREMENT PRIMARY KEY,
     robot_id INT NOT NULL COMMENT '机器人ID，关联robot_users_config表',
     news_source VARCHAR(100) COMMENT '资讯来源',
@@ -30,10 +30,10 @@ CREATE TABLE IF NOT EXISTS industry_news (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行业资讯表';
 
 -- 专家分析记录表
-CREATE TABLE IF NOT EXISTS expert_analysis (
+CREATE TABLE IF NOT EXISTS robot_expert_analysis (
     id INT AUTO_INCREMENT PRIMARY KEY,
     robot_id INT NOT NULL COMMENT '机器人ID，关联robot_users_config表',
-    news_id INT NOT NULL COMMENT '资讯ID，关联industry_news表',
+    news_id INT NOT NULL COMMENT '资讯ID，关联robot_industry_news表',
     analysis_content TEXT NOT NULL COMMENT '分析内容',
     insights TEXT COMMENT '专家见解',
     recommendations TEXT COMMENT '建议',
@@ -55,7 +55,7 @@ ADD COLUMN news_analyzed INT DEFAULT 0 COMMENT '分析资讯数量';
 -- 活动类型可以包括：fetch_news, analyze_news, create_post, error等
 
 -- 行业分类表
-CREATE TABLE IF NOT EXISTS industry_categories (
+CREATE TABLE IF NOT EXISTS robot_industry_categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
     industry_code VARCHAR(50) NOT NULL UNIQUE COMMENT '行业代码',
     industry_name VARCHAR(100) NOT NULL COMMENT '行业名称',
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS industry_categories (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行业分类表';
 
 -- 插入初始行业分类数据
-INSERT INTO industry_categories (industry_code, industry_name, description, parent_id, sort_order) VALUES
+INSERT INTO robot_industry_categories (industry_code, industry_name, description, parent_id, sort_order) VALUES
 ('tech', '科技', '科技行业相关资讯', NULL, 1),
 ('tech_ai', '人工智能', 'AI、机器学习、深度学习', 1, 1),
 ('tech_blockchain', '区块链', '区块链技术、加密货币', 1, 2),

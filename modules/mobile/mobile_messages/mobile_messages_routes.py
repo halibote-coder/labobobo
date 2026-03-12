@@ -31,8 +31,9 @@ def insert_message(current_user):
 
         receiver_id = data.get('receiver_id')
         content = data.get('content')
+        subject = data.get('subject', '')
 
-        result = mobile_messages_service.send_message(current_user['id'], receiver_id, content)
+        result = mobile_messages_service.send_message(current_user['id'], receiver_id, content, subject)
 
         if result['code'] != 0:
             return jsonify(result), 500

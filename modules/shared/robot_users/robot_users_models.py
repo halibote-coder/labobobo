@@ -30,6 +30,35 @@ class RobotUsersModel:
         '''
         return self.db.query(query, ('active',))
 
+    def get_all_active_robots_paginated(self, page=1, page_size=10):
+        """获取所有活跃的机器人（分页）"""
+        offset = (page - 1) * page_size
+        query = '''
+            SELECT ruc.*, u.username, u.email, u.avatar
+            FROM robot_users_config ruc
+            JOIN users u ON ruc.robot_id = u.id
+            WHERE ruc.status = %s
+            ORDER BY ruc.id
+            LIMIT %s OFFSET %s
+        '''
+        robots = self.db.query(query, ('active', page_size, offset))
+        
+        count_query = '''
+            SELECT COUNT(*) as total
+            FROM robot_users_config ruc
+            WHERE ruc.status = %s
+        '''
+        count_result = self.db.query(count_query, ('active',))
+        total = count_result[0]['total'] if count_result else 0
+        
+        return {
+            'robots': robots,
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+            'total_pages': (total + page_size - 1) // page_size if page_size > 0 else 0
+        }
+
     def create_robot_config(self, robot_data):
         """创建机器人配置"""
         return self.db.insert('robot_users_config', robot_data)
@@ -252,12 +281,12 @@ class RobotUsersModel:
 
     def create_news(self, news_data):
         """创建资讯记录"""
-        return self.db.insert('industry_news', news_data)
+        return self.db.insert('robot_industry_news', news_data)
 
     def get_pending_news(self, robot_id, limit=10):
         """获取待分析的资讯"""
         return self.db.select(
-            'industry_news',
+            'robot_industry_news',
             where='robot_id = %s AND status = %s',
             where_params=(robot_id, 'pending'),
             order_by='fetch_time DESC',
@@ -267,7 +296,7 @@ class RobotUsersModel:
     def update_news_status(self, news_id, status):
         """更新资讯状态"""
         return self.db.update(
-            'industry_news',
+            'robot_industry_news',
             {'status': status},
             where='id = %s',
             where_params=(news_id,)
@@ -276,19 +305,19 @@ class RobotUsersModel:
     def get_news_by_id(self, news_id):
         """根据ID获取资讯"""
         return self.db.select_one(
-            'industry_news',
+            'robot_industry_news',
             where='id = %s',
             where_params=(news_id,)
         )
 
     def create_analysis(self, analysis_data):
         """创建分析记录"""
-        return self.db.insert('expert_analysis', analysis_data)
+        return self.db.insert('robot_expert_analysis', analysis_data)
 
     def update_analysis(self, analysis_id, update_data):
         """更新分析记录"""
         return self.db.update(
-            'expert_analysis',
+            'robot_expert_analysis',
             update_data,
             where='id = %s',
             where_params=(analysis_id,)
@@ -297,7 +326,7 @@ class RobotUsersModel:
     def get_analysis_by_news_id(self, news_id):
         """根据资讯ID获取分析记录"""
         return self.db.select_one(
-            'expert_analysis',
+            'robot_expert_analysis',
             where='news_id = %s',
             where_params=(news_id,)
         )
@@ -306,8 +335,8 @@ class RobotUsersModel:
         """获取最近的分析记录"""
         query = '''
             SELECT ea.*, inews.news_title
-            FROM expert_analysis ea
-            JOIN industry_news inews ON ea.news_id = inews.id
+            FROM robot_expert_analysis ea
+            JOIN robot_industry_news inews ON ea.news_id = inews.id
             WHERE ea.robot_id = %s
             ORDER BY ea.analysis_time DESC
             LIMIT %s
@@ -355,7 +384,7 @@ class RobotUsersModel:
     def get_all_industries(self):
         """获取所有行业分类"""
         return self.db.select(
-            'industry_categories',
+            'robot_industry_categories',
             where='status = %s',
             where_params=('active',),
             order_by='sort_order ASC'
@@ -364,7 +393,7 @@ class RobotUsersModel:
     def get_industry_by_code(self, industry_code):
         """根据代码获取行业信息"""
         return self.db.select_one(
-            'industry_categories',
+            'robot_industry_categories',
             where='industry_code = %s',
             where_params=(industry_code,)
         )
@@ -372,7 +401,7 @@ class RobotUsersModel:
     def get_sub_industries(self, parent_id):
         """获取子行业"""
         return self.db.select(
-            'industry_categories',
+            'robot_industry_categories',
             where='parent_id = %s AND status = %s',
             where_params=(parent_id, 'active'),
             order_by='sort_order ASC'

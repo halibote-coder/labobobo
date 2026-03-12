@@ -340,7 +340,7 @@ class IndustryExpertService:
         """基于分析创建专家动态"""
         try:
             analysis = self.db.select_one(
-                'expert_analysis',
+                'robot_expert_analysis',
                 where='id = %s',
                 where_params=(analysis_id,)
             )
