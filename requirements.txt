@@ -24,6 +24,9 @@ python-dotenv==1.0.0
 # HTTP请求
 requests==2.31.0
 
+# 图像处理
+Pillow==10.1.0
+
 # OpenAI API
 openai==2.26.0
 

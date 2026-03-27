@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spxq AI - 智能长图生成</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .navbar {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+        }
+
+        .navbar .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 28px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #555;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: #667eea;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            margin-top: 70px;
+        }
+
+        .left-panel {
+            width: 480px;
+            background: white;
+            border-right: 1px solid #e8e8e8;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 24px 32px 20px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #262626;
+            margin-bottom: 8px;
+        }
+
+        .panel-subtitle {
+            font-size: 14px;
+            color: #8c8c8c;
+        }
+
+        .steps-container {
+            padding: 20px 32px;
+            border-bottom: 1px solid #f0f0f0;
+            background: #fafafa;
+        }
+
+        .steps {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            flex: 1;
+        }
+
+        .step::before {
+            content: '';
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            right: -50%;
+            height: 2px;
+            background: #e8e8e8;
+            z-index: 0;
+        }
+
+        .step:last-child::before {
+            display: none;
+        }
+
+        .step.active::before,
+        .step.completed::before {
+            background: #1890ff;
+        }
+
+        .step-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #e8e8e8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: #8c8c8c;
+            z-index: 1;
+            transition: all 0.3s;
+        }
+
+        .step.active .step-icon {
+            background: #1890ff;
+            color: white;
+            box-shadow: 0 0 0 4px rgba(24, 144, 255, 0.2);
+        }
+
+        .step.completed .step-icon {
+            background: #52c41a;
+            color: white;
+        }
+
+        .step-label {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #8c8c8c;
+            text-align: center;
+        }
+
+        .step.active .step-label {
+            color: #1890ff;
+            font-weight: 500;
+        }
+
+        .step.completed .step-label {
+            color: #52c41a;
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+        }
+
+        .form-section {
+            margin-bottom: 28px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .form-row .form-section {
+            margin-bottom: 0;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #262626;
+            margin-bottom: 10px;
+        }
+
+        .form-label i {
+            margin-right: 6px;
+            color: #1890ff;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #d9d9d9;
+            border-radius: 8px;
+            font-size: 14px;
+            min-height: 100px;
+            resize: vertical;
+            font-family: inherit;
+            transition: all 0.3s;
+            background: #fafafa;
+        }
+
+        .form-textarea:focus {
+            outline: none;
+            border-color: #1890ff;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.1);
+        }
+
+        .upload-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .upload-item {
+            aspect-ratio: 1;
+            border: 2px dashed #d9d9d9;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #fafafa;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-item:hover {
+            border-color: #1890ff;
+            background: #f0f5ff;
+        }
+
+        .upload-item.has-image {
+            border-style: solid;
+            border-color: #1890ff;
+            background: white;
+        }
+
+        .upload-item input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 28px;
+            color: #bfbfbf;
+            margin-bottom: 8px;
+        }
+
+        .upload-text {
+            font-size: 13px;
+            color: #8c8c8c;
+        }
+
+        .upload-hint {
+            font-size: 11px;
+            color: #bfbfbf;
+            margin-top: 4px;
+        }
+
+        .upload-preview {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        .upload-item.has-image .upload-preview {
+            display: block;
+        }
+
+        .upload-item.has-image .upload-icon,
+        .upload-item.has-image .upload-text,
+        .upload-item.has-image .upload-hint {
+            display: none;
+        }
+
+        .upload-remove {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(255, 77, 79, 0.9);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .upload-item.has-image .upload-remove {
+            display: flex;
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 10px 16px;
+            border: 1px solid #d9d9d9;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .form-select:focus {
+            outline: none;
+            border-color: #1890ff;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.1);
+        }
+
+        .panel-footer {
+            padding: 20px 32px;
+            border-top: 1px solid #f0f0f0;
+            background: white;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: #1890ff;
+            color: white;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: #40a9ff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+        }
+
+        .btn-primary:disabled {
+            background: #d9d9d9;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #333;
+            border: 1px solid #d9d9d9;
+        }
+
+        .btn-secondary:hover {
+            border-color: #1890ff;
+            color: #1890ff;
+        }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f5f5f5;
+            overflow: hidden;
+        }
+
+        .preview-header {
+            background: white;
+            padding: 16px 32px;
+            border-bottom: 1px solid #e8e8e8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .preview-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #262626;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .preview-title i {
+            color: #1890ff;
+        }
+
+        .preview-tabs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .preview-tab {
+            padding: 6px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+            border: 1px solid #d9d9d9;
+            color: #595959;
+        }
+
+        .preview-tab:hover {
+            border-color: #1890ff;
+            color: #1890ff;
+        }
+
+        .preview-tab.active {
+            background: #1890ff;
+            color: white;
+            border-color: #1890ff;
+        }
+
+        .preview-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px;
+            overflow: auto;
+        }
+
+        .preview-placeholder {
+            text-align: center;
+            color: #8c8c8c;
+        }
+
+        .preview-placeholder i {
+            font-size: 80px;
+            color: #d9d9d9;
+            margin-bottom: 20px;
+        }
+
+        .preview-placeholder p {
+            font-size: 15px;
+        }
+
+        .preview-image-wrapper {
+            max-width: 100%;
+            max-height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 75vh;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+
+        .preview-actions {
+            background: white;
+            padding: 16px 32px;
+            border-top: 1px solid #e8e8e8;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .action-btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: white;
+            border: 1px solid #d9d9d9;
+            color: #333;
+        }
+
+        .action-btn:hover {
+            border-color: #1890ff;
+            color: #1890ff;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .loading-card {
+            background: white;
+            padding: 48px 56px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.2);
+        }
+
+        .loading-spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #f0f0f0;
+            border-top: 4px solid #1890ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #262626;
+            margin-bottom: 8px;
+        }
+
+        .loading-message {
+            font-size: 14px;
+            color: #8c8c8c;
+        }
+
+        .step-content {
+            display: none;
+        }
+
+        .step-content.active {
+            display: block;
+        }
+
+        .ai-images-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            padding: 20px;
+            max-height: calc(100vh - 250px);
+            overflow-y: auto;
+        }
+
+        .ai-image-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .ai-image-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .ai-preview-image {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .ai-image-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent);
+            padding: 12px 8px 8px;
+        }
+
+        .ai-image-type {
+            color: white;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .left-panel {
+                width: 100%;
+                max-height: 60vh;
+            }
+
+            .right-panel {
+                min-height: 40vh;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .upload-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                padding: 12px 16px;
+            }
+
+            .panel-header,
+            .panel-content,
+            .panel-footer {
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% raw %}
+    <div id="app">
+        <div class="app-container">
+            <nav class="navbar">
+                <div class="container">
+                    <a href="/" class="logo">
+                        <i class="fas fa-magic"></i>
+                        Spxq AI
+                    </a>
+                    <ul class="nav-links">
+                        <li><a href="/#features">功能</a></li>
+                        <li><a href="/#demo">演示</a></li>
+                        <li><a href="/#how-it-works">使用教程</a></li>
+                        <li><a href="/#pricing">价格</a></li>
+                        <li><a href="/auth/signup">登录</a></li>
+                    </ul>
+                </div>
+            </nav>
+
+            <div class="main-content">
+                <div class="left-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">AI 长图生成</div>
+                        <div class="panel-subtitle">智能AI驱动，一键生成专业产品详情长图</div>
+                    </div>
+
+                    <div class="steps-container">
+                        <div class="steps">
+                            <div class="step" :class="{ 'active': currentStep === 1, 'completed': currentStep > 1 }">
+                                <div class="step-icon">{{ currentStep > 1 ? '✓' : '1' }}</div>
+                                <div class="step-label">输入</div>
+                            </div>
+                            <div class="step" :class="{ 'active': currentStep === 2, 'completed': currentStep > 2 }">
+                                <div class="step-icon">{{ currentStep > 2 ? '✓' : '2' }}</div>
+                                <div class="step-label">分析中</div>
+                            </div>
+                            <div class="step" :class="{ 'active': currentStep === 3, 'completed': currentStep > 3 }">
+                                <div class="step-icon">{{ currentStep > 3 ? '✓' : '3' }}</div>
+                                <div class="step-label">确认规划</div>
+                            </div>
+                            <div class="step" :class="{ 'active': currentStep === 4, 'completed': currentStep > 4 }">
+                                <div class="step-icon">{{ currentStep > 4 ? '✓' : '4' }}</div>
+                                <div class="step-label">生成中</div>
+                            </div>
+                            <div class="step" :class="{ 'active': currentStep === 5, 'completed': currentStep > 5 }">
+                                <div class="step-icon">{{ currentStep > 5 ? '✓' : '5' }}</div>
+                                <div class="step-label">完成</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel-content">
+                        <div class="step-content active" v-if="currentStep === 1">
+                            <div class="form-section">
+                                <label class="form-label">
+                                    <i class="fas fa-edit"></i>
+                                    产品卖点
+                                </label>
+                                <textarea class="form-textarea" v-model="selling_points" placeholder="建议输入：产品名称、卖点、目标人群、详情图风格等&#10;&#10;例如：这是一款日式抹茶沐浴露，主打天然成分和舒缓放松功效，目标人群为25-40岁女性白领，希望详情图风格简约高级..."></textarea>
+                            </div>
+
+                            <div class="form-section">
+                                <label class="form-label">
+                                    <i class="fas fa-images"></i>
+                                    产品图片
+                                </label>
+                                <div class="upload-grid">
+                                    <div class="upload-item" :class="{ 'has-image': front_image }" @click="triggerUpload('front')">
+                                        <input type="file" ref="front_input" @change="handleImageUpload($event, 'front')" accept="image/*">
+                                        <i class="fas fa-camera upload-icon"></i>
+                                        <div class="upload-text">正面图</div>
+                                        <div class="upload-hint">必填</div>
+                                        <img v-if="front_image" :src="front_image_preview" class="upload-preview">
+                                        <button class="upload-remove" @click.stop="removeImage('front')">×</button>
+                                    </div>
+
+                                    <div class="upload-item" :class="{ 'has-image': side_image }" @click="triggerUpload('side')">
+                                        <input type="file" ref="side_input" @change="handleImageUpload($event, 'side')" accept="image/*">
+                                        <i class="fas fa-camera upload-icon"></i>
+                                        <div class="upload-text">侧面图</div>
+                                        <div class="upload-hint">选填</div>
+                                        <img v-if="side_image" :src="side_image_preview" class="upload-preview">
+                                        <button class="upload-remove" @click.stop="removeImage('side')">×</button>
+                                    </div>
+
+                                    <div class="upload-item" :class="{ 'has-image': top_image }" @click="triggerUpload('top')">
+                                        <input type="file" ref="top_input" @change="handleImageUpload($event, 'top')" accept="image/*">
+                                        <i class="fas fa-camera upload-icon"></i>
+                                        <div class="upload-text">俯视图</div>
+                                        <div class="upload-hint">选填</div>
+                                        <img v-if="top_image" :src="top_image_preview" class="upload-preview">
+                                        <button class="upload-remove" @click.stop="removeImage('top')">×</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-globe"></i>
+                                        目标语言
+                                    </label>
+                                    <select class="form-select" v-model="selected_language">
+                                        <option v-for="lang in languages" :key="lang.code" :value="lang.code">
+                                            {{ lang.native_name }}
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-robot"></i>
+                                        AI 模型
+                                    </label>
+                                    <select class="form-select" v-model="selected_model">
+                                        <option value="nano-banana">Nano Banana</option>
+                                        <option value="gpt-image-1">GPT Image 1</option>
+                                        <option value="dall-e-3">DALL-E 3</option>
+                                        <option value="dall-e-2">DALL-E 2</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-expand"></i>
+                                        尺寸比例
+                                    </label>
+                                    <select class="form-select" v-model="selected_size">
+                                        <option value="1024x1024">1:1 正方形</option>
+                                        <option value="1792x1024">16:9 横版</option>
+                                        <option value="1024x1792">9:16 竖版</option>
+                                        <option value="1024x1365">3:4 竖版</option>
+                                        <option value="512x512">512x512 小图</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-star"></i>
+                                        清晰度
+                                    </label>
+                                    <select class="form-select" v-model="selected_quality">
+                                        <option value="standard">标准</option>
+                                        <option value="hd">高清</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-copy"></i>
+                                        生成数量
+                                    </label>
+                                    <select class="form-select" v-model="selected_count">
+                                        <option value="1">1张</option>
+                                        <option value="2">2张</option>
+                                        <option value="3">3张</option>
+                                        <option value="4">4张</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-section">
+                                    <label class="form-label">
+                                        <i class="fas fa-palette"></i>
+                                        图片风格
+                                    </label>
+                                    <select class="form-select" v-model="selected_style">
+                                        <option value="vivid">生动</option>
+                                        <option value="natural">自然</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-content active" v-if="currentStep === 2">
+                            <div style="text-align: center; padding: 60px 20px;">
+                                <div class="loading-spinner"></div>
+                                <div style="margin-top: 24px; font-size: 16px; color: #262626; font-weight: 500;">AI正在分析您的产品信息...</div>
+                                <div style="margin-top: 8px; font-size: 14px; color: #8c8c8c;">请稍候，分析完成后将进入确认页面</div>
+                            </div>
+                        </div>
+
+                        <div class="step-content active" v-if="currentStep === 3">
+                            <div style="background: #fafafa; padding: 24px; border-radius: 8px; margin-bottom: 24px;">
+                                <div style="font-size: 16px; font-weight: 600; color: #262626; margin-bottom: 16px;">生成规划确认</div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>产品卖点：</strong> {{ selling_points || '未填写' }}
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>目标语言：</strong> {{ getLanguageName(selected_language) }}
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>AI模型：</strong> {{ getModelName(selected_model) }}
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>尺寸比例：</strong> {{ selected_size }}
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>清晰度：</strong> {{ selected_quality === 'standard' ? '标准' : '高清' }}
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>生成数量：</strong> {{ selected_count }}张
+                                </div>
+                                <div style="margin-bottom: 12px; font-size: 14px; color: #595959;">
+                                    <strong>图片风格：</strong> {{ selected_style === 'vivid' ? '生动' : '自然' }}
+                                </div>
+                                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #e8e8e8;">
+                                    <div style="font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px;">
+                                        <i class="fas fa-images" style="color: #667eea; margin-right: 6px;"></i>
+                                        将生成的图片类型：
+                                    </div>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                        <span v-for="(type, index) in getSelectedImageTypes()" :key="index" 
+                                              style="background: #667eea; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px;">
+                                            {{ type }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-content active" v-if="currentStep === 4">
+                            <div style="text-align: center; padding: 60px 20px;">
+                                <div class="loading-spinner"></div>
+                                <div style="margin-top: 24px; font-size: 16px; color: #262626; font-weight: 500;">AI正在生成长图...</div>
+                                <div style="margin-top: 8px; font-size: 14px; color: #8c8c8c;">{{ loading_message }}</div>
+                            </div>
+                        </div>
+
+                        <div class="step-content active" v-if="currentStep === 5">
+                            <div style="text-align: center; padding: 60px 20px;">
+                                <i class="fas fa-check-circle" style="font-size: 72px; color: #52c41a; margin-bottom: 24px;"></i>
+                                <div style="font-size: 20px; font-weight: 600; color: #262626; margin-bottom: 12px;">图片生成完成！</div>
+                                <div style="font-size: 14px; color: #8c8c8c; margin-bottom: 32px;">您可以在右侧预览和下载生成的图片</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel-footer">
+                        <div class="btn-group" v-if="currentStep === 1">
+                            <button class="btn btn-primary" @click="nextStep" :disabled="!front_image">
+                                <i class="fas fa-arrow-right"></i>
+                                下一步
+                            </button>
+                        </div>
+
+                        <div class="btn-group" v-if="currentStep === 3">
+                            <button class="btn btn-secondary" @click="prevStep">
+                                <i class="fas fa-arrow-left"></i>
+                                上一步
+                            </button>
+                            <button class="btn btn-primary" @click="nextStep">
+                                <i class="fas fa-check"></i>
+                                确认并生成
+                            </button>
+                        </div>
+
+                        <div class="btn-group" v-if="currentStep === 5">
+                            <button class="btn btn-primary" @click="resetToStep1">
+                                <i class="fas fa-redo"></i>
+                                重新开始
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="preview-header">
+                        <div class="preview-title">
+                            <i class="fas fa-eye"></i>
+                            图片预览
+                        </div>
+                    </div>
+
+                    <div class="preview-content">
+                        <div v-if="ai_images.length > 0" class="ai-images-grid">
+                            <div v-for="(img, index) in ai_images" :key="index" class="ai-image-item">
+                                <img :src="img.image_url" class="ai-preview-image">
+                                <div class="ai-image-info">
+                                    <span class="ai-image-type">{{ getImageTypeName(img.detail_type) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="preview-placeholder">
+                            <i class="fas fa-image"></i>
+                            <p>完成步骤后查看生成的图片</p>
+                        </div>
+                    </div>
+
+                    <div class="preview-actions" v-if="ai_images.length > 0">
+                        <button class="action-btn" @click="downloadImage">
+                            <i class="fas fa-download"></i>
+                            下载拼接图片
+                        </button>
+                        <button class="action-btn" @click="regenerateImage">
+                            <i class="fas fa-redo"></i>
+                            重新生成
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="loading-overlay" v-if="isGenerating">
+                <div class="loading-card">
+                    <div class="loading-spinner"></div>
+                    <div class="loading-title">{{ loading_title }}</div>
+                    <div class="loading-message">{{ loading_message }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endraw %}
+
+    <script src="{{ url_for('static', filename='js/notification.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/authcheck.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        axios.defaults.headers.common['Authorization'] = `Bearer ${Auth.getToken()}`;
+        axios.defaults.baseURL = '/';
+
+        new Vue({
+            el: '#app',
+            data: {
+                currentStep: 1,
+                selling_points: '',
+                front_image: null,
+                side_image: null,
+                top_image: null,
+                front_image_preview: '',
+                side_image_preview: '',
+                top_image_preview: '',
+                languages: [],
+                selected_language: 'zh-CN',
+                selected_model: 'nano-banana',
+                selected_size: '1024x1024',
+                selected_quality: 'standard',
+                selected_count: '1',
+                selected_style: 'vivid',
+                isGenerating: false,
+                loading_title: '正在处理...',
+                loading_message: '正在处理...',
+                ai_images: [],
+                product_image_id: null
+            },
+            mounted() {
+                this.loadLanguages();
+            },
+            methods: {
+                async loadLanguages() {
+                    try {
+                        const response = await axios.get('/api/product-long-image/languages');
+                        if (response.data.code === 0) {
+                            this.languages = response.data.data.languages;
+                        }
+                    } catch (error) {
+                        console.error('加载语言列表失败:', error);
+                    }
+                },
+
+                triggerUpload(type) {
+                    this.$refs[`${type}_input`].click();
+                },
+
+                async handleImageUpload(event, type) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    try {
+                        const response = await axios.post('/api/product-long-image/upload', formData, {
+                            headers: {
+                                'Content-Type': 'multipart/form-data'
+                            }
+                        });
+
+                        if (response.data.code === 0) {
+                            const filename = response.data.data.filename;
+                            this[`${type}_image`] = filename;
+                            this[`${type}_image_preview`] = URL.createObjectURL(file);
+                        } else {
+                            window.showNotification(response.data.message, 'error');
+                        }
+                    } catch (error) {
+                        console.error('上传失败:', error);
+                        window.showNotification('上传失败', 'error');
+                    }
+                },
+
+                removeImage(type) {
+                    this[`${type}_image`] = null;
+                    this[`${type}_image_preview`] = '';
+                    this.$refs[`${type}_input`].value = '';
+                },
+
+                nextStep() {
+                    if (this.currentStep === 1 && !this.front_image) {
+                        window.showNotification('请上传正面图', 'error');
+                        return;
+                    }
+                    
+                    if (this.currentStep === 1) {
+                        this.currentStep = 2;
+                        this.analyzeProduct();
+                    } else if (this.currentStep === 3) {
+                        this.currentStep = 4;
+                        this.generateLongImage();
+                    }
+                },
+
+                prevStep() {
+                    if (this.currentStep > 1) {
+                        this.currentStep--;
+                    }
+                },
+
+                resetToStep1() {
+                    this.currentStep = 1;
+                    this.ai_images = [];
+                    this.product_image_id = null;
+                },
+
+                async analyzeProduct() {
+                    this.isGenerating = true;
+                    this.loading_title = '分析中';
+                    this.loading_message = 'AI正在分析产品信息...';
+
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+
+                    this.isGenerating = false;
+                    this.currentStep = 3;
+                },
+
+                async generateLongImage() {
+                    if (!Auth.getToken()) {
+                        window.showNotification('请先登录', 'error');
+                        window.location.href = '/auth/signup';
+                        return;
+                    }
+
+                    this.isGenerating = true;
+                    this.loading_title = '生成中';
+                    this.loading_message = 'AI正在生成图片...';
+
+                    try {
+                        console.log('开始生成，选择的数量:', this.selected_count);
+                        
+                        const createResponse = await axios.post('/api/product-long-image/create', {
+                            product_name: '产品',
+                            front_image: this.front_image,
+                            side_image: this.side_image,
+                            top_image: this.top_image,
+                            selling_points: this.selling_points,
+                            language: this.selected_language,
+                            model: this.selected_model,
+                            size: this.selected_size,
+                            quality: this.selected_quality,
+                            count: this.selected_count,
+                            style: this.selected_style
+                        });
+
+                        console.log('创建产品响应:', createResponse.data);
+
+                        if (createResponse.data.code !== 0) {
+                            throw new Error(createResponse.data.message);
+                        }
+
+                        const product_image_id = createResponse.data.data.product_image_id;
+                        this.product_image_id = product_image_id;
+                        
+                        console.log('产品ID:', product_image_id);
+
+                        const generateResponse = await axios.post('/api/product-long-image/generate', {
+                            product_image_id: product_image_id,
+                            language_codes: [this.selected_language]
+                        });
+
+                        console.log('生成图片响应:', generateResponse.data);
+
+                        if (generateResponse.data.code === 0) {
+                            await this.loadProductDetail(product_image_id);
+                            this.currentStep = 5;
+                        } else {
+                            throw new Error(generateResponse.data.message);
+                        }
+
+                    } catch (error) {
+                        console.error('生成失败:', error);
+                        window.showNotification(error.message || '生成失败', 'error');
+                        this.currentStep = 3;
+                    } finally {
+                        this.isGenerating = false;
+                    }
+                },
+
+                async loadProductDetail(product_image_id) {
+                    try {
+                        const response = await axios.get(`/api/product-long-image/detail/${product_image_id}`);
+                        console.log('详情接口返回:', response.data);
+                        if (response.data.code === 0) {
+                            this.ai_images = response.data.data.ai_images || [];
+                            console.log('AI图片列表:', this.ai_images);
+                            console.log('图片数量:', this.ai_images.length);
+                        }
+                    } catch (error) {
+                        console.error('加载详情失败:', error);
+                    }
+                },
+
+                switchLanguage(code) {
+                    this.current_language = code;
+                },
+
+                getLanguageName(code) {
+                    const lang = this.languages.find(l => l.code === code);
+                    return lang ? lang.native_name : code;
+                },
+
+                getModelName(model) {
+                    const models = {
+                        'nano-banana': 'Nano Banana',
+                        'gpt-image-1': 'GPT Image 1',
+                        'dall-e-3': 'DALL-E 3',
+                        'dall-e-2': 'DALL-E 2'
+                    };
+                    return models[model] || model;
+                },
+
+                downloadImage() {
+                    if (this.product_image_id) {
+                        const link = document.createElement('a');
+                        link.href = `/api/product-long-image/download/${this.product_image_id}?language_code=${this.selected_language}`;
+                        link.download = `product_images_${this.selected_language}.jpg`;
+                        link.click();
+                    }
+                },
+
+                regenerateImage() {
+                    this.currentStep = 3;
+                },
+
+                getImageTypeName(detail_type) {
+                    const typeNames = {
+                        'white_bg': '白底主图',
+                        'kitchen': '厨房场景图',
+                        'closeup': '功能细节图',
+                        'usage': '使用场景图',
+                        'exploded': '爆炸结构图',
+                        'comparison': '对比效果图'
+                    };
+                    return typeNames[detail_type] || detail_type;
+                },
+
+                getSelectedImageTypes() {
+                    const allTypes = [
+                        '白底主图',
+                        '厨房场景图',
+                        '功能细节图',
+                        '使用场景图',
+                        '爆炸结构图',
+                        '对比效果图'
+                    ];
+                    return allTypes.slice(0, parseInt(this.selected_count));
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spxq AI - 智能AI图片生成工具</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            background: #f8f9fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .navbar {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+        }
+
+        .navbar .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 28px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #555;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: #667eea;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 120px 20px 80px;
+            text-align: center;
+            margin-top: 70px;
+        }
+
+        .hero h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+
+        .hero p {
+            font-size: 20px;
+            margin-bottom: 40px;
+            opacity: 0.9;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .cta-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: white;
+            color: #667eea;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 2px solid white;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .features {
+            padding: 80px 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .section-title h2 {
+            font-size: 36px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .section-title p {
+            color: #666;
+            font-size: 18px;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .feature-card {
+            background: white;
+            padding: 40px 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+        }
+
+        .feature-icon {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+
+        .feature-icon i {
+            font-size: 32px;
+            color: white;
+        }
+
+        .feature-card h3 {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .feature-card p {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        .demo {
+            background: white;
+            padding: 80px 20px;
+        }
+
+        .demo-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        .demo-item {
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+
+        .demo-item:hover {
+            transform: scale(1.05);
+        }
+
+        .demo-item img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+        }
+
+        .demo-info {
+            padding: 20px;
+            background: white;
+        }
+
+        .demo-info h4 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .demo-info p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .how-it-works {
+            padding: 80px 20px;
+            background: #f8f9fa;
+        }
+
+        .steps {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 40px;
+        }
+
+        .step {
+            text-align: center;
+        }
+
+        .step-number {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .step h3 {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .step p {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        .pricing {
+            padding: 80px 20px;
+            background: white;
+        }
+
+        .pricing-grid {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .pricing-card {
+            border: 2px solid #eee;
+            border-radius: 15px;
+            padding: 40px 30px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .pricing-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.2);
+        }
+
+        .pricing-card.featured {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .pricing-card.featured h3,
+        .pricing-card.featured .price,
+        .pricing-card.featured p {
+            color: white;
+        }
+
+        .pricing-card h3 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .price {
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .price span {
+            font-size: 18px;
+            font-weight: normal;
+            color: #666;
+        }
+
+        .pricing-card ul {
+            list-style: none;
+            margin-bottom: 30px;
+            text-align: left;
+        }
+
+        .pricing-card li {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+            color: #666;
+        }
+
+        .pricing-card li:last-child {
+            border-bottom: none;
+        }
+
+        .pricing-card li i {
+            color: #667eea;
+            margin-right: 10px;
+        }
+
+        .footer {
+            background: #1a1a2e;
+            color: white;
+            padding: 60px 20px 30px;
+        }
+
+        .footer .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .footer h4 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .footer ul {
+            list-style: none;
+        }
+
+        .footer li {
+            margin-bottom: 10px;
+        }
+
+        .footer a {
+            color: #999;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer a:hover {
+            color: white;
+        }
+
+        .footer-bottom {
+            text-align: center;
+            padding-top: 30px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 32px;
+            }
+
+            .hero p {
+                font-size: 16px;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .features-grid,
+            .demo-grid,
+            .steps,
+            .pricing-grid,
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .pricing-card.featured {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="logo">
+                <i class="fas fa-magic"></i>
+                Spxq AI
+            </a>
+            <ul class="nav-links">
+                <li><a href="#features">功能</a></li>
+                <li><a href="#demo">演示</a></li>
+                <li><a href="#how-it-works">使用教程</a></li>
+                <li><a href="#pricing">价格</a></li>
+                <li><a href="/api/product-long-image/studio">开始使用</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="container">
+            <h1>智能AI图片生成工具</h1>
+            <p>使用最先进的人工智能技术，将您的文字描述转化为高质量的专业图片。支持多种风格和尺寸，让创意无限可能。</p>
+            <div class="cta-buttons">
+                <a href="/api/product-long-image/studio" class="btn btn-primary">
+                    <i class="fas fa-rocket"></i> 立即开始
+                </a>
+                <a href="#demo" class="btn btn-secondary">
+                    <i class="fas fa-play"></i> 查看演示
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="features">
+        <div class="section-title">
+            <h2>核心功能</h2>
+            <p>强大的AI功能，满足您的各种图片创作需求</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-paint-brush"></i>
+                </div>
+                <h3>AI智能绘图</h3>
+                <p>基于深度学习模型，将文字描述转化为高质量图片，支持多种绘画风格和艺术效果。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-globe"></i>
+                </div>
+                <h3>多语言支持</h3>
+                <p>支持中文、英文、日文等15种语言输入，让全球用户都能轻松使用。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-image"></i>
+                </div>
+                <h3>产品长图生成</h3>
+                <p>专为电商卖家设计，上传产品图片自动生成多语言详情页长图，提升产品展示效果。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-wand-magic-sparkles"></i>
+                </div>
+                <h3>场景图生成</h3>
+                <p>使用OpenAI gpt-image-1模型，根据产品信息自动生成专业的产品场景图。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-language"></i>
+                </div>
+                <h3>智能翻译</h3>
+                <p>集成DeepSeek AI翻译引擎，自动将产品信息翻译成多种语言版本。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <h3>快速生成</h3>
+                <p>优化的AI模型，几秒钟内即可生成高质量图片，提升工作效率。</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="demo" id="demo">
+        <div class="demo-container">
+            <div class="section-title">
+                <h2>作品展示</h2>
+                <p>看看AI生成的精彩作品</p>
+            </div>
+            <div class="demo-grid">
+                <div class="demo-item">
+                    <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=300&fit=crop" alt="产品图1">
+                    <div class="demo-info">
+                        <h4>电商产品图</h4>
+                        <p>AI生成的专业产品展示图</p>
+                    </div>
+                </div>
+                <div class="demo-item">
+                    <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=300&fit=crop" alt="产品图2">
+                    <div class="demo-info">
+                        <h4>场景渲染图</h4>
+                        <p>智能生成的产品场景</p>
+                    </div>
+                </div>
+                <div class="demo-item">
+                    <img src="https://images.unsplash.com/photo-1572635196237-14b3f28a503f?w=400&h=300&fit=crop" alt="产品图3">
+                    <div class="demo-info">
+                        <h4>多语言长图</h4>
+                        <p>自动生成的详情页长图</p>
+                    </div>
+                </div>
+                <div class="demo-item">
+                    <img src="https://images.unsplash.com/photo-1560343090-f0409e92791a?w=400&h=300&fit=crop" alt="产品图4">
+                    <div class="demo-info">
+                        <h4>创意设计图</h4>
+                        <p>AI创意生成的图片</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="how-it-works" id="how-it-works">
+        <div class="section-title">
+            <h2>使用教程</h2>
+            <p>简单三步，轻松创建专业图片</p>
+        </div>
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">1</div>
+                <h3>输入描述</h3>
+                <p>在输入框中输入您想要的图片描述，可以是产品名称、场景描述或创意想法。</p>
+            </div>
+            <div class="step">
+                <div class="step-number">2</div>
+                <h3>选择设置</h3>
+                <p>选择图片尺寸、风格、语言等参数，定制您的专属图片效果。</p>
+            </div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <h3>生成下载</h3>
+                <p>点击生成按钮，AI将为您创建高质量图片，完成后即可下载使用。</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="pricing" id="pricing">
+        <div class="section-title">
+            <h2>价格方案</h2>
+            <p>选择适合您的套餐</p>
+        </div>
+        <div class="pricing-grid">
+            <div class="pricing-card">
+                <h3>免费版</h3>
+                <div class="price">¥0<span>/月</span></div>
+                <ul>
+                    <li><i class="fas fa-check"></i> 每月10张图片</li>
+                    <li><i class="fas fa-check"></i> 基础图片质量</li>
+                    <li><i class="fas fa-check"></i> 标准尺寸</li>
+                    <li><i class="fas fa-check"></i> 社区支持</li>
+                </ul>
+                <a href="/api/product-long-image/studio" class="btn btn-secondary" style="background: #667eea; color: white; border: none;">免费开始</a>
+            </div>
+            <div class="pricing-card featured">
+                <h3>专业版</h3>
+                <div class="price">¥99<span>/月</span></div>
+                <ul>
+                    <li><i class="fas fa-check"></i> 每月500张图片</li>
+                    <li><i class="fas fa-check"></i> 高清图片质量</li>
+                    <li><i class="fas fa-check"></i> 多种尺寸选择</li>
+                    <li><i class="fas fa-check"></i> 优先处理</li>
+                    <li><i class="fas fa-check"></i> 邮件支持</li>
+                </ul>
+                <a href="/api/product-long-image/studio" class="btn btn-primary">立即升级</a>
+            </div>
+            <div class="pricing-card">
+                <h3>企业版</h3>
+                <div class="price">¥299<span>/月</span></div>
+                <ul>
+                    <li><i class="fas fa-check"></i> 无限图片生成</li>
+                    <li><i class="fas fa-check"></i> 超高清质量</li>
+                    <li><i class="fas fa-check"></i> 自定义尺寸</li>
+                    <li><i class="fas fa-check"></i> API访问</li>
+                    <li><i class="fas fa-check"></i> 专属客服</li>
+                </ul>
+                <a href="/api/product-long-image/studio" class="btn btn-secondary" style="background: #667eea; color: white; border: none;">联系销售</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <h4>关于我们</h4>
+                    <ul>
+                        <li><a href="#">公司介绍</a></li>
+                        <li><a href="#">团队成员</a></li>
+                        <li><a href="#">加入我们</a></li>
+                        <li><a href="#">联系方式</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>产品服务</h4>
+                    <ul>
+                        <li><a href="/api/product-long-image/studio">产品长图生成</a></li>
+                        <li><a href="#">AI绘图</a></li>
+                        <li><a href="#">图片编辑</a></li>
+                        <li><a href="#">API文档</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>帮助中心</h4>
+                    <ul>
+                        <li><a href="#">使用教程</a></li>
+                        <li><a href="#">常见问题</a></li>
+                        <li><a href="#">技术支持</a></li>
+                        <li><a href="#">反馈建议</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>关注我们</h4>
+                    <ul>
+                        <li><a href="#"><i class="fab fa-weixin"></i> 微信公众号</a></li>
+                        <li><a href="#"><i class="fab fa-weibo"></i> 新浪微博</a></li>
+                        <li><a href="#"><i class="fab fa-github"></i> GitHub</a></li>
+                        <li><a href="#"><i class="fab fa-twitter"></i> Twitter</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 Spxq AI. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+</body>
+</html>
