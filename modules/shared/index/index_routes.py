@@ -10,8 +10,8 @@ db = BaseMySql()
 
 @bp.route('/')
 def index():
-    """首页"""
-    return render_template('index.html', title='首页')
+    """首页 - 智能AI图片生成工具官网"""
+    return render_template('official_website.html', title='Spxq AI - 智能AI图片生成工具')
 
 @bp.route('/about')
 def about():

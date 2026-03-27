@@ -52,6 +52,7 @@ from modules.shared.robot_users.robot_phase3_routes import phase3_routes as robo
 
 from modules.web.feedback.feedback_routes import bp as feedback_bp
 from modules.web.employee_admin.employee_admin_routes import bp as employee_admin_bp
+from modules.web.product_long_image.product_long_image_routes import bp as product_long_image_bp
 
 # from modules.restart.restart_routes import restart_bp
 
@@ -181,6 +182,7 @@ def create_app():
     app.register_blueprint(weuser_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(feedback_bp)
+    app.register_blueprint(product_long_image_bp)
     app.register_blueprint(ai_robot_bp)
     app.register_blueprint(robot_users_bp)
     app.register_blueprint(robot_nn_bp)
